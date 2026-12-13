@@ -146,7 +146,7 @@ const PHONICS_PACKS = {
     { key: '🐸', word: 'Green Frog', sub: 'Ếch xanh lá', speak: `${enSay('Green Frog')}! Bé chọn bạn ếch xanh lá ${enSay('Green Frog')} nhé!` },
   ],
   family: [
-    { key: '👩', word: 'Mom', sub: 'Mẹ yêu', speak: `${enSay('Mom')}! Bé chọn thẻ ${enSay('Mom')} là mẹ yêu của bé nhé!` },
+    { key: '👩', word: 'Mum', sub: 'Mẹ yêu', speak: `${enSay('Mum')}! Bé chọn thẻ ${enSay('Mum')} là mẹ yêu của bé nhé!` },
     { key: '👨', word: 'Dad', sub: 'Bố yêu', speak: `${enSay('Dad')}! Bé chọn thẻ ${enSay('Dad')} là bố yêu của bé nhé!` },
     { key: '👶', word: 'Baby', sub: 'Em bé', speak: `${enSay('Baby')}! Bé chạm vào em bé ${enSay('Baby')} dễ thương nhé!` },
     { key: '😄', word: 'Happy', sub: 'Vui vẻ', speak: `${enSay('Happy')}! Bé chọn khuôn mặt cười ${enSay('Happy')} vui vẻ nhé!` },
@@ -756,16 +756,9 @@ export class InteractiveProRunner {
     const refBadge = this.game.appRef ? `<span class="pill pill-mint" style="font-size:0.72rem;">✨ ${escapeHtml(this.game.appRef)}</span>` : '';
     this.container.innerHTML = `
       <div class="game-stage touch-arcade-stage anim-pop">
-        <div class="game-top-bar">
-          <button type="button" class="btn btn-ghost btn-sm" id="pro-exit-btn">← Thoát</button>
-          <div style="text-align:center;flex:1;min-width:160px;">
-            <div style="font-family:var(--font-display);font-weight:800;font-size:1.12rem;color:var(--ink-900);">${escapeHtml(this.game.title)}</div>
-            <div style="font-size:0.78rem;font-weight:800;color:var(--ink-500);">${escapeHtml(subtitle)}</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
-            ${refBadge}
-            <span class="pill pill-sun" id="pro-score-pill">⭐ 0/5</span>
-          </div>
+        <div class="game-top-bar game-top-mini">
+          <button type="button" class="icon-btn-big" id="pro-exit-btn" title="Thoát" aria-label="Thoát">🏠</button>
+          <span class="score-pill-big" id="pro-score-pill">⭐ 0/5</span>
         </div>
 
         <div class="game-board touch-board">
@@ -773,7 +766,7 @@ export class InteractiveProRunner {
             <div class="prompt-mascot">${renderTeacherSvg(54)}</div>
             <div class="prompt-text" id="pro-prompt-text">Chào ${escapeHtml(this.child.name)}! Mình cùng chơi nhé!</div>
             <div class="prompt-actions">
-              <button type="button" class="btn btn-sky btn-sm" id="pro-replay-voice">🔊 Nghe lại</button>
+              <button type="button" class="icon-btn-big" id="pro-replay-voice" title="Nghe lại" aria-label="Nghe lại">🔊</button>
             </div>
           </div>
 

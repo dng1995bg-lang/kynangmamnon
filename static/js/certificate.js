@@ -128,13 +128,13 @@ export function openCertificateModal({
       rewardSummary?.newly_unlocked_stickers?.length > 0
         ? `
           <div style="margin:12px 0;padding:12px;background:#FFF9E5;border:2px solid #F9D97A;border-radius:18px;text-align:center;">
-            <div style="font-weight:900;color:#8A5200;margin-bottom:8px;">🎁 Bé vừa mở khóa Sticker mới!</div>
+            <div style="font-weight:900;color:#8A5200;margin-bottom:8px;font-size:1.1rem;">🎁 Sticker mới!</div>
             <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
               ${rewardSummary.newly_unlocked_stickers
                 .map((sid) => {
                   const s = getStickerById(sid);
-                  return `<div style="display:flex;align-items:center;gap:8px;background:#FFF;padding:6px 12px;border-radius:999px;border:1.5px solid #F7CE5B;font-weight:800;">
-                    ${renderIconSvg(s.art, 32)} <span>${escapeHtml(s.name)}</span>
+                  return `<div title="${escapeHtml(s.name)}" style="display:grid;place-items:center;background:#FFF;width:64px;height:64px;border-radius:50%;border:2px solid #F7CE5B;">
+                    ${renderIconSvg(s.art, 46)}
                   </div>`;
                 })
                 .join('')}
@@ -150,15 +150,14 @@ export function openCertificateModal({
           <div class="cert-modal-header">
             <div class="flowers-row" style="justify-content:center;margin-bottom:6px;">${flowersHtml}</div>
             <h2 style="font-size:1.75rem;color:var(--ink-900);">
-              ${celebration ? `🎉 Hoan hô ${escapeHtml(childName)}! Bé nhận Phiếu Bé Ngoan!` : `🏅 Phiếu Bé Ngoan của ${escapeHtml(childName)}`}
+              ${celebration ? `🎉 Hoan hô ${escapeHtml(childName)}!` : `🏅 ${escapeHtml(childName)}`}
             </h2>
             ${
               rewardSummary
-                ? `<div class="reward-summary-pills">
-                    <span class="pill pill-sun">⭐ +${rewardSummary.stars_earned} sao thưởng</span>
-                    ${rewardSummary.points_earned ? `<span class="pill" style="background:#FEF3C7;color:#92400E;border:1.5px solid #F59E0B;">🏆 +${rewardSummary.points_earned} điểm thưởng</span>` : ''}
-                    <span class="pill pill-pink">🌸 ${rewardSummary.flowers}/3 Hoa Bé Ngoan</span>
-                    <span class="pill pill-mint">🔥 Chuỗi ${rewardSummary.streak_days} ngày học</span>
+                ? `<div class="reward-summary-pills reward-icons">
+                    <span class="pill pill-sun" title="Sao thưởng">⭐ +${rewardSummary.stars_earned}</span>
+                    ${rewardSummary.points_earned ? `<span class="pill" title="Điểm thưởng" style="background:#FEF3C7;color:#92400E;border:1.5px solid #F59E0B;">🏆 +${rewardSummary.points_earned}</span>` : ''}
+                    <span class="pill pill-mint" title="Số ngày học liên tục">🔥 ${rewardSummary.streak_days}</span>
                   </div>`
                 : ''
             }
@@ -202,7 +201,7 @@ export function openCertificateModal({
                 ? `<div style="margin-top:10px;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;" aria-label="Đổi nhanh chủ đề Phiếu Bé Ngoan">
                     ${Object.values(CERT_THEMES)
                       .map(
-                        (th) => `<button type="button" class="stage-filter-pill ${(currentCert.theme || 'rose') === th.id ? 'active' : ''}" data-switch-theme="${th.id}" title="${escapeHtml(th.name)}" style="font-size:0.78rem;padding:4px 9px;">${th.badgeEmoji} ${escapeHtml(th.tag || th.name)}</button>`
+                        (th) => `<button type="button" class="stage-filter-pill cert-theme-dot ${(currentCert.theme || 'rose') === th.id ? 'active' : ''}" data-switch-theme="${th.id}" title="${escapeHtml(th.name)}" aria-label="${escapeHtml(th.name)}">${th.badgeEmoji}</button>`
                       )
                       .join('')}
                   </div>`
@@ -212,33 +211,35 @@ export function openCertificateModal({
           ${
             autoLeft > 0
               ? `<div class="cert-autonext-strip" id="cert-autonext-strip">
-                  <span>⏭️ Tiếp theo: <strong>${escapeHtml(nextGameTitle || 'trò mới')}</strong> • tự mở sau <strong id="cert-autonext-sec">${autoLeft}</strong>s</span>
-                  <button type="button" class="btn btn-ghost btn-sm" id="btn-autonext-stay">✋ Ở lại xem phiếu</button>
+                  <span>⏭️ <strong>${escapeHtml(nextGameTitle || 'Trò mới')}</strong> <span class="cert-autonext-count" id="cert-autonext-sec">${autoLeft}</span></span>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-autonext-stay" title="Ở lại xem phiếu">✋ Ở lại</button>
                 </div>`
               : ''
           }
-          <div class="cert-actions-bar">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-download-cert">📥 Tải ảnh PNG</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-print-cert">🖨️ In phiếu</button>
+          <div class="cert-actions-bar cert-actions-big">
             ${
-              currentCert.id && !editing
-                ? `<button type="button" class="btn btn-ghost btn-sm" id="btn-edit-cert">✏️ Sửa lời khen</button>`
+              celebration && onPlayNext
+                ? `<button type="button" class="btn btn-success cert-big-btn" id="btn-play-next">▶ Trò tiếp</button>`
                 : ''
             }
             ${
               celebration && onPlayAgain
-                ? `<button type="button" class="btn btn-sun btn-sm" id="btn-play-again">🔁 Chơi lại</button>`
-                : ''
-            }
-            ${
-              celebration && onPlayNext
-                ? `<button type="button" class="btn btn-primary btn-sm" id="btn-play-next">⏭️ Trò tiếp theo</button>`
+                ? `<button type="button" class="btn btn-sun cert-big-btn" id="btn-play-again">🔁 Chơi lại</button>`
                 : ''
             }
             ${
               celebration && onBackToTopic
-                ? `<button type="button" class="btn btn-success btn-sm" id="btn-back-topic">🎮 Chọn trò khác</button>`
-                : `<button type="button" class="btn btn-success btn-sm" id="btn-cert-done">Xong</button>`
+                ? `<button type="button" class="btn btn-ghost cert-big-btn" id="btn-back-topic" title="Chọn trò khác">🏠</button>`
+                : `<button type="button" class="btn btn-success cert-big-btn" id="btn-cert-done">✓ Xong</button>`
+            }
+          </div>
+          <div class="cert-actions-bar cert-tools-row">
+            <button type="button" class="icon-btn-big" id="btn-download-cert" title="Tải ảnh phiếu" aria-label="Tải ảnh phiếu">📥</button>
+            <button type="button" class="icon-btn-big" id="btn-print-cert" title="In phiếu" aria-label="In phiếu">🖨️</button>
+            ${
+              currentCert.id && !editing
+                ? `<button type="button" class="icon-btn-big" id="btn-edit-cert" title="Sửa lời khen" aria-label="Sửa lời khen">✏️</button>`
+                : ''
             }
           </div>
         </div>
@@ -367,7 +368,7 @@ export function openCertificateModal({
     });
 
     // Bấm bất kỳ nút nào khác trong phiếu (tải ảnh, in, sửa lời khen...) cũng dừng tự chuyển
-    modalRoot.querySelectorAll('.cert-actions-bar button, #cert-close-btn').forEach((btn) => {
+    modalRoot.querySelectorAll('.cert-actions-bar button, #cert-close-btn, [data-switch-theme]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (btn.id !== 'btn-play-next') stopAutoNext();
       }, { capture: true });

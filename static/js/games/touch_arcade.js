@@ -92,15 +92,9 @@ export class TouchArcadeRunner {
   _renderShell(innerHtml, subtitle = '📱 Tối ưu cảm ứng iPad & Điện thoại') {
     this.container.innerHTML = `
       <div class="game-stage touch-arcade-stage anim-pop">
-        <div class="game-top-bar">
-          <button type="button" class="btn btn-ghost btn-sm" id="touch-exit-btn">← Thoát</button>
-          <div style="text-align:center;flex:1;min-width:160px;">
-            <div style="font-family:var(--font-display);font-weight:800;font-size:1.14rem;color:var(--ink-900);">${escapeHtml(this.game.title)}</div>
-            <div style="font-size:0.78rem;font-weight:800;color:var(--ink-500);">${escapeHtml(subtitle)}</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span class="pill pill-sun" id="touch-score-pill">⭐ 0/5</span>
-          </div>
+        <div class="game-top-bar game-top-mini">
+          <button type="button" class="icon-btn-big" id="touch-exit-btn" title="Thoát" aria-label="Thoát">🏠</button>
+          <span class="score-pill-big" id="touch-score-pill">⭐ 0/5</span>
         </div>
 
         <div class="game-board touch-board">
@@ -108,7 +102,7 @@ export class TouchArcadeRunner {
             <div class="prompt-mascot">${renderTeacherSvg(54)}</div>
             <div class="prompt-text" id="touch-prompt-text">Chào ${escapeHtml(this.child.name)}! Mình cùng chơi nhé!</div>
             <div class="prompt-actions">
-              <button type="button" class="btn btn-sky btn-sm" id="touch-replay-voice">🔊 Nghe lại</button>
+              <button type="button" class="icon-btn-big" id="touch-replay-voice" title="Nghe lại" aria-label="Nghe lại">🔊</button>
             </div>
           </div>
 

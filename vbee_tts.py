@@ -42,7 +42,9 @@ MAX_CACHE_FILES = 600
 ALLOWED_AUDIO_HOST_SUFFIXES = (".vbee.vn", ".vbee.ai", ".amazonaws.com", ".googleapis.com")
 
 VALID_EN_ACCENTS = ("us", "gb")
-DEFAULT_EN_ACCENT = "us"
+DEFAULT_EN_ACCENT = "gb"
+# Toàn bộ từ tiếng Anh trong ứng dụng đọc chuẩn Anh - Anh (British RP). Đặt FORCE_EN_ACCENT="" để cho phép chọn giọng.
+FORCE_EN_ACCENT = os.environ.get("FORCE_EN_ACCENT", "gb").strip().lower()
 EN_ACCENTS: Dict[str, Dict[str, Any]] = {
     "us": {
         "id": "us",
@@ -664,7 +666,7 @@ class LocalNeuralVietnameseTTS:
 
         target_rms = sum(vi_rms_list) / len(vi_rms_list) if vi_rms_list else 0.0
         stitched: List[float] = []
-        gap_switch = [0.0] * int(target_sr * 0.09)
+        gap_switch = [0.0] * int(target_sr * 0.14)
         gap_same = [0.0] * int(target_sr * 0.05)
 
         prev_lang: Optional[str] = None
@@ -773,7 +775,8 @@ class VbeeTTSService:
             "local_neural_ready": local_ready,
             "en_available": en_available,
             "en_accents": en_accents,
-            "default_accent": DEFAULT_EN_ACCENT,
+            "default_accent": FORCE_EN_ACCENT if FORCE_EN_ACCENT in VALID_EN_ACCENTS else DEFAULT_EN_ACCENT,
+            "forced_accent": FORCE_EN_ACCENT if FORCE_EN_ACCENT in VALID_EN_ACCENTS else "",
             "engine": engine,
             "source": cfg["source"] if vbee_connected else ("local_mit" if local_ready else "none"),
             "app_id_masked": (cfg["app_id"][:6] + "…" + cfg["app_id"][-4:]) if len(cfg["app_id"]) > 12 else ("***" if cfg["app_id"] else ""),
@@ -873,7 +876,7 @@ class VbeeTTSService:
         pid = profile_id if profile_id in VOICE_PROFILES else "ngoc_huyen"
         meta = VOICE_PROFILES[pid]
         speed = max(0.45, min(1.25, round(float(speed_rate), 2)))
-        accent = en_accent if en_accent in VALID_EN_ACCENTS else DEFAULT_EN_ACCENT
+        accent = FORCE_EN_ACCENT if FORCE_EN_ACCENT in VALID_EN_ACCENTS else (en_accent if en_accent in VALID_EN_ACCENTS else DEFAULT_EN_ACCENT)
 
         # 1. Optional Vbee cloud API if configured.
         #    Vbee chỉ có giọng tiếng Việt: câu có thẻ [[en]] sẽ dùng giọng song ngữ cục bộ (US/UK) nếu sẵn sàng.
@@ -898,7 +901,7 @@ class VbeeTTSService:
             if not segments:
                 return None, "audio/wav", "Văn bản đọc không được để trống."
             eff_speed = round(max(0.38, min(1.32, speed * meta["local_speed_mult"])), 2)
-            en_speed = round(max(0.50, min(1.22, speed * 0.96)), 2)
+            en_speed = round(max(0.55, min(1.05, speed * 0.88)), 2)
             has_en = any(lang == "en" for lang, _ in segments)
             seg_sig = "|".join(f"{lg}:{txt}" for lg, txt in segments)
             resolved_en_key = effective_en_model if (has_en and effective_en_model) else "vi"

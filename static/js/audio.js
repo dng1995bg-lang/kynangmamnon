@@ -24,10 +24,8 @@ const STORAGE_RATE_LEGACY = 'vtbn_rate_v4_';
 const STORAGE_EN_ACCENT = 'vtbn_en_accent';
 
 /* Giọng đọc từ tiếng Anh (US / UK) — dùng cho đoạn [[en]]...[[/en]] */
-export const EN_ACCENTS = [
-  { id: 'us', flag: '🇺🇸', name: 'Anh - Mỹ (US)', lang: 'en-US' },
-  { id: 'gb', flag: '🇬🇧', name: 'Anh - Anh (UK)', lang: 'en-GB' },
-];
+// Toàn bộ từ tiếng Anh đọc chuẩn Anh - Anh (British RP)
+export const EN_ACCENTS = [{ id: 'gb', flag: '🇬🇧', name: 'Anh - Anh (UK)', lang: 'en-GB' }];
 
 const MAX_TTS_CHARS = 480;
 
@@ -367,7 +365,7 @@ class SoundManager {
     this.preferredVoiceName = localStorage.getItem(STORAGE_VOICE_NAME) || '';
     const savedPersona = localStorage.getItem(STORAGE_PERSONA) || 'ngoc_huyen';
     this.personaId = getPersonaById(savedPersona).id;
-    this.enAccent = localStorage.getItem(STORAGE_EN_ACCENT) === 'gb' ? 'gb' : 'us';
+    this.enAccent = 'gb';
     this.enVoices = { us: null, gb: null };
 
     // Independent per-voice rates (13 steps, auto-migrated from v4)
@@ -378,11 +376,12 @@ class SoundManager {
       this.personaRates[p.id] = Number.isFinite(num) && num >= 0.45 && num <= 1.25 ? snapToValidRate(num) : p.defaultRate;
     }
 
-    // Web Audio buses (master -> sfxBus + bgmBus)
+    // Web Audio buses (master -> sfxBus + bgmBus + voiceBus)
     this.ctx = null;
     this.masterGain = null;
     this.sfxBus = null;
     this.bgmBus = null;
+    this.voiceBus = null;
     this._bgmTimer = null;
     this._bgmStep = 0;
     this._bgmRunning = false;
@@ -396,9 +395,14 @@ class SoundManager {
     this._pendingResolves = new Set();
     this._activeSpeech = 0;
     this._keepAlive = null;
+    this._speechStateListener = null;
 
     this.vbeeStatus = { connected: false, local_neural_ready: false, engine: 'browser', can_configure: false, profiles: VOICE_PERSONAS };
     this._audioEl = null;
+    this._sharedAudioEl = null;
+    this._sharedAudioUnlocked = false;
+    this._voiceSource = null;
+    this._lastCancelAt = 0;
     this._abortCtrl = null;
     this._abortCtrls = new Set();
     this._ttsInflight = new Map();
@@ -420,19 +424,20 @@ class SoundManager {
   }
 
   getEnAccent() {
-    return this.enAccent === 'gb' ? 'gb' : 'us';
+    return 'gb';
   }
 
-  setEnAccent(accent) {
-    this.enAccent = accent === 'gb' ? 'gb' : 'us';
+  setEnAccent() {
+    this.enAccent = 'gb';
     try {
-      localStorage.setItem(STORAGE_EN_ACCENT, this.enAccent);
+      localStorage.setItem(STORAGE_EN_ACCENT, 'gb');
     } catch {}
-    return this.enAccent;
+    return 'gb';
   }
 
-  getEnVoice(accent = this.getEnAccent()) {
-    return this.enVoices[accent] || this.enVoices[accent === 'gb' ? 'us' : 'gb'] || null;
+  /** Giọng tiếng Anh của trình duyệt: CHỈ nhận giọng Anh - Anh (en-GB). */
+  getEnVoice() {
+    return this.enVoices.gb || null;
   }
 
   getRateForPersona(id = this.personaId) {
@@ -536,9 +541,10 @@ class SoundManager {
   }
 
   _clearBlobCache() {
-    for (const url of this._blobCache.values()) {
+    for (const entry of this._blobCache.values()) {
       try {
-        URL.revokeObjectURL(url);
+        const u = typeof entry === 'string' ? entry : entry?.url;
+        if (u) URL.revokeObjectURL(u);
       } catch {}
     }
     this._blobCache.clear();
@@ -625,6 +631,10 @@ class SoundManager {
       this.bgmBus = this.ctx.createGain();
       this.bgmBus.gain.value = Math.max(0.0001, this._baseBgmGain());
       this.bgmBus.connect(this.masterGain);
+
+      this.voiceBus = this.ctx.createGain();
+      this.voiceBus.gain.value = 1.0;
+      this.voiceBus.connect(this.masterGain);
     }
     if (this.ctx.state !== 'running') {
       this.ctx.resume().catch(() => {});
@@ -632,19 +642,54 @@ class SoundManager {
     return this.ctx;
   }
 
+  setSpeechStateListener(fn) {
+    this._speechStateListener = typeof fn === 'function' ? fn : null;
+  }
+
+  _emitSpeechState(state, detail = '') {
+    if (this._speechStateListener) {
+      try {
+        this._speechStateListener(state, detail);
+      } catch {}
+    }
+  }
+
   unlockFromGesture() {
-    this._ensureCtx(true);
+    const ctx = this._ensureCtx(true);
+    if (ctx && ctx.state !== 'running') {
+      ctx.resume().catch(() => {});
+    }
+    // Pre-unlock a single shared HTMLAudioElement synchronously inside the click gesture (Safari/iOS/WebView fallback)
+    if (typeof Audio !== 'undefined' && !this._sharedAudioUnlocked) {
+      try {
+        if (!this._sharedAudioEl) {
+          this._sharedAudioEl = new Audio();
+          this._sharedAudioEl.preload = 'auto';
+        }
+        this._sharedAudioEl.muted = true;
+        this._sharedAudioEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+        const p = this._sharedAudioEl.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            try {
+              if (!this._audioEl) this._sharedAudioEl.pause();
+              this._sharedAudioEl.muted = false;
+              this._sharedAudioUnlocked = true;
+            } catch {}
+          }).catch(() => {
+            try {
+              this._sharedAudioEl.muted = false;
+            } catch {}
+          });
+        } else {
+          this._sharedAudioEl.muted = false;
+          this._sharedAudioUnlocked = true;
+        }
+      } catch {}
+    }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
-        window.speechSynthesis.resume();
-        if (!this._speechPrimed && typeof SpeechSynthesisUtterance !== 'undefined') {
-          this._speechPrimed = true;
-          const primer = new SpeechSynthesisUtterance(' ');
-          primer.volume = 0;
-          primer.rate = 2.0;
-          primer.lang = 'vi-VN';
-          window.speechSynthesis.speak(primer);
-        }
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
       } catch {}
     }
     if (this.bgmEnabled && !this._bgmRunning) {
@@ -925,8 +970,18 @@ class SoundManager {
     });
     this._abortCtrls.clear();
     this._ttsInflight.clear();
+    if (this._voiceSource) {
+      try {
+        this._voiceSource.onended = null;
+        this._voiceSource.stop();
+        this._voiceSource.disconnect();
+      } catch {}
+      this._voiceSource = null;
+    }
     if (this._audioEl) {
       try {
+        this._audioEl.onended = null;
+        this._audioEl.onerror = null;
         this._audioEl.pause();
         this._audioEl.currentTime = 0;
       } catch {}
@@ -937,12 +992,16 @@ class SoundManager {
     pending.forEach((r) => r());
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
-        window.speechSynthesis.cancel();
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+          this._lastCancelAt = Date.now();
+        }
       } catch {}
     }
+    this._emitSpeechState('idle');
   }
 
-  /** Tải (hoặc lấy từ bộ nhớ đệm) âm thanh giọng cô đã chọn cho một đoạn văn bản. Trả về blob URL hoặc null. */
+  /** Tải (hoặc lấy từ bộ nhớ đệm) WAV giọng cô đã chọn cho một đoạn văn bản. Trả về { buf, url } hoặc null. */
   async _fetchTtsUrl(fullText, rate, seq) {
     const personaId = this.personaId;
     const snapped = snapToValidRate(rate);
@@ -965,18 +1024,30 @@ class SoundManager {
           signal: ctrl.signal,
         });
         if (!res.ok) return null;
-        const blob = await res.blob();
-        if (seq !== this._speechSeq || !blob || blob.size < 256) return null;
-        const url = URL.createObjectURL(blob);
-        if (this._blobCache.size >= 80) {
+        const ctype = res.headers?.get?.('content-type') || 'audio/wav';
+        let buf = null;
+        let blob = null;
+        if (typeof res.arrayBuffer === 'function') {
+          buf = await res.arrayBuffer();
+          if (seq !== this._speechSeq || !buf || buf.byteLength < 256) return null;
+          if (typeof Blob !== 'undefined') blob = new Blob([buf], { type: ctype });
+        } else {
+          blob = await res.blob();
+          if (seq !== this._speechSeq || !blob || blob.size < 256) return null;
+          if (typeof blob.arrayBuffer === 'function') buf = await blob.arrayBuffer();
+        }
+        const url = blob && typeof URL !== 'undefined' && URL.createObjectURL ? URL.createObjectURL(blob) : null;
+        const entry = { buf, url };
+        if (this._blobCache.size >= 60) {
           const oldestKey = this._blobCache.keys().next().value;
           try {
-            URL.revokeObjectURL(this._blobCache.get(oldestKey));
+            const old = this._blobCache.get(oldestKey);
+            if (old?.url) URL.revokeObjectURL(old.url);
           } catch {}
           this._blobCache.delete(oldestKey);
         }
-        this._blobCache.set(cacheKey, url);
-        return url;
+        this._blobCache.set(cacheKey, entry);
+        return entry;
       } catch {
         return null;
       } finally {
@@ -988,29 +1059,101 @@ class SoundManager {
     return job;
   }
 
-  async _trySpeakViaVbee(fullText, rate, seq, preUrl = null) {
-    const snapped = snapToValidRate(rate);
-    const audioUrl = preUrl || (await this._fetchTtsUrl(fullText, rate, seq));
-    if (!audioUrl) return false;
+  async _playViaWebAudio(arrayBuf, seq) {
+    if (!arrayBuf || typeof arrayBuf.slice !== 'function') return false;
+    const ctx = this._ensureCtx(true);
+    if (!ctx || typeof ctx.decodeAudioData !== 'function') return false;
+    try {
+      if (ctx.state !== 'running') {
+        await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 300))]);
+      }
+      if (seq !== this._speechSeq) return true;
+      if (ctx.state !== 'running') return false;
+      const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
+      if (seq !== this._speechSeq) return true;
+      if (!decoded || decoded.duration <= 0.02) return false;
 
+      return await new Promise((resolve) => {
+        const src = ctx.createBufferSource();
+        src.buffer = decoded;
+        src.connect(this.voiceBus || this.masterGain || ctx.destination);
+        this._voiceSource = src;
+        this._duckBgm(true);
+        this._emitSpeechState('playing');
+
+        let settled = false;
+        let guardTimer = null;
+        const done = (ok) => {
+          if (settled) return;
+          settled = true;
+          this._clearTimer(guardTimer);
+          if (this._voiceSource === src) this._voiceSource = null;
+          this._pendingResolves.delete(cancelCb);
+          this._duckBgm(false);
+          if (seq === this._speechSeq) this._emitSpeechState('idle');
+          resolve(ok);
+        };
+        const cancelCb = () => {
+          try {
+            src.onended = null;
+            src.stop();
+            src.disconnect();
+          } catch {}
+          done(true);
+        };
+        this._pendingResolves.add(cancelCb);
+        src.onended = () => done(true);
+        guardTimer = this._later(() => done(true), Math.ceil(decoded.duration * 1000) + 1200);
+        try {
+          src.start(0);
+        } catch {
+          done(false);
+        }
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  async _trySpeakViaVbee(fullText, rate, seq, preEntry = null) {
+    this._emitSpeechState('loading');
+    const entry = preEntry || (await this._fetchTtsUrl(fullText, rate, seq));
+    if (!entry) {
+      if (seq === this._speechSeq) this._emitSpeechState('idle');
+      return false;
+    }
     if (seq !== this._speechSeq) return true;
 
+    // 1. Primary: play WAV directly via unlocked Web Audio AudioContext (immune to async autoplay gesture expiration!)
+    if (entry.buf) {
+      const playedWebAudio = await this._playViaWebAudio(entry.buf, seq);
+      if (playedWebAudio || seq !== this._speechSeq) return true;
+    }
+
+    // 2. Fallback: play via pre-unlocked HTMLAudioElement (or fresh Audio)
+    const audioUrl = typeof entry === 'string' ? entry : entry.url;
+    if (!audioUrl || typeof Audio === 'undefined') {
+      if (seq === this._speechSeq) this._emitSpeechState('idle');
+      return false;
+    }
+    const snapped = snapToValidRate(rate);
+
     return new Promise((resolve) => {
-      const audio = new Audio(audioUrl);
-      // Combine neural server pacing with pitch-preserved playbackRate at ultra-slow toddler steps!
+      const audio = this._sharedAudioEl || new Audio();
+      audio.muted = false;
+      audio.volume = 1.0;
+      audio.src = audioUrl;
       if ('preservesPitch' in audio) audio.preservesPitch = true;
       if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
       audio.playbackRate =
-        snapped <= 0.52 ? 0.80 :
-        snapped <= 0.57 ? 0.84 :
-        snapped <= 0.62 ? 0.88 :
-        snapped <= 0.67 ? 0.91 :
-        snapped <= 0.72 ? 0.94 :
-        snapped <= 0.77 ? 0.97 :
+        snapped <= 0.52 ? 0.88 :
+        snapped <= 0.62 ? 0.92 :
+        snapped <= 0.72 ? 0.96 :
         1.0;
 
       this._audioEl = audio;
       this._duckBgm(true);
+      this._emitSpeechState('playing');
       let settled = false;
       const done = (ok) => {
         if (settled) return;
@@ -1018,10 +1161,13 @@ class SoundManager {
         if (this._audioEl === audio) this._audioEl = null;
         this._pendingResolves.delete(cancelCb);
         this._duckBgm(false);
+        if (seq === this._speechSeq) this._emitSpeechState('idle');
         resolve(ok);
       };
       const cancelCb = () => {
         try {
+          audio.onended = null;
+          audio.onerror = null;
           audio.pause();
         } catch {}
         done(true);
@@ -1029,7 +1175,10 @@ class SoundManager {
       this._pendingResolves.add(cancelCb);
       audio.onended = () => done(true);
       audio.onerror = () => done(false);
-      audio.play().catch(() => done(false));
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => done(false));
+      }
     });
   }
 
@@ -1164,9 +1313,10 @@ class SoundManager {
           const utter = new SpeechSynthesisUtterance(item.text);
           if (item.lang === 'en') {
             utter.lang = enLang;
-            const enVoice = this.getEnVoice(accent);
+            // Ưu tiên giọng Anh - Anh; máy không có giọng en-GB mới dùng tạm giọng tiếng Anh khác
+            const enVoice = this.enVoices.gb || this.enVoices.us;
             if (enVoice) utter.voice = enVoice;
-            utter.rate = Math.max(0.50, Math.min(1.10, rate * 0.95));
+            utter.rate = Math.max(0.50, Math.min(1.0, rate * 0.9));
             utter.pitch = 1.05;
           } else {
             utter.lang = 'vi-VN';
@@ -1199,13 +1349,20 @@ class SoundManager {
 
           const synth = window.speechSynthesis;
           if (synth.paused) synth.resume();
+          this._emitSpeechState('playing');
           synth.speak(utter);
         } catch {
           resolve();
         }
       };
 
-      speakNext();
+      // Avoid Chromium/Safari bug where cancel() followed immediately (0ms) by speak() drops speech silently
+      const sinceCancel = Date.now() - (this._lastCancelAt || 0);
+      if (sinceCancel < 65) {
+        this._later(speakNext, 65 - sinceCancel);
+      } else {
+        speakNext();
+      }
     });
   }
 

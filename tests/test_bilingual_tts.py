@@ -41,6 +41,12 @@ class BilingualSegmentTests(unittest.TestCase):
         self.assertTrue(all(lang == "vi" for lang, _ in segs))
         self.assertNotIn("[[", " ".join(t for _, t in segs))
 
+    def test_british_accent_is_forced(self):
+        self.assertEqual(v.DEFAULT_EN_ACCENT, "gb")
+        self.assertEqual(v.FORCE_EN_ACCENT, "gb")
+        # 'A for Apple' -> chữ cái được nhấn (đọc tên chữ cái), 'Mum' giữ nguyên
+        self.assertIn(("en", "A, for Apple"), v.parse_bilingual_segments("[[en]]A for Apple[[/en]]"))
+
     def test_strip_lang_tags(self):
         self.assertEqual(v.strip_lang_tags("[[en]]Very good![[/en]] [[en]]red[[/en]] là màu đỏ"), "Very good! red là màu đỏ")
 

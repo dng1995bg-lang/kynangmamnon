@@ -202,33 +202,25 @@ export class GameSessionRunner {
     this.phase = 'gate';
     this.container.innerHTML = `
       <div class="tilt-shell anim-pop">
-        <div class="game-topbar">
-          <button type="button" class="btn btn-ghost btn-sm" id="gate-back-btn">← Chọn trò khác</button>
-          <span class="pill pill-pink">👩‍🏫 ${TEACHER_NAME} hướng dẫn không chạm máy tính</span>
+        <div class="game-topbar game-top-mini">
+          <button type="button" class="icon-btn-big" id="gate-back-btn" title="Thoát" aria-label="Thoát">🏠</button>
         </div>
 
         <div class="tilt-start-gate">
           <div style="display:flex;justify-content:center;margin-bottom:12px;">
             <div class="teacher-avatar" style="width:94px;height:94px;">${renderTeacherSvg(82)}</div>
           </div>
-          <span class="teacher-name-tag" style="font-size:0.9rem;padding:4px 14px;">🌸 ${TEACHER_NAME} chào ${escapeHtml(this.child.name)}!</span>
-          <h1 style="font-size:1.95rem;margin:10px 0 8px;">${escapeHtml(this.game.title)}</h1>
-          <p style="color:var(--ink-700);font-size:1.05rem;max-width:560px;margin:0 auto 18px;">
-            ${escapeHtml(this.game.shortDesc)}<br/>
-            Bé chỉ cần ngồi trước camera laptop và <strong>nghiêng đầu sang TRÁI ⬅️ hoặc sang PHẢI ➡️</strong> để chọn 1 trong 2 đáp án lớn — không cần chạm tay vào máy!
-          </p>
+          <h1 style="font-size:1.95rem;margin:10px 0 18px;">${escapeHtml(this.game.title)}</h1>
 
-          <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
-            <button type="button" class="btn btn-success btn-lg" id="btn-start-with-cam">
-              📷 Bắt đầu cùng ${TEACHER_NAME} (Bật Camera)
+          <div class="gate-big-choices">
+            <button type="button" class="gate-choice gate-choice-cam" id="btn-start-with-cam" title="Nghiêng đầu trái / phải để chọn (camera chỉ xử lý trên máy, không gửi đi)">
+              <span class="gate-choice-ico">📷</span>
+              <span class="gate-choice-txt">Nghiêng đầu</span>
             </button>
-            <button type="button" class="btn btn-ghost" id="btn-start-no-cam">
-              ⌨️ Chơi bằng Chạm / Phím ← →
+            <button type="button" class="gate-choice gate-choice-tap" id="btn-start-no-cam" title="Chạm vào thẻ hoặc bấm phím ← →">
+              <span class="gate-choice-ico">👆</span>
+              <span class="gate-choice-txt">Chạm tay</span>
             </button>
-          </div>
-
-          <div style="font-size:0.84rem;color:var(--ink-500);font-weight:700;">
-            🔒 Hình ảnh camera chỉ xử lý trực tiếp trên máy tính của bạn, tuyệt đối không lưu trữ hay gửi lên mạng.
           </div>
         </div>
       </div>
@@ -289,27 +281,26 @@ export class GameSessionRunner {
   _mountPlayScaffold() {
     this.container.innerHTML = `
       <div class="tilt-shell anim-pop">
-        <div class="game-topbar">
-          <div class="pill pill-pink">👩‍🏫 ${TEACHER_NAME} • ${escapeHtml(this.game.title)}</div>
+        <div class="game-topbar game-top-mini">
+          <button type="button" class="icon-btn-big" id="game-back-btn" title="Thoát" aria-label="Thoát">🏠</button>
           <div class="game-progress-dots" id="tilt-round-dots"></div>
-          <div class="pill pill-sun" id="tilt-score-pill">⭐ 0/${this.rounds.length}</div>
+          <span class="score-pill-big" id="tilt-score-pill">⭐ 0/${this.rounds.length}</span>
         </div>
 
         <div class="game-board" style="padding:20px 22px;">
           <div class="teacher-bubble">
             <div class="teacher-avatar">${renderTeacherSvg(54)}</div>
             <div style="flex:1;">
-              <span class="teacher-name-tag">🌸 ${TEACHER_NAME} hỏi bé</span>
-              <div class="prompt-text" id="game-prompt-text" style="font-size:clamp(1.15rem,2.1vw,1.46rem);"></div>
+              <div class="prompt-text" id="game-prompt-text" style="font-size:clamp(1.2rem,2.2vw,1.5rem);"></div>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-speak-prompt" title="Cô Trang đọc lại câu hỏi">🔊 Nghe lại</button>
+            <button type="button" class="icon-btn-big" id="btn-speak-prompt" title="Nghe lại" aria-label="Nghe lại">🔊</button>
           </div>
 
           <div class="tilt-question-stage" id="tilt-question-stage"></div>
 
           <div class="tilt-choices-arena">
             <button type="button" class="tilt-card left-side" id="tilt-card-left" aria-label="Đáp án bên trái">
-              <div class="tilt-direction-pill">⬅️ NGHIÊNG TRÁI</div>
+              <div class="tilt-direction-pill" aria-label="Nghiêng trái">⬅️</div>
               <div class="tilt-card-visual" id="tilt-left-visual"></div>
               <div class="tilt-card-label" id="tilt-left-label"></div>
               <div class="tilt-dwell-bar" id="tilt-left-bar"></div>
@@ -337,7 +328,7 @@ export class GameSessionRunner {
             </div>
 
             <button type="button" class="tilt-card right-side" id="tilt-card-right" aria-label="Đáp án bên phải">
-              <div class="tilt-direction-pill">NGHIÊNG PHẢI ➡️</div>
+              <div class="tilt-direction-pill" aria-label="Nghiêng phải">➡️</div>
               <div class="tilt-card-visual" id="tilt-right-visual"></div>
               <div class="tilt-card-label" id="tilt-right-label"></div>
               <div class="tilt-dwell-bar" id="tilt-right-bar"></div>
@@ -346,18 +337,17 @@ export class GameSessionRunner {
 
           <div id="game-feedback" class="feedback-banner" aria-live="polite"></div>
 
-          <div class="tilt-parent-bar">
-            <span>🔒 Bé nghiêng tai sang <strong>TRÁI ⬅️ / PHẢI ➡️</strong> để chọn (chống nhầm khi ngoái đầu) • Dự phòng: chạm thẻ / phím <strong>← →</strong>.</span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-recalibrate" title="Giữ đầu thẳng rồi bấm để đặt lại tâm giữa ngay">⚖️ Căn giữa</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-aim-mode" title="Chọn chế độ chống nhầm xoay mặt">🎯 ${cameraTilt.aimMode === 'tilt' ? 'Nghiêng chuẩn' : 'Nghiêng+Xoay'}</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-sensitivity" title="Đổi độ nhạy nghiêng đầu">🎚️ ${cameraTilt.getSensitivityLabel()}</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-flip-cam" title="Đảo chiều Trái/Phải nếu camera bị ngược">🔄 Đảo Trái/Phải</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-bgm" title="Bật/tắt nhạc nền thiếu nhi vui nhộn">${sound.bgmEnabled ? '🎵 Nhạc: Bật' : '🔇 Nhạc: Tắt'}</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-cam">📷 Camera</button>
-              <button type="button" class="btn btn-sun btn-sm" id="btn-hint-prompt">💡 Gợi ý</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="game-back-btn">← Thoát</button>
-            </div>
+          <div class="game-icon-bar">
+            <button type="button" class="icon-btn-big icon-btn-hint" id="btn-hint-prompt" title="Gợi ý" aria-label="Gợi ý">💡</button>
+            <button type="button" class="icon-btn-big" id="btn-toggle-bgm" title="Nhạc" aria-label="Bật tắt nhạc">${sound.bgmEnabled ? '🎵' : '🔇'}</button>
+            <button type="button" class="icon-btn-big" id="btn-cam-tools" title="Chỉnh camera (cho bố mẹ)" aria-label="Chỉnh camera" aria-expanded="false">⚙️</button>
+          </div>
+          <div class="cam-tools-row" id="cam-tools-row" hidden>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-recalibrate" title="Giữ đầu thẳng rồi bấm để đặt lại tâm giữa ngay">⚖️ Căn giữa</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-aim-mode" title="Chọn chế độ chống nhầm xoay mặt">🎯 ${cameraTilt.aimMode === 'tilt' ? 'Nghiêng chuẩn' : 'Nghiêng+Xoay'}</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-sensitivity" title="Đổi độ nhạy nghiêng đầu">🎚️ ${cameraTilt.getSensitivityLabel()}</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-flip-cam" title="Đảo chiều Trái/Phải nếu camera bị ngược">🔄 Đảo</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-cam">📷 Camera</button>
           </div>
         </div>
       </div>
@@ -367,6 +357,14 @@ export class GameSessionRunner {
       sound.playTap();
       this.destroy();
       this.onExit();
+    });
+
+    this.container.querySelector('#btn-cam-tools')?.addEventListener('click', (e) => {
+      sound.playTap();
+      const row = this.container.querySelector('#cam-tools-row');
+      if (!row) return;
+      row.hidden = !row.hidden;
+      e.currentTarget.setAttribute('aria-expanded', String(!row.hidden));
     });
 
     this.container.querySelector('#tilt-card-left').addEventListener('click', () => {
@@ -442,7 +440,7 @@ export class GameSessionRunner {
     this.container.querySelector('#btn-toggle-bgm').addEventListener('click', (e) => {
       sound.playTap();
       const on = sound.toggleBgm();
-      e.currentTarget.textContent = on ? '🎵 Nhạc: Bật' : '🔇 Nhạc: Tắt';
+      e.currentTarget.textContent = on ? '🎵' : '🔇';
     });
 
     this.container.querySelector('#btn-flip-cam').addEventListener('click', () => {

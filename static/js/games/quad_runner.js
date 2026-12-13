@@ -115,20 +115,19 @@ export class QuadChoiceRunner extends GameSessionRunner {
   _mountQuadScaffold() {
     this.container.innerHTML = `
       <div class="tilt-shell quad-shell anim-pop">
-        <div class="game-topbar">
-          <div class="pill pill-pink">👩‍🏫 ${TEACHER_NAME} • ${stripLangTags(this.game.title).replace(/[<>&]/g, '')}</div>
+        <div class="game-topbar game-top-mini">
+          <button type="button" class="icon-btn-big" id="game-back-btn" title="Thoát" aria-label="Thoát">🏠</button>
           <div class="game-progress-dots" id="tilt-round-dots"></div>
-          <div class="pill pill-sun" id="tilt-score-pill">⭐ 0/${this.rounds.length}</div>
+          <span class="score-pill-big" id="tilt-score-pill">⭐ 0/${this.rounds.length}</span>
         </div>
 
         <div class="game-board quad-board">
           <div class="teacher-bubble">
             <div class="teacher-avatar">${renderTeacherSvg(54)}</div>
             <div style="flex:1;">
-              <span class="teacher-name-tag">🌸 ${TEACHER_NAME} hỏi bé</span>
-              <div class="prompt-text" id="game-prompt-text" style="font-size:clamp(1.15rem,2.1vw,1.46rem);"></div>
+              <div class="prompt-text" id="game-prompt-text" style="font-size:clamp(1.2rem,2.2vw,1.5rem);"></div>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-speak-prompt" title="Cô Trang đọc lại câu hỏi">🔊 Nghe lại</button>
+            <button type="button" class="icon-btn-big" id="btn-speak-prompt" title="Nghe lại" aria-label="Nghe lại">🔊</button>
           </div>
 
           <div class="tilt-question-stage" id="tilt-question-stage"></div>
@@ -137,13 +136,9 @@ export class QuadChoiceRunner extends GameSessionRunner {
 
           <div id="game-feedback" class="feedback-banner" aria-live="polite"></div>
 
-          <div class="tilt-parent-bar">
-            <span>👆 Bé chạm vào <strong>1 trong 4 đáp án</strong> • Bàn phím: phím <strong>1 – 4</strong></span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-bgm">${sound.bgmEnabled ? '🎵 Nhạc: Bật' : '🔇 Nhạc: Tắt'}</button>
-              <button type="button" class="btn btn-sun btn-sm" id="btn-hint-prompt">💡 Gợi ý</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="game-back-btn">← Thoát</button>
-            </div>
+          <div class="game-icon-bar">
+            <button type="button" class="icon-btn-big icon-btn-hint" id="btn-hint-prompt" title="Gợi ý" aria-label="Gợi ý">💡</button>
+            <button type="button" class="icon-btn-big" id="btn-toggle-bgm" title="Nhạc" aria-label="Bật tắt nhạc">${sound.bgmEnabled ? '🎵' : '🔇'}</button>
           </div>
         </div>
       </div>
@@ -171,7 +166,7 @@ export class QuadChoiceRunner extends GameSessionRunner {
     this.container.querySelector('#btn-toggle-bgm').addEventListener('click', (e) => {
       sound.playTap();
       const on = sound.toggleBgm();
-      e.currentTarget.textContent = on ? '🎵 Nhạc: Bật' : '🔇 Nhạc: Tắt';
+      e.currentTarget.textContent = on ? '🎵' : '🔇';
     });
     this.container.querySelector('#quad-grid').addEventListener('click', (e) => {
       const card = e.target.closest('.quad-card');

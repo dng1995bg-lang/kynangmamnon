@@ -886,7 +886,10 @@ globalThis.document = { head: null, getElementById: () => null, createElement: (
         self.assertEqual(t_us, "audio/wav")
         self.assertEqual(t_gb, "audio/wav")
         self.assertTrue(w_us.startswith(b"RIFF") and w_gb.startswith(b"RIFF"))
-        self.assertNotEqual(w_us, w_gb)
+        # v7.3: mọi từ tiếng Anh luôn đọc chuẩn Anh - Anh -> yêu cầu "us" cũng ra giọng British
+        self.assertEqual(status.get("default_accent"), "gb")
+        self.assertEqual(status.get("forced_accent"), "gb")
+        self.assertEqual(w_us, w_gb)
 
 
 if __name__ == "__main__":

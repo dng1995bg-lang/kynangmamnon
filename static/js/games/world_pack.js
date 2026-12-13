@@ -1064,7 +1064,7 @@ const EN_PACKS = {
     { en: 'FEET', vi: 'Đôi Bàn Chân', v: { emoji: '🦶', bg: '#F5F3FF', border: '#C4B5FD' } },
   ],
   family: [
-    { en: 'MOMMY', vi: 'Mẹ Yêu', v: { emoji: '👩', bg: '#FDF2F8', border: '#F9A8D4' } },
+    { en: 'MUMMY', vi: 'Mẹ Yêu', v: { emoji: '👩', bg: '#FDF2F8', border: '#F9A8D4' } },
     { en: 'DADDY', vi: 'Bố Yêu', v: { emoji: '👨', bg: '#EFF6FF', border: '#93C5FD' } },
     { en: 'BABY', vi: 'Em Bé', v: { emoji: '👶', bg: '#FEFCE8', border: '#FDE047' } },
     { en: 'GRANDMA', vi: 'Bà Nội / Ngoại', v: { emoji: '👵', bg: '#F5F3FF', border: '#C4B5FD' } },
@@ -1118,6 +1118,11 @@ function viWord(raw) {
   return String(raw || '').toLowerCase();
 }
 
+// Chữ hiển thị: bỏ "(4)" -> "FOUR"
+function enLabel(raw) {
+  return String(raw || '').replace(/\s*\(\s*\d+\s*\)/g, '').trim();
+}
+
 function buildBabilalaEn(game) {
   const pack = EN_PACKS[(game.params || {}).pack] || EN_PACKS.colors;
   const items = shuffle(pack).slice(0, 5);
@@ -1125,22 +1130,22 @@ function buildBabilalaEn(game) {
     const wrong = pickRandom(pack.filter((x) => x.en !== it.en));
     const word = enWord(it.en);
     const pair = buildTwoChoice(
-      { visual: renderVisualToken(it.v, 82), label: `${it.en} (${it.vi})`, speak: `${enSay(word)}, ${viWord(it.vi)}` },
-      { visual: renderVisualToken(wrong.v, 82), label: `${wrong.en} (${wrong.vi})`, speak: `${enSay(enWord(wrong.en))}, ${viWord(wrong.vi)}` },
+      { visual: renderVisualToken(it.v, 82), label: `${enLabel(it.en)} (${it.vi})`, speak: `${enSay(word)}, ${viWord(it.vi)}` },
+      { visual: renderVisualToken(wrong.v, 82), label: `${enLabel(wrong.en)} (${wrong.vi})`, speak: `${enSay(enWord(wrong.en))}, ${viWord(wrong.vi)}` },
       pickDistinctItems(pack, [it.en, wrong.en], 2, (x) => x.en).map((x) => ({
         visual: renderVisualToken(x.v, 82),
-        label: `${x.en} (${x.vi})`,
+        label: `${enLabel(x.en)} (${x.vi})`,
         speak: `${enSay(enWord(x.en))}, ${viWord(x.vi)}`,
       }))
     );
     return {
-      prompt: `🇬🇧 Babilala English: Chọn "${it.en}" (${it.vi}) nhé!`,
+      prompt: `🇬🇧 Babilala English: Chọn "${enLabel(it.en)}" (${it.vi}) nhé!`,
       speakPrompt: `Học tiếng Anh cùng cô Trang nhé! ${it.vi} tiếng Anh là ${enSay(word)}. Bé nói theo cô nào: ${enSay(word)}! Bé nghiêng đầu chọn đúng ${enSay(word)} nhé!`,
       hint: `${enSay(word)} nghĩa là ${viWord(it.vi)} đó bé yêu!`,
       correctExplain: `${enSay('Very good!')} ${enSay(word)} là ${viWord(it.vi)}! Bé học tiếng Anh siêu quá!`,
       questionHtml: `<div class="garden-arena" style="gap:12px;">
         <span style="font-size:2rem;">🇬🇧</span>
-        <div style="font-family:var(--font-display);font-size:2rem;font-weight:800;color:#0284C7;background:#FFF;padding:6px 18px;border-radius:18px;border:3px solid #7DD3FC;">${it.en}</div>
+        <div style="font-family:var(--font-display);font-size:2rem;font-weight:800;color:#0284C7;background:#FFF;padding:6px 18px;border-radius:18px;border:3px solid #7DD3FC;">${enLabel(it.en)}</div>
       </div>`,
       ...pair,
     };

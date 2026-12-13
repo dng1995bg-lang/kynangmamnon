@@ -256,10 +256,10 @@ function renderTrialBannerHtml() {
     <div style="padding:0 16px;">
       <div class="trial-countdown-bar ${urgent ? 'is-urgent' : ''}">
         <div>
-          <span>${escapeHtml(text)}</span>
-          <span class="pill" style="margin-left:8px;background:#FFF;color:${urgent ? '#B91C1C' : '#92400E'};font-size:0.78rem;padding:3px 9px;">⏱️ ${remText}</span>
+          <span>🎁 Học thử miễn phí</span>
+          <span class="pill" style="margin-left:8px;background:#FFF;color:${urgent ? '#B91C1C' : '#92400E'};font-size:0.82rem;padding:3px 10px;" title="${escapeHtml(text)}">⏱️ ${remText}</span>
         </div>
-        <button type="button" class="btn btn-coral btn-sm" id="trial-bar-upgrade-btn">💎 Nâng Cấp Ngay</button>
+        <button type="button" class="btn btn-coral btn-sm" id="trial-bar-upgrade-btn">💎 Nâng cấp</button>
       </div>
     </div>
   `;
@@ -441,26 +441,22 @@ function openUpNextOverlay({ doneGame, next, nextTopic, seconds = AUTO_NEXT_SEC,
   wrap.className = 'up-next-overlay';
   const sameWorld = nextTopic && doneGame && nextTopic.id === doneGame.topicId;
   wrap.innerHTML = `
-    <div class="up-next-card anim-pop" role="dialog" aria-modal="true" aria-label="Trò chơi tiếp theo">
-      <div class="up-next-done">🎉 Bé đã chơi xong <strong>${escapeHtml(doneGame?.title || '')}</strong>!</div>
+    <div class="up-next-card up-next-simple anim-pop" role="dialog" aria-modal="true" aria-label="Trò chơi tiếp theo">
+      <div class="up-next-cheer">🎉</div>
       ${summary ? `<div class="up-next-summary">${escapeHtml(summary)}</div>` : ''}
       <div class="up-next-next">
-        <div class="up-next-art" style="background:${next.bg || '#F0F9FF'};">${renderIconSvg(next.art, 64)}</div>
-        <div style="min-width:0;">
-          <div class="up-next-label">⏭️ Trò tiếp theo${sameWorld ? '' : ` • Thế giới mới: ${escapeHtml(nextTopic?.title || '')}`}</div>
-          <div class="up-next-title">${escapeHtml(next.title)}</div>
-          <div class="up-next-sub">${escapeHtml(next.shortDesc || '')}</div>
-        </div>
+        <div class="up-next-art" style="background:${next.bg || '#F0F9FF'};">${renderIconSvg(next.art, 72)}</div>
+        <div class="up-next-title">${escapeHtml(next.title)}</div>
       </div>
       ${
         seconds > 0
           ? `<div class="up-next-countdown"><div class="up-next-bar"><span id="up-next-fill" style="animation-duration:${seconds}s;"></span></div>
-              <span>Tự mở sau <strong id="up-next-sec">${seconds}</strong> giây</span></div>`
+              <span class="up-next-sec" id="up-next-sec">${seconds}</span></div>`
           : ''
       }
       <div class="up-next-actions">
-        <button type="button" class="btn btn-success" id="up-next-go">▶ Chơi ngay</button>
-        <button type="button" class="btn btn-ghost" id="up-next-stay">✋ Ở lại</button>
+        <button type="button" class="btn btn-success up-next-go" id="up-next-go" aria-label="Chơi ngay">▶</button>
+        <button type="button" class="btn btn-ghost up-next-stay" id="up-next-stay" aria-label="Về trang trò chơi">🏠</button>
       </div>
     </div>
   `;
@@ -498,21 +494,16 @@ function renderNowPlayingBar(info) {
   const on = isAutoNextOn();
   return `
     <div class="container now-playing-wrap">
-      <div class="now-playing-bar" style="--np-color:${info.topic.color || '#0EA5E9'};">
-        <span class="np-live"><span class="np-dot"></span>Đang chơi</span>
-        <div class="np-main">
-          <strong class="np-title">${escapeHtml(info.game.title)}</strong>
-          <span class="np-meta">${escapeHtml(info.topic.title)} • Trò ${info.index + 1}/${info.total}</span>
-        </div>
+      <div class="now-playing-bar np-mini" style="--np-color:${info.topic.color || '#0EA5E9'};" data-auto-next="${on ? 'on' : 'off'}">
+        <span class="np-art" style="background:${info.game.bg || info.topic.softBg || '#F0F9FF'};">${renderIconSvg(info.game.art, 40)}</span>
+        <strong class="np-title">${escapeHtml(info.game.title)}</strong>
         ${
           info.next
-            ? `<span class="np-next" title="${escapeHtml(info.next.title)}">⏭️ Tiếp theo: <strong>${escapeHtml(info.next.title)}</strong></span>`
+            ? `<button type="button" class="np-next-btn" id="np-skip-next" title="Trò tiếp: ${escapeHtml(info.next.title)}" aria-label="Trò tiếp theo">
+                <span class="np-next-art" style="background:${info.next.bg || '#F0F9FF'};">${renderIconSvg(info.next.art, 30)}</span>⏭️
+              </button>`
             : ''
         }
-        <div class="np-actions">
-          <button type="button" class="audio-toggle ${on ? 'is-on' : ''}" id="np-auto-toggle" aria-pressed="${on}">🔁 Tự chuyển: ${on ? 'BẬT' : 'TẮT'}</button>
-          ${info.next ? `<button type="button" class="btn btn-ghost btn-sm" id="np-skip-next">Trò tiếp ⏭️</button>` : ''}
-        </div>
       </div>
     </div>
   `;
@@ -580,7 +571,6 @@ function renderTopbar() {
           </div>
           <div>
             <div class="brand-title">${escapeHtml(brandTitle)}</div>
-            <div class="brand-sub">2–5 TUỔI • ${ALL_GAMES.length} TRÒ CHƠI</div>
           </div>
         </button>
 
@@ -589,10 +579,9 @@ function renderTopbar() {
             ? `<nav class="nav-links" aria-label="Điều hướng chính">
                 ${
                   child
-                    ? `<button type="button" class="nav-tab ${state.view === 'hub' || state.view === 'topic' || state.view === 'play' ? 'active' : ''}" data-nav="hub">🗺️ Học</button>
-                       <button type="button" class="nav-tab ${state.view === 'rewards' ? 'active' : ''}" data-nav="rewards">🏅 Phiếu</button>
-                       <button type="button" class="nav-tab ${state.view === 'events' ? 'active' : ''}" data-nav="events">📅 Sự Kiện</button>
-                       <button type="button" class="nav-tab ${state.view === 'dashboard' ? 'active' : ''}" data-nav="dashboard">👨‍👩‍👧 Phụ Huynh</button>`
+                    ? `<button type="button" class="nav-tab nav-big ${state.view === 'hub' || state.view === 'topic' || state.view === 'play' ? 'active' : ''}" data-nav="hub"><span class="nav-ico">🏠</span><span>Học</span></button>
+                       <button type="button" class="nav-tab nav-big ${state.view === 'rewards' ? 'active' : ''}" data-nav="rewards"><span class="nav-ico">🏅</span><span>Phiếu</span></button>
+                       <button type="button" class="nav-tab nav-big hide-in-kid-lock ${state.view === 'dashboard' || state.view === 'events' ? 'active' : ''}" data-nav="dashboard"><span class="nav-ico">👨‍👩‍👧</span><span>Bố mẹ</span></button>`
                     : ''
                 }
                 ${
@@ -608,13 +597,9 @@ function renderTopbar() {
         }
 
         <div class="topbar-controls">
-          ${
-            child && siteConfig.safety?.enable_kid_lock !== false
-              ? `<button type="button" class="audio-toggle ${screenTime.kidLockActive ? 'is-on' : ''}" id="open-safety-btn" title="Thời gian học an toàn (15–20 phút) & Chế độ Bé Tập Trung">
-                  ${screenTime.kidLockActive ? '🔒 Đang khóa' : `⏱️ ${screenTime.getSnapshot().sessionMin}/${screenTime.getLimits().sessionMin}p`}
-                </button>`
-              : ''
-          }
+          <button type="button" class="icon-btn-big ${sound.voiceEnabled ? 'is-on' : ''}" id="toggle-voice-btn" title="Bật/tắt giọng đọc Cô Trang" aria-label="Bật/tắt giọng đọc">
+            ${sound.voiceEnabled ? '🔊' : '🔇'}
+          </button>
           <div class="bell-wrap hide-in-kid-lock">
             <button type="button" class="bell-btn" id="toggle-bell-btn" title="Thông báo sự kiện từ Cô Trang" aria-label="Thông báo sự kiện">
               🔔
@@ -650,35 +635,30 @@ function renderTopbar() {
             </div>
           </div>
 
-          <button type="button" class="audio-toggle ${sound.voiceEnabled ? 'is-on' : ''}" id="toggle-voice-btn" title="Bật/tắt giọng đọc Cô Trang">
-            ${sound.voiceEnabled ? '🔊' : '🔇'}
-          </button>
-          <button type="button" class="audio-toggle" id="open-voice-settings-btn" title="6 giọng AI, 13 tốc độ & 5 nhạc nền + âm lượng">
-            🎙️ Giọng
-          </button>
-          <button type="button" class="audio-toggle ${sound.bgmEnabled ? 'is-on' : ''}" id="toggle-bgm-btn" title="Bật/tắt nhạc nền">
-            ${sound.bgmEnabled ? '🎶' : '🔕'}
-          </button>
-          ${
-            canCustomMedia && state.user
-              ? `<button type="button" class="audio-toggle hide-in-kid-lock" id="open-profile-media-btn" title="Đổi ảnh nền riêng & ảnh đại diện bé">🎨</button>`
-              : ''
-          }
-          ${
-            !isAdmin && state.user
-              ? `<button type="button" class="audio-toggle hide-in-kid-lock" id="open-upgrade-btn" style="background:#FFF8E1;border-color:#FCD34D;color:#92400E;" title="Gia hạn / Nâng cấp gói học VietQR">💎 Gói</button>`
-              : ''
-          }
           ${
             child
-              ? `<button type="button" class="child-chip hide-in-kid-lock" id="switch-profile-btn" title="Đổi hồ sơ bé">
-                  <span class="child-chip-avatar">${renderChildAvatarHtml(child, 30)}</span>
+              ? `<button type="button" class="child-chip child-chip-big hide-in-kid-lock" id="switch-profile-btn" title="Đổi bé">
+                  <span class="child-chip-avatar">${renderChildAvatarHtml(child, 34)}</span>
                   <span class="child-chip-name">${escapeHtml(child.name)}</span>
-                  <span style="font-size:0.7rem;">▼</span>
                 </button>`
               : ''
           }
-          <button type="button" class="btn btn-ghost btn-sm hide-in-kid-lock" id="logout-btn" style="padding:7px 11px;">Thoát</button>
+          <div class="settings-wrap">
+            <button type="button" class="icon-btn-big" id="open-settings-menu" aria-haspopup="true" aria-expanded="false" title="Cài đặt">⚙️</button>
+            <div class="settings-menu" id="settings-menu" hidden>
+              <button type="button" class="settings-item" id="open-voice-settings-btn"><span>🎙️</span>Giọng đọc</button>
+              <button type="button" class="settings-item ${sound.bgmEnabled ? 'is-on' : ''}" id="toggle-bgm-btn"><span>${sound.bgmEnabled ? '🎶' : '🔕'}</span>${sound.bgmEnabled ? 'Nhạc: Bật' : 'Nhạc: Tắt'}</button>
+              ${child ? `<button type="button" class="settings-item ${isAutoNextOn() ? 'is-on' : ''}" id="toggle-auto-next-btn"><span>🔁</span>${isAutoNextOn() ? 'Tự chuyển trò: Bật' : 'Tự chuyển trò: Tắt'}</button>` : ''}
+              ${
+                child && siteConfig.safety?.enable_kid_lock !== false
+                  ? `<button type="button" class="settings-item ${screenTime.kidLockActive ? 'is-on' : ''}" id="open-safety-btn"><span>${screenTime.kidLockActive ? '🔒' : '⏱️'}</span>${screenTime.kidLockActive ? 'Đang khóa' : `Thời gian ${screenTime.getSnapshot().sessionMin}/${screenTime.getLimits().sessionMin}p`}</button>`
+                  : ''
+              }
+              ${canCustomMedia && state.user ? `<button type="button" class="settings-item hide-in-kid-lock" id="open-profile-media-btn"><span>🎨</span>Đổi ảnh</button>` : ''}
+              ${!isAdmin && state.user ? `<button type="button" class="settings-item hide-in-kid-lock" id="open-upgrade-btn"><span>💎</span>Gói học</button>` : ''}
+              <button type="button" class="settings-item hide-in-kid-lock" id="logout-btn"><span>🚪</span>Thoát</button>
+            </div>
+          </div>
         </div>
       </div>
     </header>
@@ -687,6 +667,40 @@ function renderTopbar() {
 }
 
 function bindTopbarEvents(root) {
+  const settingsBtn = root.querySelector('#open-settings-menu');
+  const settingsMenu = root.querySelector('#settings-menu');
+  if (settingsBtn && settingsMenu) {
+    const closeMenu = () => {
+      settingsMenu.hidden = true;
+      settingsBtn.setAttribute('aria-expanded', 'false');
+    };
+    settingsBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sound.playTap();
+      const open = settingsMenu.hidden;
+      settingsMenu.hidden = !open;
+      settingsBtn.setAttribute('aria-expanded', String(open));
+    });
+    settingsMenu.addEventListener('click', (e) => {
+      if (e.target.closest('.settings-item') && !e.target.closest('#toggle-bgm-btn, #toggle-auto-next-btn')) closeMenu();
+    });
+    root.querySelector('#toggle-auto-next-btn')?.addEventListener('click', (e) => {
+      sound.playTap();
+      const on = setAutoNext(!isAutoNextOn());
+      e.currentTarget.classList.toggle('is-on', on);
+      e.currentTarget.innerHTML = `<span>🔁</span>${on ? 'Tự chuyển trò: Bật' : 'Tự chuyển trò: Tắt'}`;
+    });
+    if (!window.__ctkSettingsDocBound) {
+      window.__ctkSettingsDocBound = true;
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('.settings-wrap')) return;
+        document.querySelectorAll('.settings-menu').forEach((m) => {
+          m.hidden = true;
+        });
+      });
+    }
+  }
+
   root.querySelector('#nav-brand-home')?.addEventListener('click', () => {
     sound.playTap();
     state.bellOpen = false;
@@ -807,7 +821,7 @@ function bindTopbarEvents(root) {
       sound.unlockFromGesture();
       const on = sound.toggleBgm();
       bgmBtn.classList.toggle('is-on', on);
-      bgmBtn.textContent = on ? '🎶' : '🔕';
+      bgmBtn.innerHTML = on ? '<span>🎶</span>Nhạc: Bật' : '<span>🔕</span>Nhạc: Tắt';
       showToast(on ? `🎶 Đang phát nhạc nền: ${sound.getBgmTrack().name}` : '🔕 Đã tắt nhạc nền');
     });
   }
@@ -863,11 +877,7 @@ function renderLanding(root) {
             <div class="brand-sub">${escapeHtml((br.school_name || 'LỘ TRÌNH PHÁT TRIỂN TOÀN DIỆN 2–5 TUỔI').toUpperCase())}</div>
           </div>
         </div>
-        <div class="trust-strip">
-          ${trialEnabled ? `<span class="pill pill-coral">🎁 Dùng Thử Miễn Phí ${trialDays} Ngày</span>` : ''}
-          <span class="pill pill-mint">📱💻 iPad, iPhone, Windows &amp; MacBook</span>
-          <span class="pill pill-sun">🎮 ${ALL_GAMES.length} Trò Chơi • ${TOPICS.length} Thế Giới • Chuẩn Bộ GD&amp;ĐT</span>
-        </div>
+        <button type="button" class="btn btn-primary landing-login-top" id="landing-top-login-btn">🔑 Đăng nhập</button>
       </header>
 
       <!-- Flagship 2-Photo Real Cô Trang Cover Showcase -->
@@ -878,24 +888,20 @@ function renderLanding(root) {
             <h1 class="hero-title cover-main-title" style="margin-top:10px;">
               ${escapeHtml(br.hero_title || 'Hãy để bé phát triển toàn diện nhất cùng Cô Trang Kids')}
             </h1>
-            <p class="hero-desc" style="margin-top:10px;">
-              ${escapeHtml(br.hero_subtitle || '')}
-            </p>
-            <div class="trial-hero-cta-row">
+            <div class="landing-icon-facts" aria-label="Điểm nổi bật">
+              <span><b>🎮</b>${ALL_GAMES.length} trò chơi</span>
+              <span><b>🗣️</b>Cô đọc cho bé</span>
+              <span><b>🏅</b>Phiếu bé ngoan</span>
+            </div>
+            <div class="trial-hero-cta-row landing-big-cta">
               <button type="button" class="btn btn-coral btn-lg" id="hero-start-trial-btn">
-                ${trialEnabled ? `🎁 Dùng Thử Miễn Phí ${trialDays} Ngày Ngay` : '🚀 Đăng Ký Cho Bé Học Ngay'}
+                ${trialEnabled ? `🎁 Học thử miễn phí ${trialDays} ngày` : '🚀 Đăng ký cho bé'}
               </button>
-              <button type="button" class="btn btn-ghost btn-lg" id="hero-scroll-pricing-btn" style="background:rgba(255,255,255,0.9);">
-                💳 Xem Bảng Giá Gói Học
+              <button type="button" class="btn btn-ghost btn-lg" id="hero-login-btn" style="background:rgba(255,255,255,0.95);">
+                🔑 Đăng nhập
               </button>
             </div>
-            <div style="display:flex;align-items:center;gap:10px;margin-top:16px;padding:10px 14px;border-radius:16px;background:rgba(255,255,255,0.88);border:1.5px solid #FBCFE8;width:fit-content;">
-              <img src="${escapeHtml(siteMedia.getTeacherAvatar())}" alt="${escapeHtml(br.teacher_name)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;object-position:center top;border:2px solid #EC4899;" />
-              <div>
-                <strong style="font-size:0.92rem;color:#9D174D;display:block;">${escapeHtml(br.teacher_name || 'Cô Trang')}</strong>
-                <span style="font-size:0.78rem;font-weight:800;color:var(--ink-500);">${escapeHtml(br.teacher_title || 'Giáo viên mầm non tận tâm')}</span>
-              </div>
-            </div>
+            <button type="button" class="landing-price-link" id="hero-scroll-pricing-btn">💳 Xem bảng giá</button>
           </div>
 
           <div class="co-trang-photo-collage" aria-label="Hình ảnh Cô Trang và lớp học thực tế">
@@ -904,14 +910,6 @@ function renderLanding(root) {
             </div>
             <div class="co-trang-classroom-bubble">
               <img src="${escapeHtml(classroomSrc)}" alt="Cô Trang hướng dẫn các bé học chữ cái trên lớp" width="184" height="142" />
-              <div class="co-trang-classroom-caption">🏫 Lớp học thực tế ${escapeHtml(br.teacher_name || 'Cô Trang')}</div>
-            </div>
-            <div class="co-trang-floating-tag">
-              <span style="font-size:1.35rem;">🌸</span>
-              <div>
-                <strong>${escapeHtml(br.teacher_name || 'Cô Trang')} đồng hành</strong>
-                <span>${ALL_GAMES.length} trò chơi • Chuẩn 2–5 tuổi</span>
-              </div>
             </div>
           </div>
         </section>
@@ -921,58 +919,32 @@ function renderLanding(root) {
         <section class="hero-card cover-hero-panel anim-pop">
           <!-- Floating 2026 Hot Characters & Top YT Kids Animated Showcase -->
           <div class="cover-mascot-stage" aria-label="Nhân vật hoạt hình sinh động & Phiếu Bé Ngoan Top YT Kids">
-            <div class="cover-mascot-chip anim-float">${renderAnimatedMascot('melon', 60)}<span>🍉 Dưa Hấu Giai Điệu</span></div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:0.2s;">${renderAnimatedMascot('twins', 60)}<span>🚀 Siêu Anh Em Nhí</span></div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:0.4s;">${renderAnimatedMascot('shark', 60)}<span>🦈 Cá Mập Con</span></div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:0.6s;">${renderAnimatedMascot('panda', 60)}<span>🐼 Gấu Trúc Thông Thái</span></div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:0.8s;">${renderAnimatedMascot('sprout', 60)}<span>🌱 Mầm Chồi Lá</span></div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:1s;">${renderAnimatedMascot('capybara', 60)}<span>🦫 Capybara Cam</span></div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:1.2s;">${renderAnimatedMascot('cloud-bunny', 60)}<span>🐰 Thỏ Mây Bông</span></div>
+            <div class="cover-mascot-chip anim-float">${renderAnimatedMascot('melon', 60)}</div>
+            <div class="cover-mascot-chip anim-float" style="animation-delay:0.2s;">${renderAnimatedMascot('twins', 60)}</div>
+            <div class="cover-mascot-chip anim-float" style="animation-delay:0.4s;">${renderAnimatedMascot('shark', 60)}</div>
+            <div class="cover-mascot-chip anim-float" style="animation-delay:0.6s;">${renderAnimatedMascot('panda', 60)}</div>
+            <div class="cover-mascot-chip anim-float" style="animation-delay:0.8s;">${renderAnimatedMascot('sprout', 60)}</div>
+            <div class="cover-mascot-chip anim-float" style="animation-delay:1s;">${renderAnimatedMascot('capybara', 60)}</div>
+            <div class="cover-mascot-chip anim-float" style="animation-delay:1.2s;">${renderAnimatedMascot('cloud-bunny', 60)}</div>
           </div>
 
-          <div class="hero-pillars">
-            <div class="pillar-card">
-              <div style="font-size:1.75rem;">🎨</div>
-              <h4>Vẽ, Tô Chữ &amp; Lái Xe iPad</h4>
-              <p>Cảm hứng Khan Kids, Monkey Junior, Bé Học Chữ: vẽ tự do, tô nét, lái xe mượt trên iPad.</p>
-            </div>
-            <div class="pillar-card">
-              <div style="font-size:1.75rem;">📷</div>
-              <h4>Camera Nghiêng Đầu &amp; 4 Đáp Án</h4>
-              <p>Bé 2–3 tuổi nghiêng đầu chọn 1 trong 2 đáp án không chạm máy; bé 4–5 tuổi chạm chọn 1 trong 4 đáp án để tư duy sâu hơn.</p>
-            </div>
-            <div class="pillar-card">
-              <div style="font-size:1.75rem;">🏅</div>
-              <h4>Cộng Điểm &amp; Sự Kiện Lớp</h4>
-              <p>Tích điểm thưởng thăng cấp mỗi ngày, nhận thông báo sự kiện lớp học &amp; Phiếu Bé Ngoan có ảnh bé.</p>
-            </div>
+          <!-- Bé sẽ chơi gì? (hình to, 1–2 chữ) -->
+          <div class="landing-worlds" aria-label="Các thế giới trò chơi">
+            ${TOPICS.slice(0, 12)
+              .map(
+                (t) => `
+              <div class="landing-world" style="--w-color:${t.color};--w-bg:${t.softBg || '#F8FAFC'};">
+                <span class="landing-world-art">${renderIconSvg(t.icon, 64)}</span>
+                <span class="landing-world-name">${escapeHtml(simpleWorldName(t))}</span>
+              </div>`
+              )
+              .join('')}
           </div>
-
-          ${
-            siteConfig.display?.show_roadmap !== false
-              ? `<!-- 4-Stage Comprehensive 2-5yo Roadmap Preview -->
-          <div class="hero-curriculum-preview">
-            <h3 style="font-size:1.18rem;margin-bottom:10px;">🗺️ Lộ Trình Phát Triển Toàn Diện 4 Chặng × 5 Lĩnh Vực Bộ GD&amp;ĐT</h3>
-            <div class="cover-roadmap-grid">
-              ${STAGES.map(
-                (st) => `
-                <div class="cover-stage-card" style="background:${st.bg};border-color:${st.color}44;">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                    <strong style="color:${st.color};font-size:0.95rem;">${escapeHtml(st.title)}</strong>
-                    <span class="pill" style="background:#FFF;color:${st.color};font-size:0.74rem;padding:3px 9px;">${escapeHtml(st.ageLabel)}</span>
-                  </div>
-                  <p style="font-size:0.81rem;color:var(--ink-700);margin-top:5px;">${escapeHtml(st.desc)}</p>
-                </div>`
-              ).join('')}
-            </div>
-          </div>`
-              : ''
-          }
         </section>
 
         <!-- Clean Secure Login / 3-Day Free Trial Registration Card (ZERO exposed credentials!) -->
         <section class="auth-card anim-pop" id="auth-card-panel">
-          <div class="auth-card-badge">🌸 Cổng Học Viên ${escapeHtml(br.site_title || 'Cô Trang Kids')}</div>
+          <div class="auth-card-badge">🔑</div>
 
           <div class="auth-tabs" role="tablist">
             <button type="button" class="auth-tab ${!isRegister ? 'active' : ''}" data-auth-tab="login">Đăng nhập</button>
@@ -1006,13 +978,13 @@ function renderLanding(root) {
                       <label for="login-password">Mật khẩu</label>
                       <input id="login-password" class="form-control" type="password" required placeholder="Nhập mật khẩu..." autocomplete="current-password" />
                     </div>
-                    <button type="submit" class="btn btn-primary btn-lg" style="width:100%;margin-top:6px;">🚀 Đăng Nhập Vào Học</button>
+                    <button type="submit" class="btn btn-primary btn-lg" style="width:100%;margin-top:6px;">▶ Vào học</button>
                   </form>
                   <div class="auth-security-note">
                     ${
                       trialEnabled
-                        ? `🎁 Chưa có tài khoản? Bấm <strong>“Dùng thử ${trialDays} ngày”</strong> để mở khóa ngay ${ALL_GAMES.length} trò chơi miễn phí (hết ${trialDays} ngày hệ thống tự hiện bảng nâng cấp qua Zalo <strong>${escapeHtml(bank.zalo_phone)}</strong>)!`
-                        : `🛡️ Chưa có tài khoản? Bấm <strong>“Đăng ký học”</strong> hoặc chọn gói học bên dưới để nhận mã VietQR kích hoạt nhanh qua Zalo <strong>${escapeHtml(bank.zalo_phone)}</strong>!`
+                        ? `🎁 Chưa có tài khoản? Bấm <strong>“Dùng thử ${trialDays} ngày”</strong> để chơi miễn phí.`
+                        : `🛡️ Chưa có tài khoản? Bấm <strong>“Đăng ký học”</strong> hoặc gọi Zalo <strong>${escapeHtml(bank.zalo_phone)}</strong>.`
                     }
                   </div>`
                 : `<form id="register-form">
@@ -1086,7 +1058,7 @@ function renderLanding(root) {
       </main>
 
       ${
-        siteConfig.display?.show_smart_filter !== false
+        false && siteConfig.display?.show_smart_filter !== false
           ? (() => {
               const matched = filterGames({
                 device: state.coverDevice === 'android' ? 'tablet' : state.coverDevice,
@@ -1158,11 +1130,11 @@ function renderLanding(root) {
 
       <!-- Live Editable Pricing Showcase (Instantly synced with Admin!) -->
       <div class="landing-pricing-wrap" id="landing-pricing-wrap">
-        ${renderPricingSectionHtml(siteConfig.data, { recommendedPlanId: state.coverBudget !== 'trial' ? state.coverBudget : '' })}
+        ${renderPricingSectionHtml(siteConfig.data, { compact: true, recommendedPlanId: state.coverBudget !== 'trial' ? state.coverBudget : '' })}
       </div>
 
       <footer class="landing-footer">
-        🌸 <strong>${escapeHtml(br.site_title || 'Cô Trang Kids')}</strong> — ${escapeHtml(siteConfig.display?.footer_text || `${br.hero_title || ''} • ${ALL_GAMES.length} Trò chơi cho iPad, iPhone, Windows & MacBook`)} • Hỗ trợ Zalo: <a href="${escapeHtml(bank.zalo_url || 'https://zalo.me/0355346135')}" target="_blank" rel="noopener" style="color:var(--sky-600);font-weight:900;">${escapeHtml(bank.zalo_phone || '0355346135')}</a>
+        🌸 <strong>${escapeHtml(br.site_title || 'Cô Trang Kids')}</strong>
         ${bank.support_facebook ? ` • <a href="${escapeHtml(bank.support_facebook)}" target="_blank" rel="noopener" style="color:var(--sky-600);font-weight:900;">Facebook Lớp Học</a>` : ''}
       </footer>
     </div>
@@ -1176,6 +1148,18 @@ function renderLanding(root) {
     renderApp();
     document.getElementById('auth-card-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
+
+  const goLogin = () => {
+    sound.playTap();
+    state.authTab = 'login';
+    state.pendingRegisterMsg = '';
+    renderApp();
+    const panel = document.getElementById('auth-card-panel');
+    panel?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => document.getElementById('login-email')?.focus(), 450);
+  };
+  root.querySelector('#hero-login-btn')?.addEventListener('click', goLogin);
+  root.querySelector('#landing-top-login-btn')?.addEventListener('click', goLogin);
 
   root.querySelector('#hero-scroll-pricing-btn')?.addEventListener('click', () => {
     sound.playTap();
@@ -1377,9 +1361,7 @@ function renderProfilesView(root) {
     ${renderTopbar()}
     <main class="container">
       <div class="profile-stage anim-pop">
-        <span class="pill pill-sun">👋 Xin chào ${escapeHtml(state.user.full_name)}!</span>
-        <h1 style="font-size:2rem;margin-top:10px;">Hôm nay bé nào cùng phiêu lưu ở Cô Trang Kids?</h1>
-        <p style="color:var(--ink-500);margin-top:6px;">Mỗi bé (2–5 tuổi) có lộ trình riêng, kho Sticker Siêu Nhân 2026 và Sổ Phiếu Bé Ngoan riêng biệt.</p>
+        <h1 style="font-size:2.1rem;margin-top:6px;">👋 Bé nào học hôm nay?</h1>
 
         <div class="profile-grid">
           ${state.children
@@ -1387,22 +1369,16 @@ function renderProfilesView(root) {
               (c) => `
             <button type="button" class="profile-card" data-pick-child="${c.id}">
               <div class="profile-avatar-lg" style="overflow:hidden;">${renderChildAvatarHtml(c, 68)}</div>
-              <h3 style="font-size:1.38rem;">${escapeHtml(c.name)}</h3>
-              <span class="pill pill-sky">${c.age} tuổi • ${escapeHtml(c.class_name)}</span>
-              <div style="display:flex;gap:10px;font-weight:800;font-size:0.86rem;color:var(--ink-700);margin-top:4px;flex-wrap:wrap;justify-content:center;">
-                <span>${c.rank?.icon || '🌱'} ${c.bonus_points || 0}đ</span>
-                <span>⭐ ${c.stars}</span>
-                <span>🏅 ${c.certificates_count ?? 0}</span>
-              </div>
-              <span class="btn btn-primary btn-sm" style="margin-top:8px;">Vào học ngay ▶</span>
+              <h3 style="font-size:1.5rem;">${escapeHtml(c.name)}</h3>
+              <span class="pill pill-sky" style="font-size:1rem;">${c.age} tuổi</span>
+              <span class="btn btn-success profile-go-btn" aria-hidden="true">▶</span>
             </button>`
             )
             .join('')}
 
           <button type="button" class="profile-card profile-card-add" id="profiles-add-btn">
-            <div style="font-size:2.6rem;">➕</div>
-            <h3>Thêm Hồ Sơ Bé</h3>
-            <p style="font-size:0.88rem;color:var(--ink-500);">Hỗ trợ đầy đủ bé 2, 3, 4 &amp; 5 tuổi</p>
+            <div style="font-size:3rem;">➕</div>
+            <h3>Thêm bé</h3>
           </button>
         </div>
       </div>
@@ -1427,7 +1403,184 @@ function renderProfilesView(root) {
 
 /* ==================== View 3: Kid Hub (5 MOET Domains × 16 Worlds • 200 Games) ==================== */
 
+/* ==================== Giao diện đơn giản: hình to, ít chữ (trẻ nhỏ & ông bà đều dùng được) ==================== */
+
+const SIMPLE_WORLD_NAMES = {
+  superheroes: 'Siêu Nhân',
+  touch_arcade: 'Vẽ & Lái Xe',
+  touch_puzzle_memory: 'Ghép Hình',
+  mouse_typing: 'Chuột & Phím',
+  story_habits: 'Truyện Hay',
+  numbers: 'Đếm Số',
+  split_merge: 'Cộng Trừ',
+  english_babilala: 'Tiếng Anh',
+  colors_world: 'Màu & Nhạc',
+  animals_nature: 'Con Vật',
+  vietnamese_abc: 'Chữ Cái',
+  thinking: 'Tư Duy',
+  measurement: 'To – Nhỏ',
+  time_daily: 'Giờ & Mùa',
+  patterns: 'Quy Luật',
+  eq_memory: 'Cảm Xúc',
+};
+
+function simpleWorldName(t) {
+  return SIMPLE_WORLD_NAMES[t?.id] || t?.shortTitle || t?.title || '';
+}
+
+function topicMinAge(t) {
+  const m = String(t?.ageTag || '').match(/(\d)/);
+  return m ? Number(m[1]) : 2;
+}
+
+function starRow(done, total) {
+  const n = total > 0 ? Math.min(3, Math.ceil((done / total) * 3)) : 0;
+  return `${'★'.repeat(n)}${'☆'.repeat(3 - n)}`;
+}
+
+function renderSimpleHub(root) {
+  const child = getActiveChild();
+  screenTime.setChild(child?.id);
+  const progressMap = new Map((state.dashboard?.progress || []).map((p) => [p.game_id, p]));
+  const certs = state.dashboard?.certificates || [];
+  const np = getNowPlaying(child?.id);
+  const npInfo = np ? getPlaylistInfo(np.gameId) : null;
+  const age = Number(child?.age) || 4;
+  // Thế giới hợp tuổi bé lên trước
+  const worlds = TOPICS.map((t, i) => ({ t, i })).sort(
+    (a, b) => Number(topicMinAge(a.t) > age) - Number(topicMinAge(b.t) > age) || a.i - b.i
+  );
+
+  root.innerHTML = `
+    ${renderTopbar()}
+    <main class="container simple-home anim-pop">
+      <section class="sh-hello">
+        <div class="sh-avatar">${renderChildAvatarHtml(child, 76)}</div>
+        <div class="sh-hello-text">
+          <h1>Chào ${escapeHtml(child.name)}! 👋</h1>
+          <div class="sh-stats">
+            <span class="sh-stat" title="Sao">⭐ ${child.stars || 0}</span>
+            <button type="button" class="sh-stat" id="sh-open-rewards" title="Phiếu bé ngoan">🏅 ${certs.length}</button>
+          </div>
+        </div>
+      </section>
+
+      ${
+        npInfo
+          ? `<button type="button" class="sh-continue" data-play-game="${npInfo.game.id}" style="--w-color:${npInfo.topic.color || '#22C55E'};">
+              <span class="sh-continue-art" style="background:${npInfo.game.bg || npInfo.topic.softBg || '#F0F9FF'};">${renderIconSvg(npInfo.game.art, 86)}</span>
+              <span class="sh-continue-body">
+                <span class="sh-continue-kicker">Chơi tiếp</span>
+                <span class="sh-continue-title">${escapeHtml(npInfo.game.title)}</span>
+              </span>
+              <span class="sh-play-circle" aria-hidden="true">▶</span>
+            </button>`
+          : ''
+      }
+
+      <section class="sh-worlds" aria-label="Chọn trò chơi">
+        ${worlds
+          .map(({ t }) => {
+            const done = t.games.filter((g) => (progressMap.get(g.id)?.best_flowers || 0) >= 1).length;
+            const img = siteMedia.getWorldCardImage(t.id);
+            const name = simpleWorldName(t);
+            return `
+            <button type="button" class="sh-world" data-open-topic="${t.id}" data-say="${escapeHtml(name)}" style="--w-color:${t.color};--w-bg:${t.softBg || '#F8FAFC'};" aria-label="${escapeHtml(name)}">
+              <span class="sh-world-art">${img ? `<img src="${escapeHtml(img)}" alt="" />` : renderIconSvg(t.icon, 96)}</span>
+              <span class="sh-world-name">${escapeHtml(name)}</span>
+              <span class="sh-world-stars" aria-label="Đã chơi ${done}/${t.games.length} trò">${starRow(done, t.games.length)}</span>
+            </button>`;
+          })
+          .join('')}
+      </section>
+
+    </main>
+  `;
+
+  bindTopbarEvents(root);
+
+  root.querySelectorAll('[data-open-topic]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.unlockFromGesture();
+      sound.playTap();
+      // Bé chưa biết đọc: cô đọc tên thế giới
+      if (btn.dataset.say) sound.speakScript(btn.dataset.say, { gentle: true });
+      navigate('topic', { topicId: btn.dataset.openTopic });
+    });
+  });
+  root.querySelectorAll('[data-play-game]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.playTap();
+      startGame(btn.dataset.playGame);
+    });
+  });
+  root.querySelector('#sh-open-rewards')?.addEventListener('click', () => {
+    sound.playTap();
+    navigate('rewards');
+  });
+  root.querySelector('#sh-open-advanced')?.addEventListener('click', () => {
+    sound.playTap();
+    state.hubAdvanced = true;
+    renderApp();
+  });
+}
+
+function renderSimpleTopic(root) {
+  const topic = getTopicById(state.selectedTopicId);
+  const progressMap = new Map((state.dashboard?.progress || []).map((p) => [p.game_id, p]));
+  const games = [...topic.games].sort((a, b) => a.stage - b.stage);
+  const name = simpleWorldName(topic);
+
+  root.innerHTML = `
+    ${renderTopbar()}
+    <main class="container simple-topic anim-pop">
+      <div class="st-head" style="--w-color:${topic.color};--w-bg:${topic.softBg || '#F8FAFC'};">
+        <button type="button" class="st-back" id="topic-back-hub" aria-label="Về trang chủ">⬅</button>
+        <span class="st-head-art">${renderIconSvg(topic.icon, 64)}</span>
+        <h1>${escapeHtml(name)}</h1>
+        <button type="button" class="icon-btn-big" id="st-say-name" aria-label="Nghe tên">🔊</button>
+      </div>
+
+      <section class="st-games" aria-label="Trò chơi">
+        ${games
+          .map((g) => {
+            const fl = progressMap.get(g.id)?.best_flowers || 0;
+            const isTouch = g.input === 'touch';
+            return `
+            <button type="button" class="st-game" data-play-game="${g.id}" data-say="${escapeHtml(g.title)}" style="--g-bg:${g.bg || topic.softBg || '#F8FAFC'};--w-color:${topic.color};">
+              ${isTouch ? '<span class="st-badge" title="Chạm màn hình">👆</span>' : ''}
+              <span class="st-game-art">${renderIconSvg(g.art, 92)}</span>
+              <span class="st-game-name">${escapeHtml(g.title)}</span>
+              <span class="st-game-flowers" aria-label="${fl}/3 hoa">${'🌸'.repeat(fl)}${'<span class="st-flower-empty">🌸</span>'.repeat(3 - fl)}</span>
+            </button>`;
+          })
+          .join('')}
+      </section>
+    </main>
+  `;
+
+  bindTopbarEvents(root);
+  root.querySelector('#topic-back-hub')?.addEventListener('click', () => {
+    sound.playTap();
+    navigate('hub');
+  });
+  root.querySelector('#st-say-name')?.addEventListener('click', () => {
+    sound.unlockFromGesture();
+    sound.speakScript(name, { force: true });
+  });
+  root.querySelectorAll('[data-play-game]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.playTap();
+      startGame(btn.dataset.playGame);
+    });
+  });
+}
+
 function renderHubView(root) {
+  if (!state.hubAdvanced) {
+    renderSimpleHub(root);
+    return;
+  }
   const child = getActiveChild();
   screenTime.setChild(child?.id);
   const progressMap = new Map((state.dashboard?.progress || []).map((p) => [p.game_id, p]));
@@ -1466,6 +1619,9 @@ function renderHubView(root) {
   root.innerHTML = `
     ${renderTopbar()}
     <main class="container anim-pop">
+      <div style="margin:10px 0 4px;">
+        <button type="button" class="btn btn-primary" id="hub-back-simple">⬅ Về giao diện đơn giản</button>
+      </div>
       ${
         showPinnedEv
           ? `<div class="pinned-event-banner">
@@ -1699,6 +1855,12 @@ function renderHubView(root) {
     screenTime.openSafetyGuideModal(child, showToast);
   });
 
+  root.querySelector('#hub-back-simple')?.addEventListener('click', () => {
+    sound.playTap();
+    state.hubAdvanced = false;
+    renderApp();
+  });
+
   root.querySelector('#hub-np-auto')?.addEventListener('click', (e) => {
     sound.playTap();
     const on = setAutoNext(!isAutoNextOn());
@@ -1852,6 +2014,10 @@ function renderGameCardHtml(g, idx, progressMap) {
 /* ==================== View 4: Topic Detail ==================== */
 
 function renderTopicView(root) {
+  if (!state.hubAdvanced) {
+    renderSimpleTopic(root);
+    return;
+  }
   const topic = getTopicById(state.selectedTopicId);
   const progressMap = new Map((state.dashboard?.progress || []).map((p) => [p.game_id, p]));
   const sortedGames = [...topic.games].sort((a, b) => a.stage - b.stage);
@@ -2012,7 +2178,7 @@ function renderPlayView(root) {
           next: playInfo.next,
           nextTopic: playInfo.nextTopic,
           seconds: autoNext ? AUTO_NEXT_SEC : 0,
-          summary: `⭐ +${res.stars_earned} sao${res.points_earned ? ` • +${res.points_earned} điểm thưởng` : ''}`,
+          summary: `⭐ +${res.stars_earned}${res.points_earned ? `   🏆 +${res.points_earned}` : ''}`,
           onGo: goNextGame,
           onStay: () => navigate('topic', { topicId: topic.id }),
         });
@@ -2103,26 +2269,12 @@ function renderRewardsView(root) {
   root.innerHTML = `
     ${renderTopbar()}
     <main class="container anim-pop">
-      <div class="section-head">
-        <div>
-          <h1>🏅 Sổ Phiếu Bé Ngoan &amp; Kho Sticker của ${escapeHtml(child.name)}</h1>
-          <p style="color:var(--ink-500);margin-top:4px;">
-            Mỗi lần hoàn thành trò chơi, bé nhận ngay Phiếu Bé Ngoan Cô Trang Kids có thể tải ảnh PNG sắc nét!
-          </p>
-        </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <span class="pill pill-sun">⭐ ${child.stars} sao</span>
-          <span class="pill pill-pink">🏅 ${certs.length} Phiếu Bé Ngoan</span>
-          <span class="pill pill-mint">🎁 ${ownedStickers.size}/${STICKERS.length} Sticker</span>
-        </div>
-      </div>
-
-      <div class="rewards-tabs">
+      <div class="rewards-tabs rewards-tabs-big">
         <button type="button" class="btn ${!isStickers ? 'btn-coral' : 'btn-ghost'}" data-rtab="certs">
-          🏅 Sổ Phiếu Bé Ngoan (${certs.length})
+          🏅 Phiếu <span class="rt-count">${certs.length}</span>
         </button>
         <button type="button" class="btn ${isStickers ? 'btn-sun' : 'btn-ghost'}" data-rtab="stickers">
-          🎁 Bộ Sưu Tập Sticker (${ownedStickers.size}/${STICKERS.length})
+          🎁 Sticker <span class="rt-count">${ownedStickers.size}/${STICKERS.length}</span>
         </button>
       </div>
 
@@ -2131,9 +2283,7 @@ function renderRewardsView(root) {
           ? certs.length === 0
             ? `<div class="panel-card" style="text-align:center;padding:42px 20px;">
                 <div style="font-size:3rem;margin-bottom:10px;">🌸</div>
-                <h3>Bé chưa có Phiếu Bé Ngoan nào!</h3>
-                <p style="color:var(--ink-500);margin:8px 0 18px;">Hãy vào chơi ngay một trò chơi vui để nhận Phiếu Bé Ngoan đầu tiên nhé!</p>
-                <button type="button" class="btn btn-primary" id="rewards-go-play">🎮 Vào Chơi Ngay</button>
+                <button type="button" class="btn btn-success" id="rewards-go-play" style="min-height:64px;font-size:1.4rem;padding:12px 30px;border-radius:22px;">▶ Chơi</button>
               </div>`
             : `<div class="cert-grid">
                 ${certs
@@ -2144,11 +2294,8 @@ function renderRewardsView(root) {
                       ${renderCertificateSvg(c, child.name, customCertBg, { ...buildCertRenderOptions(child), animate: false })}
                     </div>
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                      <div>
-                        <div style="font-weight:800;font-size:0.95rem;">${escapeHtml(c.title)}</div>
-                        <div style="font-size:0.8rem;color:var(--ink-500);">${formatDateVN(c.awarded_at)}</div>
-                      </div>
-                      <button type="button" class="btn btn-primary btn-sm" data-open-cert="${c.id}">Xem / Tải</button>
+                      <div style="font-size:0.9rem;color:var(--ink-500);font-weight:800;">📅 ${formatDateVN(c.awarded_at)}</div>
+                      <button type="button" class="icon-btn-big" data-open-cert="${c.id}" title="Xem / tải" aria-label="Xem phiếu">🔍</button>
                     </div>
                   </article>`
                   )
@@ -2163,9 +2310,8 @@ function renderRewardsView(root) {
                     <div style="width:74px;height:74px;border-radius:50%;background:${s.color};display:grid;place-items:center;">
                       ${renderIconSvg(s.art, 52)}
                     </div>
-                    <div style="font-weight:800;font-size:0.86rem;">${escapeHtml(s.name)}</div>
-                    <div style="font-size:0.75rem;font-weight:800;color:${unlocked ? '#138750' : 'var(--ink-500)'};">
-                      ${unlocked ? '✓ Đã sưu tập' : `🔒 Cần ${needStars} ⭐`}
+                    <div style="font-size:1rem;font-weight:900;color:${unlocked ? '#138750' : 'var(--ink-500)'};" title="${escapeHtml(s.name)}">
+                      ${unlocked ? '✓' : `🔒 ${needStars}⭐`}
                     </div>
                   </div>`;
               }).join('')}
@@ -2314,6 +2460,7 @@ async function openVoiceSettingsModal() {
   const volPct = Math.round(sound.bgmVolume * 100);
 
   const close = () => {
+    sound.setSpeechStateListener(null);
     sound.stopSpeech();
     modalRoot.innerHTML = '';
   };
@@ -2322,15 +2469,25 @@ async function openVoiceSettingsModal() {
     <div class="modal-backdrop" id="voice-modal-bg">
       <div class="modal-box" style="max-width:760px;" role="dialog" aria-modal="true" aria-label="Cài đặt 6 giọng đọc AI 13 mức tốc độ & 5 nhạc nền">
         <button type="button" class="modal-close" id="voice-modal-close">×</button>
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
           <div class="teacher-avatar">${renderTeacherSvg(52)}</div>
-          <div>
+          <div style="flex:1;min-width:0;">
             <h2 style="font-size:1.35rem;">🎙️ 6 Giọng AI (13 Mức Tốc Độ) &amp; 5 Nhạc Nền Trẻ Em</h2>
             <p style="font-size:0.84rem;color:var(--ink-500);">
               Mỗi giọng lưu tốc độ chậm riêng từ <strong>0.50× (cực chậm)</strong> đến <strong>1.20×</strong>, kèm 5 bản nhạc nền &amp; thanh chỉnh âm lượng riêng!
             </p>
           </div>
+          <span id="voice-live-status" class="pill" style="background:#EFF6FF;color:#0369A1;font-size:0.78rem;padding:4px 10px;white-space:nowrap;display:none;">🔊 Đang đọc…</span>
         </div>
+
+        ${
+          !sound.voiceEnabled
+            ? `<div id="voice-muted-banner" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:14px;background:#FEF3C7;border:2px solid #F59E0B;margin-bottom:12px;flex-wrap:wrap;">
+                <strong style="font-size:0.86rem;color:#92400E;">🔇 Giọng đọc Cô Trang đang bị TẮT ở thanh trên!</strong>
+                <button type="button" class="btn btn-sun btn-sm" id="btn-unmute-voice-modal">🔊 Bật lại giọng Cô Trang</button>
+              </div>`
+            : ''
+        }
 
         <div class="voice-persona-grid" id="voice-persona-grid">
           ${VOICE_PERSONAS.map((p) => {
@@ -2385,13 +2542,13 @@ async function openVoiceSettingsModal() {
         <div class="en-accent-panel" style="margin:14px 0;padding:12px 14px;border-radius:16px;background:#F0F9FF;border:2px solid #BAE6FD;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <div style="min-width:0;">
-              <strong style="font-size:0.95rem;color:var(--ink-900);">🗣️ Giọng đọc từ tiếng Anh</strong>
-              <div style="font-size:0.8rem;color:var(--ink-500);font-weight:700;">Từ tiếng Anh trong trò chơi (apple, red, hello…) được đọc bằng giọng bản xứ, không đọc kiểu tiếng Việt.</div>
+              <strong style="font-size:0.95rem;color:var(--ink-900);">🗣️ Giọng đọc từ tiếng Anh: chuẩn Anh - Anh 🇬🇧</strong>
+              <div style="font-size:0.8rem;color:var(--ink-500);font-weight:700;">Phần tiếng Việt đọc bằng giọng cô đã chọn; mọi từ tiếng Anh (apple, four, hello…) đọc giọng Anh - Anh chuẩn (British).</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               ${EN_ACCENTS.map(
                 (a) => `
-                <button type="button" class="audio-toggle ${sound.getEnAccent() === a.id ? 'is-on' : ''}" data-en-accent="${a.id}">${a.flag} ${escapeHtml(a.name)}</button>`
+                <button type="button" class="audio-toggle is-on" data-en-accent="${a.id}">▶ Nghe thử ${a.flag} ${escapeHtml(a.name)}</button>`
               ).join('')}
             </div>
           </div>
@@ -2463,6 +2620,46 @@ async function openVoiceSettingsModal() {
   const voiceSelect = modalRoot.querySelector('#voice-select');
   const bgmVolSlider = modalRoot.querySelector('#bgm-volume-slider');
   const bgmVolVal = modalRoot.querySelector('#bgm-vol-val');
+  const liveStatusEl = modalRoot.querySelector('#voice-live-status');
+  let activePreviewId = null;
+
+  const updatePreviewButtons = (st) => {
+    if (liveStatusEl) {
+      if (st === 'loading') {
+        liveStatusEl.style.display = 'inline-flex';
+        liveStatusEl.style.background = '#FEF3C7';
+        liveStatusEl.style.color = '#92400E';
+        liveStatusEl.textContent = '⏳ Đang tạo giọng AI…';
+      } else if (st === 'playing') {
+        liveStatusEl.style.display = 'inline-flex';
+        liveStatusEl.style.background = '#DCFCE7';
+        liveStatusEl.style.color = '#15803D';
+        liveStatusEl.textContent = '🔊 Đang đọc mẫu…';
+      } else {
+        liveStatusEl.style.display = 'none';
+      }
+    }
+    modalRoot.querySelectorAll('.voice-preview-btn').forEach((b) => {
+      const isActive = activePreviewId && b.dataset.preview === activePreviewId && (st === 'loading' || st === 'playing');
+      b.textContent = isActive ? (st === 'loading' ? '⏳ Đang tải…' : '🔊 Đang đọc') : '▶ Nghe thử';
+    });
+    if (st === 'idle') activePreviewId = null;
+  };
+  sound.setSpeechStateListener(updatePreviewButtons);
+
+  modalRoot.querySelector('#btn-unmute-voice-modal')?.addEventListener('click', () => {
+    sound.unlockFromGesture();
+    if (!sound.voiceEnabled) sound.toggleVoice();
+    modalRoot.querySelector('#voice-muted-banner')?.remove();
+    const topBtn = document.querySelector('#toggle-voice-btn');
+    if (topBtn) {
+      topBtn.classList.add('is-on');
+      topBtn.textContent = '🔊';
+    }
+    const p = sound.getPersona();
+    activePreviewId = p.id;
+    sound.speakScript(p.sampleLine, { force: true, gentle: false });
+  });
 
   const syncSpeedUi = (pid) => {
     const p = VOICE_PERSONAS.find((x) => x.id === pid) || sound.getPersona();
@@ -2501,6 +2698,7 @@ async function openVoiceSettingsModal() {
       e.stopPropagation();
       sound.unlockFromGesture();
       const p = selectPersonaCard(btn.dataset.preview);
+      activePreviewId = p.id;
       sound.speakScript(p.sampleLine, { force: true, gentle: false });
     });
   });
@@ -2513,6 +2711,7 @@ async function openVoiceSettingsModal() {
       sound.setRateForPersona(sound.personaId, v);
       syncSpeedUi(sound.personaId);
       const p = sound.getPersona();
+      activePreviewId = p.id;
       sound.speakScript(p.sampleLine, { force: true, gentle: false });
     });
   });
@@ -2521,6 +2720,16 @@ async function openVoiceSettingsModal() {
     const r = Number(rateInput.value);
     sound.setRateForPersona(sound.personaId, r);
     syncSpeedUi(sound.personaId);
+  });
+
+  rateInput.addEventListener('change', () => {
+    sound.unlockFromGesture();
+    const r = Number(rateInput.value);
+    sound.setRateForPersona(sound.personaId, r);
+    syncSpeedUi(sound.personaId);
+    const p = sound.getPersona();
+    activePreviewId = p.id;
+    sound.speakScript(p.sampleLine, { force: true, gentle: false });
   });
 
   modalRoot.querySelectorAll('[data-en-accent]').forEach((btn) => {
@@ -2596,8 +2805,14 @@ async function openVoiceSettingsModal() {
   });
 
   modalRoot.querySelector('#voice-modal-close').addEventListener('click', close);
-  modalRoot.querySelector('#voice-modal-bg').addEventListener('click', (e) => {
-    if (e.target.id === 'voice-modal-bg') close();
+  const bgEl = modalRoot.querySelector('#voice-modal-bg');
+  let downOnBackdrop = false;
+  bgEl.addEventListener('mousedown', (e) => {
+    downOnBackdrop = e.target === bgEl;
+  });
+  bgEl.addEventListener('click', (e) => {
+    if (e.target === bgEl && downOnBackdrop) close();
+    downOnBackdrop = false;
   });
 }
 

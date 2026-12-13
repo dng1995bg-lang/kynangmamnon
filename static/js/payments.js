@@ -49,6 +49,7 @@ export function renderPricingSectionHtml(cfgOverride = null, opts = {}) {
   const showPromo = Boolean(promo && promo.enabled && promoText && (isPreview || !promoExpired));
   const recPlanId = opts.recommendedPlanId || '';
   const isPreview = Boolean(opts.previewMode);
+  const compact = Boolean(opts.compact) && !isPreview;
 
   return `
     <section class="pricing-showcase anim-pop ${isPreview ? 'is-live-preview' : ''}" id="${isPreview ? 'pricing-preview-section' : 'pricing-section'}">
@@ -65,7 +66,7 @@ export function renderPricingSectionHtml(cfgOverride = null, opts = {}) {
             </div>`
           : ''
       }
-      <div class="pricing-head">
+      ${compact ? `<div class="pricing-head pricing-head-compact"><h2>💳 Bảng giá</h2></div>` : `<div class="pricing-head">
         <span class="pill pill-sun">
           ${trial.enabled && trial.days > 0 ? `🎁 Miễn phí dùng thử ${Number(trial.days)} ngày • ` : ''}💳 Gói Học Toàn Diện • VietQR Kích Hoạt Nhanh
         </span>
@@ -74,7 +75,7 @@ export function renderPricingSectionHtml(cfgOverride = null, opts = {}) {
           Thanh toán trực tiếp qua mã <strong>VietQR ${escapeHtml(bank.bank_short || 'BIDV')} (${escapeHtml(bank.account_name)} · ${escapeHtml(bank.account_no)})</strong>
           &amp; xác nhận siêu tốc qua <strong>Zalo ${escapeHtml(bank.zalo_phone)}</strong>.
         </p>
-      </div>
+      </div>`}
       <div class="pricing-grid">
         ${plans
           .map((p) => {
@@ -92,12 +93,12 @@ export function renderPricingSectionHtml(cfgOverride = null, opts = {}) {
               <strong>${escapeHtml(p.price_label || formatVndClient(p.amount))}</strong>
               <span>${escapeHtml(p.period_label || '')}</span>
             </div>
-            ${p.subtitle ? `<p style="font-size:0.84rem;color:var(--ink-500);font-weight:700;margin-bottom:8px;">${escapeHtml(p.subtitle)}</p>` : ''}
-            <ul class="pricing-perks">
+            ${!compact && p.subtitle ? `<p style="font-size:0.84rem;color:var(--ink-500);font-weight:700;margin-bottom:8px;">${escapeHtml(p.subtitle)}</p>` : ''}
+            ${compact ? '' : `<ul class="pricing-perks">
               ${perks.map((x) => `<li>✓ ${escapeHtml(x)}</li>`).join('')}
-            </ul>
+            </ul>`}
             <button type="button" class="btn ${isHighlighted ? 'btn-coral' : 'btn-primary'}" ${isPreview ? 'disabled' : `data-select-plan="${escapeHtml(p.id)}"`} style="width:100%;">
-              🚀 Chọn ${escapeHtml(p.name)}
+              ${compact ? '✓ Chọn' : `🚀 Chọn ${escapeHtml(p.name)}`}
             </button>
           </article>`;
           })
