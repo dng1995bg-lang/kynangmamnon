@@ -44,6 +44,22 @@ class BilingualSegmentTests(unittest.TestCase):
     def test_strip_lang_tags(self):
         self.assertEqual(v.strip_lang_tags("[[en]]Very good![[/en]] [[en]]red[[/en]] là màu đỏ"), "Very good! red là màu đỏ")
 
+    def test_malformed_huge_unclosed_tags_no_stall(self):
+        import time as _t
+        t0 = _t.perf_counter()
+        evil = "[[en]]" * 4000 + " xin chào"
+        segs = v.parse_bilingual_segments(evil)
+        dt = _t.perf_counter() - t0
+        self.assertLess(dt, 0.25)
+        self.assertFalse(any("[[" in txt for _, txt in segs))
+
+    def test_cache_resolves_effective_en_model(self):
+        svc = v.VbeeTTSService(ROOT / "data")
+        if svc.local_engine.is_available("en_us_amy"):
+            self.assertEqual(svc.local_engine.resolve_en_model("us"), "en_us_amy")
+        if svc.local_engine.is_available("en_gb_jenny"):
+            self.assertEqual(svc.local_engine.resolve_en_model("gb"), "en_gb_jenny")
+
 
 JSC = Path("/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc")
 JS_RUNNER = shutil.which("node") or (str(JSC) if JSC.exists() else None)

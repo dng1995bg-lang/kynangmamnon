@@ -25,12 +25,22 @@ const VALID_CERT_THEMES = new Set([
   'melon', 'twins', 'shark', 'panda', 'sprout',
 ]);
 const VALID_GAMES_BY_TOPIC = new Map([
-  ['numbers', new Set(['num-count-garden', 'num-fill-jar', 'num-compare', 'num-find-group', 'num-more-less-one'])],
-  ['split_merge', new Set(['sm-share-cakes', 'sm-magic-merge', 'sm-number-house', 'sm-five-fingers', 'sm-hidden-box'])],
-  ['thinking', new Set(['think-odd-one', 'think-sort-baskets', 'think-clue-detective', 'think-shadow-match', 'think-logic-pair'])],
-  ['measurement', new Set(['meas-compare', 'meas-order', 'meas-blocks', 'meas-heavy-light', 'meas-full-empty'])],
-  ['time_daily', new Set(['time-day-parts', 'time-sequence', 'time-clock-week', 'time-day-night', 'time-week-seasons'])],
-  ['patterns', new Set(['pat-train', 'pat-color-chain', 'pat-matrix-2x2', 'pat-matrix-3x3', 'pat-symmetry'])],
+  ['numbers', new Set(['num-toddler-1-3', 'num-recognize-1-5', 'num-count-garden', 'num-fill-jar', 'num-compare', 'num-find-group', 'num-more-less-one', 'num-before-after', 'num-missing-train', 'num-hero-fingers'])],
+  ['split_merge', new Set(['sm-share-cakes', 'sm-magic-merge', 'sm-number-house', 'sm-five-fingers', 'sm-hidden-box', 'sm-plus-one-fast', 'sm-minus-capybara', 'sm-balance-baskets', 'sm-make-ten-hero'])],
+  ['thinking', new Set(['think-odd-one', 'think-sort-baskets', 'think-clue-detective', 'think-shadow-match', 'think-logic-pair', 'think-missing-half', 'think-count-by-color', 'think-who-tallest', 'think-cause-effect', 'think-robot-maze'])],
+  ['measurement', new Set(['meas-compare', 'meas-order', 'meas-blocks', 'meas-heavy-light', 'meas-full-empty', 'meas-basic-shapes', 'meas-real-shapes', 'meas-roll-or-stack', 'meas-tower-tall'])],
+  ['time_daily', new Set(['time-day-parts', 'time-sequence', 'time-clock-week', 'time-day-night', 'time-week-seasons', 'time-traffic-safe', 'time-season-clothes', 'time-good-habits', 'time-clock-half'])],
+  ['patterns', new Set(['pat-train', 'pat-color-chain', 'pat-matrix-2x2', 'pat-matrix-3x3', 'pat-symmetry', 'pat-aabb-bunny', 'pat-size-wave', 'pat-sudoku-2x2', 'pat-rotate-match'])],
+  ['superheroes', new Set(['hero-rescue-capy', 'hero-match-cape', 'hero-power-match', 'hero-shield-shape', 'hero-space-stars', 'hero-find-twin-bunny', 'hero-fast-slow', 'hero-energy-charge', 'hero-height-lineup', 'hero-treasure-code'])],
+  ['colors_world', new Set(['col-basic-colors', 'col-mix-magic', 'col-fruits-veggies', 'col-vehicles', 'col-home-objects', 'col-weather-sky', 'col-instruments', 'col-dream-jobs', 'col-land-water', 'pro-paint-crayola-glitter', 'pro-paint-animals-zoo', 'pro-paint-princess-castle', 'pro-paint-vehicles-city', 'pro-paint-seasons', 'pro-paint-festival', 'pro-xylo-melody-stars', 'pro-xylo-free-concert'])],
+  ['animals_nature', new Set(['ani-sounds', 'ani-food-match', 'ani-fly-swim', 'ani-find-mom', 'ani-count-legs', 'ani-farm-jungle', 'ani-big-small', 'ani-homes', 'ani-dino-world'])],
+  ['vietnamese_abc', new Set(['vi-vowels-a', 'vi-vowels-o', 'vi-vowels-eu', 'vi-first-letter', 'vi-upper-lower', 'vi-easy-syllables', 'vi-tones', 'vi-word-picture', 'vi-consonants', 'pro-ph-vi-vowels', 'pro-ph-vi-consonants', 'pro-ph-vi-tones', 'pro-ph-vi-firstsound', 'pro-ph-vi-rhymes', 'pro-ph-vi-wordmatch', 'pro-ph-vi-missing', 'pro-trace-vn-full', 'pro-trace-abc-full', 'pro-trace-num-09'])],
+  ['english_babilala', new Set(['en-colors', 'en-numbers', 'en-animals', 'en-fruits', 'en-body', 'en-family', 'en-shapes', 'en-weather', 'en-actions', 'en-greetings', 'pro-ph-en-abc1', 'pro-ph-en-abc2', 'pro-ph-en-animals', 'pro-ph-en-colors', 'pro-ph-en-family', 'pro-ph-en-firstletter', 'pro-ph-en-spell3'])],
+  ['eq_memory', new Set(['eq-emotions', 'eq-quick-memory', 'eq-polite-words', 'eq-healthy-food', 'eq-share-gift', 'eq-two-item-memory', 'eq-music-pitch', 'eq-tidy-room', 'eq-safety-home'])],
+  ['touch_arcade', new Set(['touch-paint-heroes', 'touch-paint-shapes', 'touch-trace-abc', 'touch-trace-123', 'touch-trace-shapes', 'touch-drive-numbers', 'touch-drive-colors', 'touch-drive-abc', 'touch-drive-fruits', 'touch-bubble-monkey-en', 'touch-bubble-viet-abc', 'touch-bubble-numbers', 'touch-sort-vehicles', 'touch-sort-animals', 'touch-sort-colors', 'touch-xylo-studio'])],
+  ['touch_puzzle_memory', new Set(['pro-puz-animals-4', 'pro-puz-fruits-4', 'pro-puz-vehicles-4', 'pro-puz-heroes-4', 'pro-puz-shapes-4', 'pro-puz-nature-6', 'pro-puz-ocean-6', 'pro-puz-dino-6', 'pro-puz-space-6', 'pro-puz-castle-6', 'pro-match-animals', 'pro-match-colors', 'pro-match-numbers', 'pro-match-shapes', 'pro-match-bilingual', 'pro-match-heroes', 'pro-match-opposites', 'pro-match-math5'])],
+  ['mouse_typing', new Set(['pro-mouse-catch-stars', 'pro-mouse-pop-butterflies', 'pro-mouse-hover-magic', 'pro-mouse-drag-apples', 'pro-mouse-drag-garage', 'pro-mouse-path-rainbow', 'pro-mouse-double-chest', 'pro-mouse-precision-rocket', 'pro-type-home-keys', 'pro-type-abc-part1', 'pro-type-abc-part2', 'pro-type-numbers', 'pro-type-vowels', 'pro-type-animals-en', 'pro-type-colors-en', 'pro-type-vi-words', 'pro-type-hero-codes', 'pro-type-speed-rain', 'pro-drive-keyboard-abc'])],
+  ['story_habits', new Set(['pro-story-morning', 'pro-story-handwash', 'pro-story-sharing', 'pro-story-polite', 'pro-story-emotions', 'pro-story-tidyroom', 'pro-story-traffic', 'pro-story-healthyfood', 'pro-story-eco', 'pro-story-safety'])],
 ]);
 
 const THEME_MAP = {
@@ -698,9 +708,13 @@ async function handleApiKv(request, env) {
     const parsed = await readJsonBody(request);
     if (parsed.error) return jsonResponse({ error: parsed.error }, parsed.status, request);
     const body = parsed.data;
-    const note = cleanStr(body.praise_note, 240);
-    if (!note) return jsonResponse({ error: 'Lời khen không được để trống.' }, 400, request);
-    const issuer = cleanStr(body.issuer_name, 80);
+    const hasNote = Object.prototype.hasOwnProperty.call(body, 'praise_note');
+    const note = hasNote ? cleanStr(body.praise_note, 240) : null;
+    if (hasNote && !note) return jsonResponse({ error: 'Lời khen không được để trống.' }, 400, request);
+    const issuer = Object.prototype.hasOwnProperty.call(body, 'issuer_name') ? cleanStr(body.issuer_name, 80) : '';
+    const hasTheme = Object.prototype.hasOwnProperty.call(body, 'theme') && body.theme !== null && body.theme !== undefined;
+    const theme = hasTheme ? cleanStr(body.theme, 32) : null;
+    if (hasTheme && !VALID_CERT_THEMES.has(theme)) return jsonResponse({ error: 'Mẫu Phiếu Bé Ngoan không hợp lệ.' }, 400, request);
 
     const acct = await loadAcct();
     let found = null;
@@ -709,8 +723,9 @@ async function handleApiKv(request, env) {
       if (hit) { found = hit; break; }
     }
     if (!found) return jsonResponse({ error: 'Không tìm thấy Phiếu Bé Ngoan.' }, 404, request);
-    found.praise_note = note;
+    if (note !== null) found.praise_note = note;
     if (issuer) found.issuer_name = issuer;
+    if (theme !== null) found.theme = theme;
     await saveAcct(acct);
     return jsonResponse({ certificate: found }, 200, request);
   }
@@ -1075,13 +1090,21 @@ async function handleApiD1(request, env) {
     if (!certId) return jsonResponse({ error: 'Mã phiếu không hợp lệ.' }, 400, request);
     const parsed = await readJsonBody(request);
     if (parsed.error) return jsonResponse({ error: parsed.error }, parsed.status, request);
-    const note = cleanStr(parsed.data.praise_note, 240);
-    if (!note) return jsonResponse({ error: 'Lời khen không được để trống.' }, 400, request);
-    const issuer = cleanStr(parsed.data.issuer_name, 80);
+    const body = parsed.data;
+    const hasNote = Object.prototype.hasOwnProperty.call(body, 'praise_note');
+    const note = hasNote ? cleanStr(body.praise_note, 240) : null;
+    if (hasNote && !note) return jsonResponse({ error: 'Lời khen không được để trống.' }, 400, request);
+    const issuer = Object.prototype.hasOwnProperty.call(body, 'issuer_name') ? cleanStr(body.issuer_name, 80) : '';
+    const hasTheme = Object.prototype.hasOwnProperty.call(body, 'theme') && body.theme !== null && body.theme !== undefined;
+    const theme = hasTheme ? cleanStr(body.theme, 32) : null;
+    if (hasTheme && !VALID_CERT_THEMES.has(theme)) return jsonResponse({ error: 'Mẫu Phiếu Bé Ngoan không hợp lệ.' }, 400, request);
+
     const existing = await db.prepare(`SELECT cert.* FROM certificates cert JOIN children c ON c.id = cert.child_id WHERE cert.id = ? AND c.user_id = ?`).bind(certId, user.id).first();
     if (!existing) return jsonResponse({ error: 'Không tìm thấy Phiếu Bé Ngoan.' }, 404, request);
-    if (issuer) await db.prepare('UPDATE certificates SET praise_note = ?, issuer_name = ? WHERE id = ?').bind(note, issuer, certId).run();
-    else await db.prepare('UPDATE certificates SET praise_note = ? WHERE id = ?').bind(note, certId).run();
+    const finalNote = note !== null ? note : existing.praise_note;
+    const finalIssuer = issuer || existing.issuer_name;
+    const finalTheme = theme !== null ? theme : existing.theme;
+    await db.prepare('UPDATE certificates SET praise_note = ?, issuer_name = ?, theme = ? WHERE id = ?').bind(finalNote, finalIssuer, finalTheme, certId).run();
     return jsonResponse({ certificate: await db.prepare('SELECT * FROM certificates WHERE id = ?').bind(certId).first() }, 200, request);
   }
 

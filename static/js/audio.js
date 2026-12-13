@@ -637,6 +637,14 @@ class SoundManager {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.resume();
+        if (!this._speechPrimed && typeof SpeechSynthesisUtterance !== 'undefined') {
+          this._speechPrimed = true;
+          const primer = new SpeechSynthesisUtterance(' ');
+          primer.volume = 0;
+          primer.rate = 2.0;
+          primer.lang = 'vi-VN';
+          window.speechSynthesis.speak(primer);
+        }
       } catch {}
     }
     if (this.bgmEnabled && !this._bgmRunning) {

@@ -825,6 +825,30 @@ globalThis.document = { head: null, getElementById: () => null, createElement: (
             if ani == "false":
                 self.assertNotIn("ctk-", svg_markup)
 
+        # 3. Verify catalog parity across games_catalog.json, curriculum.js (catalog-data.js), db.py, and cloudflare/worker.js
+        cat_raw = json.loads((repo_root / "static/data/games_catalog.json").read_text(encoding="utf-8"))
+        js_parity = r"""
+(async () => {
+  const { TOPICS, ALL_GAMES, CERT_THEMES } = await import("./static/js/curriculum.js");
+  print(JSON.stringify({
+    themes: Object.keys(CERT_THEMES).sort(),
+    worldThemes: Object.fromEntries(TOPICS.map(t => [t.id, t.certTheme])),
+    gameCount: ALL_GAMES.length
+  }));
+})().catch((e) => { print("PARITY_ERR:" + e); throw e; });
+"""
+        proc_p = subprocess.run([str(jsc), "-m", "-e", js_parity], cwd=str(repo_root), capture_output=True, text=True, check=True)
+        par = json.loads(proc_p.stdout.strip())
+        json_world_themes = {w["id"]: w["theme"] for w in cat_raw["worlds"]}
+        self.assertEqual(par["worldThemes"], json_world_themes)
+        self.assertEqual(par["gameCount"], 200)
+        self.assertEqual(set(par["themes"]), set(__import__("db").VALID_CERT_THEMES))
+        worker_src = (repo_root / "cloudflare/worker.js").read_text(encoding="utf-8")
+        for g in cat_raw["games"]:
+            self.assertIn(g["id"], worker_src)
+        for tid in par["themes"]:
+            self.assertIn(f"'{tid}'", worker_src)
+
     def test_10_bilingual_us_gb_tts_endpoint(self):
         pub = HttpClient(self.port)
         st_stat, status = pub.req("GET", "/api/tts/status")

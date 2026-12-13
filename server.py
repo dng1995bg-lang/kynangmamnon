@@ -877,7 +877,7 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
             if err:
                 self._send_json({"error": err[1]}, status=err[0])
                 return
-            text = body.get("text") if isinstance(body.get("text"), str) else ""
+            text = (body.get("text") or "")[:1600] if isinstance(body.get("text"), str) else ""
             profile = body.get("profile") if isinstance(body.get("profile"), str) else "ngoc_huyen"
             accent = body.get("accent") if isinstance(body.get("accent"), str) else "us"
             try:

@@ -347,31 +347,59 @@ def _split_auto_en_segments(vi_chunk: str) -> List[Tuple[str, str]]:
     return pieces
 
 
+def _extract_en_spans_linear(text: str) -> List[Tuple[bool, str]]:
+    """O(N) single-pass splitter for balanced [[en]]...[[/en]] spans (immune to ReDoS on unclosed tags)."""
+    s = str(text or "")
+    low = s.lower()
+    out: List[Tuple[bool, str]] = []
+    pos = 0
+    n = len(s)
+    while pos < n:
+        open_idx = low.find("[[en]]", pos)
+        if open_idx < 0:
+            out.append((False, s[pos:]))
+            break
+        close_idx = low.find("[[/en]]", open_idx + 6)
+        if close_idx < 0:
+            # Unclosed [[en]] — treat remainder as plain text (strip tag literal safely)
+            out.append((False, s[pos:open_idx] + s[open_idx + 6 :]))
+            break
+        if open_idx > pos:
+            out.append((False, s[pos:open_idx]))
+        # Guard against nested [[en]] inside span
+        nested = low.find("[[en]]", open_idx + 6, close_idx)
+        if nested >= 0:
+            out.append((False, s[open_idx + 6 : nested]))
+            pos = nested
+            continue
+        out.append((True, s[open_idx + 6 : close_idx]))
+        pos = close_idx + 7
+    return out
+
+
 def parse_bilingual_segments(text: str, en_available: bool = True) -> List[Tuple[str, str]]:
     """Parse mixed VI/EN text into normalized (lang, text) segments without losing tags or leaking syntax."""
-    raw = str(text or "").strip()
+    raw = str(text or "")[: MAX_TEXT_CHARS * 2].strip()
     if not raw:
         return []
     # Clamp input safely outside [[en]] tags
     if len(raw) > MAX_TEXT_CHARS:
         cut = raw[:MAX_TEXT_CHARS]
-        last_open = cut.rfind("[[en]]")
-        last_close = cut.rfind("[[/en]]")
+        cut_low = cut.lower()
+        last_open = cut_low.rfind("[[en]]")
+        last_close = cut_low.rfind("[[/en]]")
         if last_open > last_close:
             cut = cut[:last_open]
         raw = cut.strip()
 
     raw_segments: List[Tuple[str, str]] = []
-    pos = 0
-    for m in _EN_TAG_RE.finditer(raw):
-        if m.start() > pos:
-            raw_segments.extend(_split_auto_en_segments(raw[pos:m.start()]))
-        inner = m.group(1).strip()
-        if inner:
-            raw_segments.append(("en", inner))
-        pos = m.end()
-    if pos < len(raw):
-        raw_segments.extend(_split_auto_en_segments(raw[pos:]))
+    for is_en, chunk in _extract_en_spans_linear(raw):
+        if is_en:
+            inner = chunk.strip()
+            if inner:
+                raw_segments.append(("en", inner))
+        elif chunk:
+            raw_segments.extend(_split_auto_en_segments(chunk))
 
     # Dấu câu ngay sau từ tiếng Anh ('red. Bé...') thuộc về đoạn tiếng Anh -> ngữ điệu xuống giọng tự nhiên
     for i in range(len(raw_segments) - 1):
@@ -494,7 +522,7 @@ class LocalNeuralVietnameseTTS:
             "en_gb_jenny": (self.models_dir / "en_gb_jenny_sherpa.onnx", self.models_dir / "tokens_en_gb.txt"),
         }
         self.espeak_dir = self.models_dir / "espeak-ng-data"
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._engines: Dict[str, Any] = {}
         self._init_error: Optional[str] = None
         self.low_mem = os.environ.get("LOW_MEM_TTS", "0") == "1"
@@ -544,6 +572,14 @@ class LocalNeuralVietnameseTTS:
             self._engines[key] = sherpa_onnx.OfflineTts(cfg)
             return self._engines[key]
 
+    def resolve_en_model(self, en_accent: str = DEFAULT_EN_ACCENT) -> str:
+        accent = en_accent if en_accent in EN_ACCENTS else DEFAULT_EN_ACCENT
+        primary = EN_ACCENTS[accent]["model_key"]
+        if self.is_available(primary):
+            return primary
+        fallback = EN_ACCENTS["gb" if accent == "us" else "us"]["model_key"]
+        return fallback if self.is_available(fallback) else ""
+
     def synthesize_samples(
         self, text: str, sid: int = 0, speed: float = 1.0, model_key: str = "multi5", prenormalized: bool = False
     ) -> Tuple[Optional[List[float]], int, Optional[str]]:
@@ -551,16 +587,17 @@ class LocalNeuralVietnameseTTS:
         if not norm:
             return None, 22050, "Văn bản trống."
         try:
-            tts = self._ensure_loaded(model_key)
-            max_sid = max(0, getattr(tts, "num_speakers", 1) - 1)
-            clamped_sid = max(0, min(max_sid, int(sid)))
-            clamped_speed = max(0.38, min(1.35, float(speed)))
-            # For slow toddler reading (<= 0.72), add gentle breath pauses after commas
-            spoken_text = norm
-            if clamped_speed <= 0.72:
-                spoken_text = re.sub(r",\s*", ", , ", spoken_text)
             with self._lock:
+                tts = self._ensure_loaded(model_key)
+                max_sid = max(0, getattr(tts, "num_speakers", 1) - 1)
+                clamped_sid = max(0, min(max_sid, int(sid)))
+                clamped_speed = max(0.38, min(1.35, float(speed)))
+                # For slow toddler reading (<= 0.72), add gentle breath pauses after commas
+                spoken_text = norm
+                if clamped_speed <= 0.72:
+                    spoken_text = re.sub(r",\s*", ", , ", spoken_text)
                 audio = tts.generate(spoken_text, sid=clamped_sid, speed=clamped_speed)
+                del tts
             if not audio.samples:
                 return None, 22050, "Không tạo được sóng âm."
             return list(audio.samples), int(audio.sample_rate or 22050), None
@@ -583,40 +620,36 @@ class LocalNeuralVietnameseTTS:
         en_accent: str = DEFAULT_EN_ACCENT,
         en_speed: float = 0.96,
     ) -> Tuple[Optional[bytes], Optional[str]]:
-        """Batch-synthesize VI and EN segments (at most 1 model swap under LOW_MEM_TTS), match RMS, and stitch."""
+        """Batch-synthesize VI and EN segments atomically under lock (<=1 model swap for LOW_MEM_TTS), match RMS, and stitch."""
         if not segments:
             return None, "Văn bản trống."
-        accent = en_accent if en_accent in EN_ACCENTS else DEFAULT_EN_ACCENT
-        en_model = EN_ACCENTS[accent]["model_key"]
-        if not self.is_available(en_model):
-            fallback = EN_ACCENTS["gb" if accent == "us" else "us"]["model_key"]
-            en_model = fallback if self.is_available(fallback) else ""
+        en_model = self.resolve_en_model(en_accent)
 
         # Fast path: single Vietnamese segment
         if len(segments) == 1 and segments[0][0] == "vi":
             return self.synthesize_wav(segments[0][1], sid=vi_sid, speed=vi_speed, model_key=vi_model)
 
         rendered: Dict[int, Tuple[str, List[float], int]] = {}
-        # 1. Batch synthesize ALL Vietnamese segments while VI model is resident
-        for idx, (lang, seg_text) in enumerate(segments):
-            if lang == "vi" or not en_model:
-                samples, sr, err = self.synthesize_samples(
-                    seg_text, sid=vi_sid, speed=vi_speed, model_key=vi_model, prenormalized=True
-                )
-                if err or not samples:
-                    return None, err or "Không tạo được sóng âm tiếng Việt."
-                rendered[idx] = ("vi", samples, sr)
-
-        # 2. Batch synthesize ALL English segments with at most one swap to EN model
-        if en_model:
+        # Hold _lock across BOTH VI and EN segment batches so concurrent requests never thrash LOW_MEM_TTS
+        with self._lock:
             for idx, (lang, seg_text) in enumerate(segments):
-                if lang == "en":
+                if lang == "vi" or not en_model:
                     samples, sr, err = self.synthesize_samples(
-                        seg_text, sid=0, speed=en_speed, model_key=en_model, prenormalized=True
+                        seg_text, sid=vi_sid, speed=vi_speed, model_key=vi_model, prenormalized=True
                     )
                     if err or not samples:
-                        return None, err or "Không tạo được sóng âm tiếng Anh."
-                    rendered[idx] = ("en", samples, sr)
+                        return None, err or "Không tạo được sóng âm tiếng Việt."
+                    rendered[idx] = ("vi", samples, sr)
+
+            if en_model:
+                for idx, (lang, seg_text) in enumerate(segments):
+                    if lang == "en":
+                        samples, sr, err = self.synthesize_samples(
+                            seg_text, sid=0, speed=en_speed, model_key=en_model, prenormalized=True
+                        )
+                        if err or not samples:
+                            return None, err or "Không tạo được sóng âm tiếng Anh."
+                        rendered[idx] = ("en", samples, sr)
 
         target_sr = 22050
         vi_rms_list: List[float] = []
@@ -844,10 +877,13 @@ class VbeeTTSService:
 
         # 1. Optional Vbee cloud API if configured.
         #    Vbee chỉ có giọng tiếng Việt: câu có thẻ [[en]] sẽ dùng giọng song ngữ cục bộ (US/UK) nếu sẵn sàng.
-        has_en_tags = bool(_EN_TAG_RE.search(str(text or "")))
-        local_en_ready = any(self.local_engine.is_available(m["model_key"]) for m in EN_ACCENTS.values())
+        bounded_text = str(text or "")[: MAX_TEXT_CHARS * 2]
+        low_bounded = bounded_text.lower()
+        has_en_tags = "[[en]]" in low_bounded and "[[/en]]" in low_bounded
+        effective_en_model = self.local_engine.resolve_en_model(accent)
+        local_en_ready = bool(effective_en_model)
         if cfg["app_id"] and cfg["token"] and not (has_en_tags and local_en_ready):
-            mp3_bytes, err = self._synthesize_vbee(strip_lang_tags(text), pid, speed, cfg)
+            mp3_bytes, err = self._synthesize_vbee(strip_lang_tags(bounded_text), pid, speed, cfg)
             if mp3_bytes:
                 return mp3_bytes, "audio/mpeg", None
             # Fall through gracefully to local neural TTS if Vbee quota ran out
@@ -858,17 +894,16 @@ class VbeeTTSService:
         requested_model = meta.get("local_model", "multi5")
         if self.local_engine.is_available(requested_model) or self.local_engine.is_available("multi5"):
             effective_model = requested_model if self.local_engine.is_available(requested_model) else "multi5"
-            en_avail = any(self.local_engine.is_available(m["model_key"]) for m in EN_ACCENTS.values())
-            segments = parse_bilingual_segments(text, en_available=en_avail)
+            segments = parse_bilingual_segments(bounded_text, en_available=local_en_ready)
             if not segments:
                 return None, "audio/wav", "Văn bản đọc không được để trống."
             eff_speed = round(max(0.38, min(1.32, speed * meta["local_speed_mult"])), 2)
             en_speed = round(max(0.50, min(1.22, speed * 0.96)), 2)
             has_en = any(lang == "en" for lang, _ in segments)
             seg_sig = "|".join(f"{lg}:{txt}" for lg, txt in segments)
-            accent_key = accent if has_en else "vi"
+            resolved_en_key = effective_en_model if (has_en and effective_en_model) else "vi"
             cache_key = hashlib.sha256(
-                f"local_v72|{effective_model}|{meta['local_sid']}|{eff_speed:.2f}|{accent_key}|{en_speed:.2f}|{seg_sig}".encode("utf-8")
+                f"local_v73|{effective_model}|{meta['local_sid']}|{eff_speed:.2f}|{resolved_en_key}|{en_speed:.2f}|{seg_sig}".encode("utf-8")
             ).hexdigest()
             cache_file = self.cache_dir / f"{cache_key}.wav"
             if cache_file.exists() and cache_file.stat().st_size > 256:
