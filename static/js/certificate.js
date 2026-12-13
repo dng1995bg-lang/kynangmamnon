@@ -5,7 +5,7 @@
 import { api } from './api.js';
 import { sound } from './audio.js';
 import { confetti } from './confetti.js';
-import { escapeHtml, getStickerById } from './curriculum.js';
+import { CERT_THEMES, escapeHtml, getStickerById } from './curriculum.js';
 import { siteConfig, siteMedia } from './media.js';
 import { renderCertificateSvg, renderFlowerBadge, renderIconSvg } from './svg-art.js';
 
@@ -27,12 +27,18 @@ export async function downloadCertificatePng(cert, childName, child = null) {
     siteConfig.certificate?.show_child_photo !== false ? siteMedia.getChildPhotoDataUri(child) : Promise.resolve(null),
   ]);
   return new Promise((resolve, reject) => {
-    const svgString = renderCertificateSvg(cert, childName, customBgDataUri, buildCertRenderOptions(child, childPhotoDataUri));
+    const svgString = renderCertificateSvg(cert, childName, customBgDataUri, {
+      ...buildCertRenderOptions(child, childPhotoDataUri),
+      animate: false,
+    });
     const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const img = new Image();
-    img.onload = () => {
+    img.onload = async () => {
       try {
+        if (typeof img.decode === 'function') {
+          await img.decode().catch(() => {});
+        }
         const canvas = document.createElement('canvas');
         canvas.width = 1600;
         canvas.height = 1080;
@@ -171,16 +177,36 @@ export function openCertificateModal({
                     <label for="edit-praise-note">Lời khen dành cho bé</label>
                     <textarea id="edit-praise-note" class="form-control" rows="2" maxlength="240" required>${escapeHtml(currentCert.praise_note || '')}</textarea>
                   </div>
-                  <div class="form-group">
-                    <label for="edit-issuer-name">Người trao phiếu (Bố Mẹ / Cô Giáo)</label>
-                    <input id="edit-issuer-name" class="form-control" type="text" maxlength="80" value="${escapeHtml(currentCert.issuer_name || '')}" />
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                      <label for="edit-issuer-name">Người trao phiếu (Bố Mẹ / Cô Giáo)</label>
+                      <input id="edit-issuer-name" class="form-control" type="text" maxlength="80" value="${escapeHtml(currentCert.issuer_name || '')}" />
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                      <label for="edit-cert-theme">Mẫu Phiếu Bé Ngoan (Top YT Kids)</label>
+                      <select id="edit-cert-theme" class="form-control">
+                        ${Object.values(CERT_THEMES)
+                          .map(
+                            (th) => `<option value="${th.id}" ${(currentCert.theme || 'rose') === th.id ? 'selected' : ''}>${th.badgeEmoji} ${escapeHtml(th.name)}</option>`
+                          )
+                          .join('')}
+                      </select>
+                    </div>
                   </div>
-                  <div style="display:flex;gap:10px;justify-content:flex-end;">
+                  <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px;">
                     <button type="button" class="btn btn-ghost btn-sm" id="cancel-edit-cert">Hủy</button>
-                    <button type="submit" class="btn btn-success btn-sm">💾 Lưu lời khen</button>
+                    <button type="submit" class="btn btn-success btn-sm">💾 Lưu lời khen &amp; mẫu</button>
                   </div>
                 </form>`
-              : ''
+              : currentCert.id
+                ? `<div style="margin-top:10px;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;" aria-label="Đổi nhanh chủ đề Phiếu Bé Ngoan">
+                    ${Object.values(CERT_THEMES)
+                      .map(
+                        (th) => `<button type="button" class="stage-filter-pill ${(currentCert.theme || 'rose') === th.id ? 'active' : ''}" data-switch-theme="${th.id}" title="${escapeHtml(th.name)}" style="font-size:0.78rem;padding:4px 9px;">${th.badgeEmoji} ${escapeHtml(th.tag || th.name)}</button>`
+                      )
+                      .join('')}
+                  </div>`
+                : ''
           }
 
           ${
@@ -268,10 +294,12 @@ export function openCertificateModal({
         if (submitBtn) submitBtn.disabled = true;
         const note = modalRoot.querySelector('#edit-praise-note').value.trim();
         const issuer = modalRoot.querySelector('#edit-issuer-name').value.trim();
+        const pickedTheme = modalRoot.querySelector('#edit-cert-theme')?.value || currentCert.theme || 'rose';
         try {
           const res = await api.updateCertificate(currentCert.id, {
             praise_note: note,
             issuer_name: issuer,
+            theme: pickedTheme,
           });
           currentCert = res.certificate;
           editing = false;
@@ -286,6 +314,28 @@ export function openCertificateModal({
         }
       });
     }
+
+    modalRoot.querySelectorAll('[data-switch-theme]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (saving) return;
+        const nextTheme = btn.dataset.switchTheme;
+        if (!nextTheme || nextTheme === currentCert.theme) return;
+        stopAutoNext();
+        sound.playTap();
+        saving = true;
+        try {
+          const res = await api.updateCertificate(currentCert.id, { theme: nextTheme });
+          currentCert = res.certificate;
+          if (onUpdated) onUpdated(currentCert);
+          showToast(`🎨 Đã đổi sang mẫu ${CERT_THEMES[nextTheme]?.name || nextTheme}!`, 'success');
+          if (!closed) render();
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          saving = false;
+        }
+      });
+    });
 
     const playAgainBtn = modalRoot.querySelector('#btn-play-again');
     if (playAgainBtn) {

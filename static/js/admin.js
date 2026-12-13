@@ -1278,6 +1278,7 @@ export async function renderAdminPortal(container, callbacks) {
                 signerName: cc.cert_signer_name,
                 signerRole: cc.cert_signer_role,
                 childPhotoUrl: cc.show_child_photo !== false ? siteMedia.getTeacherAvatar() : null,
+                animate: false,
               })}
             </div>
           </div>

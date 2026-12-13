@@ -28,6 +28,7 @@ import {
   pickRecommendedTodayGames,
 } from './curriculum.js';
 import {
+  renderAnimatedMascot,
   renderCertificateSvg,
   renderFlowerBadge,
   renderIconSvg,
@@ -918,13 +919,15 @@ function renderLanding(root) {
 
       <main class="landing-grid" style="padding-top:8px;">
         <section class="hero-card cover-hero-panel anim-pop">
-          <!-- Floating 2026 Hot Characters Showcase -->
-          <div class="cover-mascot-stage" aria-label="Nhân vật Siêu Nhân & Bạn Hot 2026">
-            <div class="cover-mascot-chip anim-float">${renderIconSvg('hero-flash', 56)}<span>Siêu Nhân Chớp</span></div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:0.25s;">${renderIconSvg('capybara', 56)}<span>Capybara Cam</span></div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:0.5s;">${renderIconSvg('cloud-bunny', 56)}<span>Thỏ Mây Bông</span></div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:0.75s;">${renderIconSvg('car', 56)}<span>Lái Xe &amp; Vẽ</span></div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:1s;">${renderIconSvg('dino', 56)}<span>Khủng Long</span></div>
+          <!-- Floating 2026 Hot Characters & Top YT Kids Animated Showcase -->
+          <div class="cover-mascot-stage" aria-label="Nhân vật hoạt hình sinh động & Phiếu Bé Ngoan Top YT Kids">
+            <div class="cover-mascot-chip anim-float">${renderAnimatedMascot('melon', 60)}<span>🍉 Dưa Hấu Giai Điệu</span></div>
+            <div class="cover-mascot-chip anim-float" style="animation-delay:0.2s;">${renderAnimatedMascot('twins', 60)}<span>🚀 Siêu Anh Em Nhí</span></div>
+            <div class="cover-mascot-chip anim-float" style="animation-delay:0.4s;">${renderAnimatedMascot('shark', 60)}<span>🦈 Cá Mập Con</span></div>
+            <div class="cover-mascot-chip anim-float" style="animation-delay:0.6s;">${renderAnimatedMascot('panda', 60)}<span>🐼 Gấu Trúc Thông Thái</span></div>
+            <div class="cover-mascot-chip anim-float" style="animation-delay:0.8s;">${renderAnimatedMascot('sprout', 60)}<span>🌱 Mầm Chồi Lá</span></div>
+            <div class="cover-mascot-chip anim-float" style="animation-delay:1s;">${renderAnimatedMascot('capybara', 60)}<span>🦫 Capybara Cam</span></div>
+            <div class="cover-mascot-chip anim-float" style="animation-delay:1.2s;">${renderAnimatedMascot('cloud-bunny', 60)}<span>🐰 Thỏ Mây Bông</span></div>
           </div>
 
           <div class="hero-pillars">
@@ -1497,8 +1500,11 @@ function renderHubView(root) {
             <button type="button" class="kid-stat-badge" id="hub-open-safety-btn" style="cursor:pointer;border:1.5px solid rgba(255,255,255,0.45);">⏱️ ${stSnap.dailyMin}/${stLim.dailyMin}p hôm nay</button>
           </div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px;z-index:1;">
-          <button type="button" class="btn btn-sun btn-sm" id="hub-open-rewards">🏅 Phiếu Bé Ngoan</button>
+        <div style="display:flex;flex-direction:column;gap:8px;z-index:1;align-items:flex-end;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span title="Bạn đồng hành hoạt hình của bé" style="display:inline-flex;background:rgba(255,255,255,0.88);border-radius:50%;padding:4px;box-shadow:0 4px 12px rgba(0,0,0,0.12);">${renderAnimatedMascot(recommendedStage <= 1 ? 'melon' : recommendedStage === 2 ? 'shark' : recommendedStage === 3 ? 'twins' : 'panda', 48)}</span>
+            <button type="button" class="btn btn-sun btn-sm" id="hub-open-rewards">🏅 Phiếu Bé Ngoan</button>
+          </div>
           <button type="button" class="btn btn-ghost btn-sm" id="hub-match-age-btn" style="background:rgba(255,255,255,0.92);">✨ Đúng tuổi bé (${child.age}t)</button>
         </div>
       </section>
@@ -2135,7 +2141,7 @@ function renderRewardsView(root) {
                     (c) => `
                   <article class="cert-thumb-card">
                     <div class="cert-svg-wrap" style="margin:0;cursor:pointer;" data-open-cert="${c.id}">
-                      ${renderCertificateSvg(c, child.name, customCertBg, buildCertRenderOptions(child))}
+                      ${renderCertificateSvg(c, child.name, customCertBg, { ...buildCertRenderOptions(child), animate: false })}
                     </div>
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                       <div>

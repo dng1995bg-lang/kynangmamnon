@@ -763,6 +763,107 @@ globalThis.navigator = { userAgent: "" };
         self.assertEqual(pub_final["display"]["card_radius"], "round")
         self.assertEqual(pub_final["safety"]["session_limit_min"], 20)
 
+    def test_09_yt_kids_cert_themes_and_animated_mascots_xml(self):
+        # 1. Verify all 9 themes exist cleanly in db + create & switch certificate themes via API
+        parent = HttpClient(self.port)
+        st_l, pdata = parent.req("POST", "/api/auth/login", {"email": "phuhuynh@vuontoan.vn", "password": "123456"})
+        self.assertEqual(st_l, 200)
+        cid = pdata["children"][0]["id"]
+
+        st_cc, cc = parent.req(
+            "POST",
+            f"/api/children/{cid}/certificates",
+            {
+                "title": "Phiếu Bé Ngoan Siêu Anh Em",
+                "reason": "Học tiếng Anh & Toán vui xuất sắc",
+                "praise_note": "Bé học chăm ngoan!",
+                "theme": "melon",
+                "flowers": 3,
+            },
+        )
+        self.assertEqual(st_cc, 201)
+        cert_id = cc["certificate"]["id"]
+        self.assertEqual(cc["certificate"]["theme"], "melon")
+
+        # Update theme to Top 2 theme 'twins' -> ok; unknown theme rejected with 400
+        st_upd, upd = parent.req("PUT", f"/api/certificates/{cert_id}", {"theme": "twins"})
+        self.assertEqual(st_upd, 200)
+        self.assertEqual(upd["certificate"]["theme"], "twins")
+        st_bad, _ = parent.req("PUT", f"/api/certificates/{cert_id}", {"theme": "invalid_theme"})
+        self.assertEqual(st_bad, 400)
+
+        # 2. Verify all 9 cert themes & 9 animated mascots produce valid XML in both animate modes
+        jsc = Path("/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc")
+        if not jsc.exists():
+            self.skipTest("JavaScriptCore CLI not present")
+        repo_root = Path(__file__).resolve().parent.parent
+        js = r"""
+globalThis.window = { matchMedia: () => ({ matches: false }) };
+globalThis.document = { head: null, getElementById: () => null, createElement: () => ({}) };
+(async () => {
+  const { CERT_THEMES } = await import("./static/js/curriculum.js");
+  const { renderCertificateSvg, renderAnimatedMascot } = await import("./static/js/svg-art.js");
+  for (const tid of Object.keys(CERT_THEMES)) {
+    for (const ani of [true, false]) {
+      const svg = renderCertificateSvg({ id: 77, title: "Phiếu Bé Ngoan", reason: "Giỏi lắm", praise_note: "Con & bạn học vui", theme: tid, flowers: 3 }, "Bé Bắp", null, { animate: ani });
+      print("<<SVG:" + tid + ":" + ani + ">>\n" + svg + "\n<<END>>");
+    }
+  }
+  for (const mid of ["melon", "twins", "shark", "panda", "sprout", "hero-flash", "capybara", "cloud-bunny", "dino"]) {
+    const mSvg = renderAnimatedMascot(mid, 64, { animate: true });
+    print("<<SVG:m_" + mid + ":true>>\n" + mSvg + "\n<<END>>");
+  }
+})().catch((e) => { print("JS_ERR:" + e); throw e; });
+"""
+        proc = subprocess.run([str(jsc), "-m", "-e", js], cwd=str(repo_root), capture_output=True, text=True, check=True)
+        import re as _re
+        items = _re.findall(r"<<SVG:([^:]+):([^>]+)>>\n(.*?)\n<<END>>", proc.stdout, _re.S)
+        self.assertEqual(len(items), 9 * 2 + 9)
+        for name, ani, svg_markup in items:
+            parsed = ET.fromstring(svg_markup)
+            self.assertTrue(parsed.tag.endswith("svg"), name)
+            if ani == "false":
+                self.assertNotIn("ctk-", svg_markup)
+
+    def test_10_bilingual_us_gb_tts_endpoint(self):
+        pub = HttpClient(self.port)
+        st_stat, status = pub.req("GET", "/api/tts/status")
+        self.assertEqual(st_stat, 200)
+        if not status.get("en_available"):
+            self.skipTest("Local EN models not installed")
+        self.assertTrue(status["en_accents"]["us"])
+        self.assertTrue(status["en_accents"]["gb"])
+
+        parent = HttpClient(self.port)
+        parent.req("POST", "/api/auth/login", {"email": "phuhuynh@vuontoan.vn", "password": "123456"})
+
+        # Call raw http.client to retrieve binary WAV bytes for US vs UK accent
+        def fetch_wav(accent):
+            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+            hdrs = {"Host": f"127.0.0.1:{self.port}", "Cookie": parent.cookie, "Content-Type": "application/json"}
+            payload = json.dumps({
+                "text": "Quả táo tiếng Anh là [[en]]apple[[/en]] và [[en]]tomato[[/en]]",
+                "profile": "ngoc_huyen",
+                "speed": 0.95,
+                "accent": accent,
+            }).encode("utf-8")
+            conn.request("POST", "/api/tts", body=payload, headers=hdrs)
+            resp = conn.getresponse()
+            data = resp.read()
+            ctype = resp.getheader("Content-Type")
+            code = resp.status
+            conn.close()
+            return code, ctype, data
+
+        c_us, t_us, w_us = fetch_wav("us")
+        c_gb, t_gb, w_gb = fetch_wav("gb")
+        self.assertEqual(c_us, 200)
+        self.assertEqual(c_gb, 200)
+        self.assertEqual(t_us, "audio/wav")
+        self.assertEqual(t_gb, "audio/wav")
+        self.assertTrue(w_us.startswith(b"RIFF") and w_gb.startswith(b"RIFF"))
+        self.assertNotEqual(w_us, w_gb)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

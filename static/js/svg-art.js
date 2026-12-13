@@ -1,6 +1,11 @@
 /**
  * Custom Hand-Crafted SVG Illustration Library for Preschool Math (4-5yo).
  * Crisp vector mascots, fruits, shapes, size props, time scenes, clocks, flowers & Phiếu Bé Ngoan certificates.
+ *
+ * ARTWORK POLICY: Every mascot, pattern and ornament in this file is ORIGINAL SVG artwork drawn
+ * from scratch. It is only *inspired by* the cheerful colour palettes and playful, rounded shape
+ * language of popular kids' content. It never uses any third-party logo, brand name, character
+ * likeness or external image/font/asset. Do not add any.
  */
 
 import { CERT_THEMES, formatDateVN } from './curriculum.js';
@@ -757,6 +762,225 @@ export function renderAnalogClock(hour = 7, size = 176) {
   </svg>`;
 }
 
+// ---------------------------------------------------------------------------
+// Animated mascots & certificate ornaments (original artwork, XML-clean)
+// ---------------------------------------------------------------------------
+
+let _svgSeq = 0;
+
+const MASCOT_CSS = `.ctk-m-body,.ctk-bob{transform-box:fill-box;transform-origin:50% 100%;animation:ctk-bob 2.4s ease-in-out infinite}
+.ctk-m-arm{transform-box:fill-box;transform-origin:10% 90%;animation:ctk-wave 1.8s ease-in-out infinite}
+.ctk-m-eyes{transform-box:fill-box;transform-origin:50% 50%;animation:ctk-blink 4.2s infinite}
+.ctk-m-note,.ctk-note{transform-box:fill-box;transform-origin:50% 50%;animation:ctk-float 3s ease-in-out infinite}
+@keyframes ctk-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
+@keyframes ctk-wave{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-16deg)}}
+@keyframes ctk-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(0.1)}}
+@keyframes ctk-float{0%,100%{transform:translateY(0);opacity:1}50%{transform:translateY(-4px);opacity:0.75}}
+@media (prefers-reduced-motion: reduce){.ctk-m-body,.ctk-bob,.ctk-m-arm,.ctk-m-eyes,.ctk-m-note,.ctk-note{animation:none}}`;
+
+function prefersReducedMotion() {
+  try {
+    return typeof window !== 'undefined' && !!window?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  } catch {
+    return false;
+  }
+}
+
+function resolveAnimate(opt) {
+  return opt !== false && !prefersReducedMotion();
+}
+
+function ensureMascotStyles() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('ctk-mascot-css')) return;
+  const el = document.createElement('style');
+  el.id = 'ctk-mascot-css';
+  el.textContent = MASCOT_CSS;
+  document.head.appendChild(el);
+}
+
+const fx = (v) => +Number(v).toFixed(2);
+
+function mascotMarkup(id, a) {
+  const c = (n) => (a ? ` class="${n}"` : '');
+  const note = (x, y, col) =>
+    `<g${c('ctk-m-note ctk-note')}><ellipse cx="${x}" cy="${y}" rx="4" ry="3" fill="${col}"/><path d="M${fx(x + 3.6)} ${y}V${y - 12}q5 1 5 6" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round"/></g>`;
+  const spark = (x, y, s, col) =>
+    `<g${c('ctk-m-note ctk-note')}><path d="M${x} ${y - s}Q${x} ${y} ${x + s} ${y}Q${x} ${y} ${x} ${y + s}Q${x} ${y} ${x - s} ${y}Q${x} ${y} ${x} ${y - s}Z" fill="${col}"/></g>`;
+  const eyes = (pts, r = 3.2) =>
+    `<g${c('ctk-m-eyes')}>${pts
+      .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#1F2A44"/><circle cx="${fx(x + r * 0.35)}" cy="${fx(y - r * 0.35)}" r="${fx(r * 0.35)}" fill="#FFFFFF"/>`)
+      .join('')}</g>`;
+  const cheeks = (pts, r = 4) => pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#FF8FA3" opacity="0.6"/>`).join('');
+
+  const shark = (tx, ty, s, col) => `<g transform="translate(${tx} ${ty}) scale(${s})"><g${c('ctk-m-body')}>
+    <path d="M70 50L88 36L83 50L88 64Z" fill="${col}"/>
+    <path d="M38 33L46 14L56 34Z" fill="${col}"/>
+    <path d="M12 52Q18 30 44 32Q68 34 74 50Q68 68 44 68Q20 72 12 52Z" fill="${col}"/>
+    <path d="M16 56Q40 68 70 54Q66 66 44 68Q24 70 16 56Z" fill="#E0F2FE"/>
+    <g${c('ctk-m-arm')}><path d="M42 60Q50 76 38 78Q40 68 42 60Z" fill="#0369A1"/></g>
+    ${eyes([[28, 46]], 3)}
+    <circle cx="22" cy="55" r="3.4" fill="#FF8FA3" opacity="0.65"/>
+    <path d="M24 58Q32 64 40 58" fill="none" stroke="#0C4A6E" stroke-width="2" stroke-linecap="round"/>
+    <path d="M28 59.5L30 62L32 60.3M34 61L36 62.5L38 59.5" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.2"/>
+  </g></g>`;
+
+  const panda = (tx, ty, s) => `<g transform="translate(${tx} ${ty}) scale(${s})"><g${c('ctk-m-body')}>
+    <ellipse cx="0" cy="24" rx="16" ry="14" fill="#FFFFFF" stroke="#1E293B" stroke-width="2"/>
+    <ellipse cx="-15" cy="24" rx="5" ry="9" fill="#1E293B"/>
+    <g${c('ctk-m-arm')}><ellipse cx="15" cy="24" rx="5" ry="9" fill="#1E293B"/></g>
+    <circle cx="-15" cy="-14" r="7" fill="#1E293B"/><circle cx="15" cy="-14" r="7" fill="#1E293B"/>
+    <circle cx="0" cy="0" r="20" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5"/>
+    <ellipse cx="-8" cy="-2" rx="5.5" ry="7" transform="rotate(20 -8 -2)" fill="#1E293B"/>
+    <ellipse cx="8" cy="-2" rx="5.5" ry="7" transform="rotate(-20 8 -2)" fill="#1E293B"/>
+    <g${c('ctk-m-eyes')}><circle cx="-8" cy="-3" r="2" fill="#FFFFFF"/><circle cx="8" cy="-3" r="2" fill="#FFFFFF"/></g>
+    <ellipse cx="0" cy="5" rx="3.2" ry="2.2" fill="#1E293B"/>
+    <path d="M-4 9Q0 13 4 9" fill="none" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="-14" cy="8" r="3.4" fill="#FF8FA3" opacity="0.7"/><circle cx="14" cy="8" r="3.4" fill="#FF8FA3" opacity="0.7"/>
+  </g></g>`;
+
+  const kid = (cx, cap, cape, shirt, arm) => `<g${c('ctk-m-body')}>
+    <path d="M${cx - 10} 58Q${cx - 24} 66 ${cx - 22} 84L${cx - 6} 76Z" fill="${cape}"/>
+    <rect x="${cx - 8}" y="56" width="16" height="20" rx="6" fill="${shirt}"/>
+    <ellipse cx="${cx - 4}" cy="80" rx="4.5" ry="3" fill="#1F2A44"/><ellipse cx="${cx + 4}" cy="80" rx="4.5" ry="3" fill="#1F2A44"/>
+    ${arm ? `<g${c('ctk-m-arm')}><path d="M${cx + 7} 60L${cx + 16} 49" stroke="#FFD9B8" stroke-width="4.5" stroke-linecap="round" fill="none"/></g>` : ''}
+    <circle cx="${cx}" cy="45" r="12" fill="#FFD9B8"/>
+    <path d="M${cx - 12} 42Q${cx} 26 ${cx + 12} 42Z" fill="${cap}"/>
+    <path d="M${cx - 1} 42H${cx + 16}" stroke="${cap}" stroke-width="4" stroke-linecap="round"/>
+    ${eyes([[cx - 4.5, 47], [cx + 4.5, 47]], 1.9)}
+    <path d="M${cx - 3.5} 52Q${cx} 55.5 ${cx + 3.5} 52" fill="none" stroke="#B83B5E" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="${cx - 8}" cy="51" r="2" fill="#FF8FA3" opacity="0.6"/><circle cx="${cx + 8}" cy="51" r="2" fill="#FF8FA3" opacity="0.6"/>
+  </g>`;
+
+  switch (id) {
+    case 'twins':
+      return `${kid(30, '#EF4444', '#3B82F6', '#2563EB', false)}${kid(66, '#2563EB', '#EF4444', '#F97316', true)}${spark(48, 18, 7, '#FACC15')}${spark(12, 30, 4, '#F97316')}${spark(84, 26, 4, '#38BDF8')}`;
+    case 'shark':
+      return `${shark(2, -6, 1, '#0EA5E9')}${shark(8, 66, 0.38, '#38BDF8')}${shark(50, 68, 0.38, '#22D3EE')}<g${c('ctk-m-note ctk-note')}><circle cx="80" cy="14" r="5" fill="none" stroke="#22D3EE" stroke-width="2"/><circle cx="70" cy="8" r="3" fill="none" stroke="#67E8F9" stroke-width="1.8"/><circle cx="86" cy="30" r="3" fill="none" stroke="#67E8F9" stroke-width="1.8"/></g>`;
+    case 'panda':
+      return `<rect x="84" y="10" width="5" height="78" rx="2" fill="#22C55E"/><path d="M84 34H89M84 60H89" stroke="#15803D" stroke-width="2"/><path d="M89 30Q96 24 95 16Q88 20 89 30ZM84 52Q76 48 76 40Q84 42 84 52Z" fill="#4ADE80"/>${panda(34, 44, 1)}${panda(64, 64, 0.68)}${spark(14, 14, 5, '#FACC15')}`;
+    case 'sprout':
+      return `<g${c('ctk-m-body')}>
+    <path d="M48 36Q48 28 48 22" fill="none" stroke="#15803D" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M48 24Q30 8 22 26Q38 34 48 24Z" fill="#22C55E"/><path d="M48 24Q66 8 76 24Q60 34 48 24Z" fill="#4ADE80"/>
+    <ellipse cx="38" cy="86" rx="7" ry="3.2" fill="#15803D"/><ellipse cx="58" cy="86" rx="7" ry="3.2" fill="#15803D"/>
+    <ellipse cx="48" cy="60" rx="25" ry="25" fill="#86EFAC" stroke="#15803D" stroke-width="3"/>
+    <path d="M60 34L69 29L68 40Z M60 34L51 29L52 40Z" fill="#EC4899"/><circle cx="60" cy="34" r="3" fill="#F9A8D4"/>
+    <g${c('ctk-m-arm')}><path d="M71 64Q84 58 84 46" fill="none" stroke="#15803D" stroke-width="4" stroke-linecap="round"/><circle cx="84" cy="44" r="4" fill="#86EFAC" stroke="#15803D" stroke-width="2"/></g>
+    ${eyes([[40, 58], [56, 58]], 3.2)}
+    <ellipse cx="48" cy="69" rx="4.5" ry="5" fill="#B91C1C"/>
+    ${cheeks([[32, 66], [64, 66]], 4.2)}
+  </g>${note(12, 34, '#EC4899')}${note(16, 58, '#F59E0B')}`;
+    case 'hero-flash':
+      return `<path d="M34 54Q8 62 12 88L40 74Z" fill="#FACC15"/><path d="M62 54Q88 62 84 88L56 74Z" fill="#F59E0B"/><g${c('ctk-m-body')}>
+    <rect x="39" y="78" width="8" height="10" rx="3" fill="#1D4ED8"/><rect x="49" y="78" width="8" height="10" rx="3" fill="#1D4ED8"/>
+    <rect x="36" y="54" width="24" height="26" rx="8" fill="#EF4444"/>
+    <path d="M50 56L42 68H48L45 78L55 64H49Z" fill="#FACC15"/>
+    <g${c('ctk-m-arm')}><path d="M60 58L74 44" stroke="#FFD9B8" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="75" cy="42" r="4.5" fill="#FFD9B8"/></g>
+    <circle cx="48" cy="36" r="17" fill="#FFD9B8"/>
+    <path d="M31 31Q48 22 65 31L63 42Q48 36 33 42Z" fill="#EF4444"/>
+    <path d="M31 30Q48 8 65 30Q48 22 31 30Z" fill="#EF4444"/>
+    ${eyes([[41, 36], [55, 36]], 2.4)}
+    <path d="M42 47Q48 52 54 47" fill="none" stroke="#B83B5E" stroke-width="2" stroke-linecap="round"/>
+    ${cheeks([[35, 45], [61, 45]], 2.6)}
+  </g>${spark(14, 24, 6, '#FACC15')}${spark(82, 18, 5, '#38BDF8')}`;
+    case 'capybara':
+      return `<g${c('ctk-m-body')}>
+    <ellipse cx="48" cy="74" rx="30" ry="16" fill="#A8704A"/>
+    <circle cx="30" cy="30" r="6" fill="#A8704A"/><circle cx="66" cy="30" r="6" fill="#A8704A"/>
+    <rect x="28" y="26" width="40" height="38" rx="18" fill="#B9835A"/>
+    <ellipse cx="48" cy="52" rx="15" ry="10" fill="#D9A878"/>
+    <ellipse cx="42" cy="49" rx="2" ry="1.4" fill="#5B3A22"/><ellipse cx="54" cy="49" rx="2" ry="1.4" fill="#5B3A22"/>
+    <path d="M43 55Q48 59 53 55" fill="none" stroke="#5B3A22" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="48" cy="22" r="7" fill="#FB923C"/><path d="M48 16Q52 10 57 13Q53 18 48 16Z" fill="#22C55E"/>
+    <g${c('ctk-m-arm')}><ellipse cx="78" cy="68" rx="5" ry="8" transform="rotate(-20 78 68)" fill="#A8704A"/></g>
+    ${eyes([[38, 40], [58, 40]], 2.6)}
+    ${cheeks([[32, 52], [64, 52]], 3.4)}
+  </g>${note(12, 30, '#F59E0B')}${spark(84, 22, 5, '#38BDF8')}`;
+    case 'cloud-bunny': {
+      const cl = '<circle cx="32" cy="64" r="16"/><circle cx="50" cy="56" r="20"/><circle cx="68" cy="65" r="14"/><rect x="32" y="62" width="36" height="18" rx="9"/>';
+      return `<g${c('ctk-m-body')}>
+    <ellipse cx="38" cy="24" rx="6" ry="16" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2.5"/><ellipse cx="60" cy="24" rx="6" ry="16" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2.5"/>
+    <ellipse cx="38" cy="26" rx="2.8" ry="10" fill="#FBCFE8"/><ellipse cx="60" cy="26" rx="2.8" ry="10" fill="#FBCFE8"/>
+    <g fill="#93C5FD" stroke="#93C5FD" stroke-width="5" stroke-linejoin="round">${cl}</g>
+    <g fill="#FFFFFF">${cl}</g>
+    <g${c('ctk-m-arm')}><circle cx="82" cy="58" r="5" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2"/></g>
+    ${eyes([[42, 58], [58, 58]], 3)}
+    <path d="M46 64Q50 68 54 64" fill="none" stroke="#DB2777" stroke-width="1.8" stroke-linecap="round"/><circle cx="50" cy="62" r="1.8" fill="#F472B6"/>
+    ${cheeks([[34, 64], [66, 64]], 3.6)}
+  </g>${spark(12, 40, 5, '#FACC15')}${note(86, 30, '#60A5FA')}`;
+    }
+    case 'dino':
+      return `<g${c('ctk-m-body')}>
+    <path d="M32 28L36 14L42 26Z M43 24L48 8L54 24Z M55 26L60 14L65 28Z" fill="#FB923C"/>
+    <ellipse cx="48" cy="76" rx="24" ry="14" fill="#22C55E"/><ellipse cx="48" cy="78" rx="14" ry="10" fill="#BBF7D0"/>
+    <circle cx="48" cy="44" r="23" fill="#4ADE80" stroke="#15803D" stroke-width="2.5"/>
+    <g${c('ctk-m-arm')}><path d="M70 72Q82 68 82 58" fill="none" stroke="#22C55E" stroke-width="6" stroke-linecap="round"/></g>
+    ${eyes([[39, 40], [57, 40]], 3.2)}
+    <ellipse cx="48" cy="52" rx="10" ry="6" fill="#BBF7D0"/><circle cx="45" cy="50" r="1.3" fill="#15803D"/><circle cx="51" cy="50" r="1.3" fill="#15803D"/>
+    <path d="M42 55Q48 60 54 55" fill="none" stroke="#15803D" stroke-width="2" stroke-linecap="round"/>
+    ${cheeks([[30, 50], [66, 50]], 3.6)}
+  </g>${note(12, 32, '#EC4899')}${spark(84, 20, 5, '#FACC15')}`;
+    case 'melon':
+    default:
+      return `<g${c('ctk-m-body')}>
+    <path d="M48 24Q48 14 56 8" fill="none" stroke="#15803D" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="57" cy="8" r="3.2" fill="#FACC15"/><path d="M48 18Q58 16 60 22Q52 24 48 18Z" fill="#22C55E"/>
+    <circle cx="48" cy="56" r="32" fill="#4ADE80" stroke="#15803D" stroke-width="3"/>
+    <g fill="none" stroke="#16A34A" stroke-width="5" stroke-linecap="round" opacity="0.6"><path d="M48 25Q40 56 48 86"/><path d="M32 31Q22 56 32 82"/><path d="M64 31Q74 56 64 82"/></g>
+    <g${c('ctk-m-arm')}><path d="M78 58Q90 50 89 38" fill="none" stroke="#15803D" stroke-width="4.5" stroke-linecap="round"/><circle cx="89" cy="36" r="4" fill="#4ADE80" stroke="#15803D" stroke-width="2"/></g>
+    ${eyes([[38, 52], [58, 52]], 3.6)}
+    <path d="M40 62Q48 73 56 62Z" fill="#B91C1C"/>
+    ${cheeks([[30, 61], [66, 61]], 4.6)}
+  </g>${note(10, 30, '#EF4444')}${note(14, 54, '#3B82F6')}${spark(82, 14, 4, '#FACC15')}`;
+  }
+}
+
+const MASCOT_IDS = ['melon', 'twins', 'shark', 'panda', 'sprout', 'hero-flash', 'capybara', 'cloud-bunny', 'dino'];
+
+/**
+ * Animated (or static) mascot. 96x96 viewBox. Animation classes:
+ * .ctk-m-body (bob) .ctk-m-arm (wave) .ctk-m-eyes (blink) .ctk-m-note (floating notes/sparkles).
+ */
+export function renderAnimatedMascot(mascotId, size = 72, options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const id = MASCOT_IDS.includes(mascotId) ? mascotId : 'melon';
+  const animate = resolveAnimate(opts.animate);
+  if (animate) ensureMascotStyles();
+  const px = Math.max(8, Number(size) || 72);
+  const extra = opts.className ? ` ${String(opts.className).replace(/[^\w\- ]/g, '')}` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 96 96" class="ctk-mascot-svg ctk-mascot-${id}${animate ? ' ctk-animated' : ''}${extra}" aria-hidden="true">${mascotMarkup(id, animate)}</svg>`;
+}
+
+function starPoints(cx, cy, R, r) {
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const ang = (-90 + i * 36) * (Math.PI / 180);
+    const rad = i % 2 === 0 ? R : r;
+    pts.push(`${fx(cx + Math.cos(ang) * rad)},${fx(cy + Math.sin(ang) * rad)}`);
+  }
+  return pts.join(' ');
+}
+
+// Small icons for the 4 classic themes (96x96 box)
+function classicOrnament(themeId, a) {
+  const c = (n) => (a ? ` class="${n}"` : '');
+  switch (themeId) {
+    case 'star':
+      return `<g${c('ctk-m-note ctk-note')}><polygon points="${starPoints(48, 52, 32, 14)}" fill="#FFD43B" stroke="#D97706" stroke-width="3" stroke-linejoin="round"/></g><circle cx="42" cy="48" r="2.4" fill="#92400E"/><circle cx="54" cy="48" r="2.4" fill="#92400E"/><path d="M42 57Q48 62 54 57" fill="none" stroke="#92400E" stroke-width="2" stroke-linecap="round"/><path d="M14 20L16 14L18 20L24 22L18 24L16 30L14 24L8 22Z" fill="#FDE68A"/>`;
+    case 'crown':
+      return `<g${c('ctk-m-body')}><path d="M18 76L14 36L36 54L48 26L60 54L82 36L78 76Z" fill="#FACC15" stroke="#6D28D9" stroke-width="3.5" stroke-linejoin="round"/><rect x="18" y="68" width="60" height="10" rx="4" fill="#8B68F6" stroke="#6D28D9" stroke-width="2.5"/><circle cx="48" cy="26" r="5" fill="#EF4444"/><circle cx="14" cy="36" r="4.5" fill="#38BDF8"/><circle cx="82" cy="36" r="4.5" fill="#38BDF8"/><circle cx="48" cy="55" r="4" fill="#EC4899"/></g>`;
+    case 'garden': {
+      let petals = '';
+      for (let i = 0; i < 8; i++) petals += `<ellipse cx="48" cy="26" rx="7" ry="12" transform="rotate(${i * 45} 48 42)" fill="#FFD43B" stroke="#D97706" stroke-width="1.5"/>`;
+      return `<path d="M48 54V90" stroke="#059669" stroke-width="4" stroke-linecap="round"/><path d="M48 76Q64 66 72 74Q60 84 48 76Z" fill="#34D399"/><g${c('ctk-m-body')}>${petals}<circle cx="48" cy="42" r="10" fill="#92400E"/></g>`;
+    }
+    case 'rose':
+    default:
+      return `<g${c('ctk-m-body')}><path d="M48 62V92" stroke="#059669" stroke-width="4" stroke-linecap="round"/><path d="M48 80Q34 72 28 78Q38 88 48 80Z" fill="#34D399"/><circle cx="48" cy="40" r="26" fill="#FF7EB3" stroke="#E11D48" stroke-width="3"/><circle cx="48" cy="40" r="17" fill="#FF5DA2"/><path d="M48 40m-7 0a7 7 0 1 1 7 7a11 11 0 1 1 -11 -13" fill="none" stroke="#E11D48" stroke-width="2.5" stroke-linecap="round"/></g>`;
+  }
+}
+
 /**
  * Official Collectible "Phiếu Bé Ngoan" Certificate SVG (Print & PNG Export Ready!).
  * Supports Admin custom background image, custom org/title/signer, and optional child photo medallion.
@@ -823,27 +1047,36 @@ export function renderCertificateSvg(cert, childName, customBgUrl = null, option
   }
 
   const cidKey = esc(cert.id || 'x');
+  const u = `${cidKey}_${++_svgSeq}`;
+  const animate = resolveAnimate(opts.animate);
+  if (animate) ensureMascotStyles();
   const customBgLayer = customBgUrl
-    ? `<clipPath id="certClip_${cidKey}"><rect x="12" y="12" width="776" height="516" rx="30"/></clipPath>
-       <image href="${esc(customBgUrl)}" x="12" y="12" width="776" height="516" preserveAspectRatio="xMidYMid slice" clip-path="url(#certClip_${cidKey})" opacity="0.34"/>`
+    ? `<clipPath id="certClip_${u}"><rect x="12" y="12" width="776" height="516" rx="30"/></clipPath>
+       <image href="${esc(customBgUrl)}" x="12" y="12" width="776" height="516" preserveAspectRatio="xMidYMid slice" clip-path="url(#certClip_${u})" opacity="0.34"/>`
     : '';
 
   const childPhotoLayer = opts.childPhotoUrl
-    ? `<clipPath id="childPhotoClip_${cidKey}"><circle cx="104" cy="136" r="44"/></clipPath>
+    ? `<clipPath id="childPhotoClip_${u}"><circle cx="104" cy="136" r="44"/></clipPath>
        <circle cx="104" cy="136" r="49" fill="#FFFFFF" stroke="#FFD43B" stroke-width="4.5"/>
-       <image href="${esc(opts.childPhotoUrl)}" x="60" y="92" width="88" height="88" preserveAspectRatio="xMidYMid slice" clip-path="url(#childPhotoClip_${cidKey})"/>`
+       <image href="${esc(opts.childPhotoUrl)}" x="60" y="92" width="88" height="88" preserveAspectRatio="xMidYMid slice" clip-path="url(#childPhotoClip_${u})"/>`
     : '';
+
+  const mascotThemes = ['melon', 'twins', 'shark', 'panda', 'sprout'];
+  const deco = mascotThemes.includes(theme.id) ? mascotMarkup(theme.id, animate) : classicOrnament(theme.id, animate);
+  const decoLayer = `<g${animate ? ' class="ctk-mascot"' : ''} transform="translate(30 198) scale(1.05)">${deco}</g>
+    <g${animate ? ' class="ctk-mascot"' : ''} transform="translate(770 198) scale(-1.05 1.05)">${deco}</g>`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 540" width="800" height="540">
     <defs>
-      <linearGradient id="certBg_${cidKey}" x1="0" y1="0" x2="1" y2="1">
+      <linearGradient id="certBg_${u}" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stop-color="${theme.bg1}"/>
         <stop offset="100%" stop-color="${theme.bg2}"/>
       </linearGradient>
     </defs>
     <!-- Outer Card -->
-    <rect x="8" y="8" width="784" height="524" rx="34" fill="url(#certBg_${cidKey})" stroke="${theme.border}" stroke-width="8"/>
+    <rect x="8" y="8" width="784" height="524" rx="34" fill="url(#certBg_${u})" stroke="${theme.border}" stroke-width="8"/>
     ${customBgLayer}
+    ${decoLayer}
     <rect x="24" y="24" width="752" height="492" rx="24" fill="none" stroke="${theme.border}" stroke-width="2.5" stroke-dasharray="10 7"/>
 
     <!-- Corner sparkles -->
