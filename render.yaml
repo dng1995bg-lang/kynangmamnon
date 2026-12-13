@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: vuon-toan-be-ngoan
+    name: kynangmamnon
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
