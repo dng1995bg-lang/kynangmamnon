@@ -111,10 +111,107 @@ function spellSmallNumbers(text) {
     });
 }
 
+export function stripLangTags(text) {
+  return String(text || '')
+    .replace(/\[\[\/?en\]\]/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function enSay(text) {
+  const s = stripLangTags(text);
+  return s ? `[[en]]${s}[[/en]]` : '';
+}
+
+export const VIET_LETTER_SPEECH = {
+  A: { sound: 'chữ A', name: 'chữ A' },
+  Ă: { sound: 'chữ Á có chiếc trăng ngược', name: 'chữ Ă' },
+  Â: { sound: 'chữ Ớ đội chiếc mũ xinh', name: 'chữ Â' },
+  B: { sound: 'chữ Bờ', name: 'chữ Bê' },
+  C: { sound: 'chữ Cờ', name: 'chữ Xê' },
+  D: { sound: 'chữ Dờ', name: 'chữ Dê' },
+  Đ: { sound: 'chữ Đờ có nét gạch ngang', name: 'chữ Đê' },
+  E: { sound: 'chữ E', name: 'chữ E' },
+  Ê: { sound: 'chữ Ê đội chiếc mũ xinh', name: 'chữ Ê' },
+  G: { sound: 'chữ Gờ', name: 'chữ Giê' },
+  H: { sound: 'chữ Hờ', name: 'chữ Hát' },
+  I: { sound: 'chữ I ngắn', name: 'chữ I' },
+  K: { sound: 'chữ Ca', name: 'chữ Ca' },
+  L: { sound: 'chữ Lờ', name: 'chữ E lờ' },
+  M: { sound: 'chữ Mờ', name: 'chữ Em mờ' },
+  N: { sound: 'chữ Nờ', name: 'chữ En nờ' },
+  O: { sound: 'chữ O tròn', name: 'chữ O' },
+  Ô: { sound: 'chữ Ô đội chiếc mũ xinh', name: 'chữ Ô' },
+  Ơ: { sound: 'chữ Ơ có chiếc râu xinh', name: 'chữ Ơ' },
+  P: { sound: 'chữ Pờ', name: 'chữ Pê' },
+  Q: { sound: 'chữ Cu', name: 'chữ Quy' },
+  R: { sound: 'chữ Rờ', name: 'chữ E rờ' },
+  S: { sound: 'chữ Sờ', name: 'chữ Ét xì' },
+  T: { sound: 'chữ Tờ', name: 'chữ Tê' },
+  U: { sound: 'chữ U', name: 'chữ U' },
+  Ư: { sound: 'chữ Ư có chiếc râu xinh', name: 'chữ Ư' },
+  V: { sound: 'chữ Vờ', name: 'chữ Vê' },
+  X: { sound: 'chữ Xờ', name: 'chữ Ích xì' },
+  Y: { sound: 'chữ Y dài', name: 'chữ Y dài' },
+  À: { sound: 'chữ A dấu huyền', name: 'chữ A dấu huyền' },
+  Á: { sound: 'chữ A dấu sắc', name: 'chữ A dấu sắc' },
+  Ả: { sound: 'chữ A dấu hỏi', name: 'chữ A dấu hỏi' },
+  Ã: { sound: 'chữ A dấu ngã', name: 'chữ A dấu ngã' },
+  Ạ: { sound: 'chữ A dấu nặng', name: 'chữ A dấu nặng' },
+  Ắ: { sound: 'chữ Á trăng ngược dấu sắc', name: 'chữ Ă dấu sắc' },
+  Ằ: { sound: 'chữ Á trăng ngược dấu huyền', name: 'chữ Ă dấu huyền' },
+  Ấ: { sound: 'chữ Ớ đội mũ dấu sắc', name: 'chữ Â dấu sắc' },
+  Ầ: { sound: 'chữ Ớ đội mũ dấu huyền', name: 'chữ Â dấu huyền' },
+  È: { sound: 'chữ E dấu huyền', name: 'chữ E dấu huyền' },
+  É: { sound: 'chữ E dấu sắc', name: 'chữ E dấu sắc' },
+  Ế: { sound: 'chữ Ê đội mũ dấu sắc', name: 'chữ Ê dấu sắc' },
+  Ề: { sound: 'chữ Ê đội mũ dấu huyền', name: 'chữ Ê dấu huyền' },
+  Í: { sound: 'chữ I dấu sắc', name: 'chữ I dấu sắc' },
+  Ì: { sound: 'chữ I dấu huyền', name: 'chữ I dấu huyền' },
+  Ò: { sound: 'chữ O dấu huyền', name: 'chữ O dấu huyền' },
+  Ó: { sound: 'chữ O dấu sắc', name: 'chữ O dấu sắc' },
+  Ỏ: { sound: 'chữ O dấu hỏi', name: 'chữ O dấu hỏi' },
+  Õ: { sound: 'chữ O dấu ngã', name: 'chữ O dấu ngã' },
+  Ọ: { sound: 'chữ O dấu nặng', name: 'chữ O dấu nặng' },
+  Ố: { sound: 'chữ Ô đội mũ dấu sắc', name: 'chữ Ô dấu sắc' },
+  Ồ: { sound: 'chữ Ô đội mũ dấu huyền', name: 'chữ Ô dấu huyền' },
+  Ớ: { sound: 'chữ Ơ râu dấu sắc', name: 'chữ Ơ dấu sắc' },
+  Ờ: { sound: 'chữ Ơ râu dấu huyền', name: 'chữ Ơ dấu huyền' },
+  Ú: { sound: 'chữ U dấu sắc', name: 'chữ U dấu sắc' },
+  Ù: { sound: 'chữ U dấu huyền', name: 'chữ U dấu huyền' },
+  Ứ: { sound: 'chữ Ư râu dấu sắc', name: 'chữ Ư dấu sắc' },
+  Ừ: { sound: 'chữ Ư râu dấu huyền', name: 'chữ Ư dấu huyền' },
+  Ý: { sound: 'chữ Y dấu sắc', name: 'chữ Y dấu sắc' },
+};
+
+export function speakVietLetter(ch, mode = 'sound') {
+  const key = String(ch || '').trim().toUpperCase();
+  const entry = VIET_LETTER_SPEECH[key];
+  if (!entry) return `chữ ${key}`;
+  return mode === 'name' ? entry.name : entry.sound;
+}
+
 export function cleanForSpeech(text) {
-  const stripped = String(text ?? '')
+  const enSaved = [];
+  let s = String(text ?? '').replace(/\[\[en\]\]([\s\S]*?)\[\[\/en\]\]/gi, (_, inner) => {
+    const cleanInner = String(inner || '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u{200D}]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const idx = enSaved.length;
+    enSaved.push(cleanInner ? `[[en]]${cleanInner}[[/en]]` : '');
+    // Chỗ giữ chỗ KHÔNG chứa chữ số — nếu không spellSmallNumbers sẽ đổi "0" thành "không" và làm mất từ tiếng Anh
+    return ` \uE000${String.fromCharCode(0xe100 + idx)}\uE001 `;
+  });
+
+  const stripped = s
+    .replace(/\[\[\/?en\]\]/gi, ' ')
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '')
     .replace(/[←→⬅➡✓✅❌⭐🌟🌸🏅🎁💡🔊🔇🎵🔕🔥⚡🚀🎮🗺]/gu, '')
+    .replace(/\bz[ií]c[\s-]*z[aăắ]c\b/gi, 'dích dắc')
+    .replace(/\bsudoku\b/gi, 'su đô ku')
+    .replace(/\b(\d+)\s*cm\b/gi, (_, n) => `${numberToWordVN(Number(n))} xăng ti mét`)
+    .replace(/\b(\d+)\s*kg\b/gi, (_, n) => `${numberToWordVN(Number(n))} ki lô gam`)
     .replace(/×/g, ' nhân ')
     .replace(/÷/g, ' chia ')
     // Range "2–5" (en dash glued between digits) -> "đến"; spaced or minus sign "5 − 2" -> "trừ"
@@ -122,8 +219,10 @@ export function cleanForSpeech(text) {
     .replace(/[−–]/g, ' trừ ')
     .replace(/\s*—\s*/g, ', ')
     .replace(/\+/g, ' cộng ')
-    .replace(/=/g, ' bằng ');
+    .replace(/=/g, ' bằng ')
+    .replace(/[\[\]"“”()]/g, ' ');
   return spellSmallNumbers(stripped)
+    .replace(/\uE000([\uE100-\uE8FF])\uE001/g, (_, ch) => enSaved[ch.charCodeAt(0) - 0xe100] || '')
     .replace(/\s+([,.!?…])/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();

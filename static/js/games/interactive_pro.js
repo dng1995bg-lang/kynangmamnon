@@ -15,7 +15,7 @@
  */
 
 import { sound } from '../audio.js';
-import { COACH_LINES } from '../coach-lines.js';
+import { COACH_LINES, enSay, speakVietLetter, stripLangTags } from '../coach-lines.js';
 import { confetti } from '../confetti.js';
 import { escapeHtml } from '../curriculum.js';
 import { renderIconSvg, renderTeacherSvg } from '../svg-art.js';
@@ -69,12 +69,12 @@ const MATCH_PACKS = {
     { id: 'rect', a: '▭ Chữ nhật', b: '📘', label: 'Hình Chữ Nhật' },
   ],
   bilingual: [
-    { id: 'cat', a: '🐱 Mèo', b: 'CAT', label: 'Cat - Con mèo' },
-    { id: 'dog', a: '🐶 Cún', b: 'DOG', label: 'Dog - Con cún' },
-    { id: 'sun', a: '☀️ Mặt trời', b: 'SUN', label: 'Sun - Mặt trời' },
-    { id: 'star', a: '⭐ Ngôi sao', b: 'STAR', label: 'Star - Ngôi sao' },
-    { id: 'bee', a: '🐝 Con ong', b: 'BEE', label: 'Bee - Con ong' },
-    { id: 'car', a: '🚗 Ô tô', b: 'CAR', label: 'Car - Xe ô tô' },
+    { id: 'cat', a: '🐱 Mèo', b: 'CAT', label: 'Cat - Con mèo', speak: `${enSay('Cat')}, con mèo` },
+    { id: 'dog', a: '🐶 Cún', b: 'DOG', label: 'Dog - Con cún', speak: `${enSay('Dog')}, con cún` },
+    { id: 'sun', a: '☀️ Mặt trời', b: 'SUN', label: 'Sun - Mặt trời', speak: `${enSay('Sun')}, mặt trời` },
+    { id: 'star', a: '⭐ Ngôi sao', b: 'STAR', label: 'Star - Ngôi sao', speak: `${enSay('Star')}, ngôi sao` },
+    { id: 'bee', a: '🐝 Con ong', b: 'BEE', label: 'Bee - Con ong', speak: `${enSay('Bee')}, con ong` },
+    { id: 'car', a: '🚗 Ô tô', b: 'CAR', label: 'Car - Xe ô tô', speak: `${enSay('Car')}, xe ô tô` },
   ],
   heroes: [
     { id: 'h1', a: '🦸', b: '🦸', label: 'Siêu Nhân Chớp' },
@@ -105,130 +105,130 @@ const MATCH_PACKS = {
 const PHONICS_PACKS = {
   // English packs
   abc_am: [
-    { key: 'A', emoji: '🍎', word: 'Apple', speak: 'Bé chạm vào chữ A, A for Apple quả táo nhé!' },
-    { key: 'B', emoji: '🐻', word: 'Bear', speak: 'Bé tìm chữ B, B for Bear bạn gấu nhé!' },
-    { key: 'C', emoji: '🐱', word: 'Cat', speak: 'Bé chạm vào chữ C, C for Cat bạn mèo nhé!' },
-    { key: 'D', emoji: '🐶', word: 'Dog', speak: 'Bé chọn chữ D, D for Dog bạn cún nhé!' },
-    { key: 'E', emoji: '🐘', word: 'Elephant', speak: 'Bé chạm chữ E, E for Elephant bạn voi nhé!' },
-    { key: 'F', emoji: '🐸', word: 'Frog', speak: 'Bé tìm chữ F, F for Frog bạn ếch xanh nhé!' },
-    { key: 'G', emoji: '🍇', word: 'Grapes', speak: 'Bé chạm chữ G, G for Grapes chùm nho nhé!' },
-    { key: 'H', emoji: '🏠', word: 'House', speak: 'Bé tìm chữ H, H for House ngôi nhà nhé!' },
-    { key: 'L', emoji: '🦁', word: 'Lion', speak: 'Bé chạm chữ L, L for Lion bạn sư tử nhé!' },
-    { key: 'M', emoji: '🌙', word: 'Moon', speak: 'Bé tìm chữ M, M for Moon mặt trăng nhé!' },
+    { key: 'A', emoji: '🍎', word: 'Apple', speak: `Bé chạm vào chữ ${enSay('A')}, ${enSay('A for Apple')} quả táo nhé!` },
+    { key: 'B', emoji: '🐻', word: 'Bear', speak: `Bé tìm chữ ${enSay('B')}, ${enSay('B for Bear')} bạn gấu nhé!` },
+    { key: 'C', emoji: '🐱', word: 'Cat', speak: `Bé chạm vào chữ ${enSay('C')}, ${enSay('C for Cat')} bạn mèo nhé!` },
+    { key: 'D', emoji: '🐶', word: 'Dog', speak: `Bé chọn chữ ${enSay('D')}, ${enSay('D for Dog')} bạn cún nhé!` },
+    { key: 'E', emoji: '🐘', word: 'Elephant', speak: `Bé chạm chữ ${enSay('E')}, ${enSay('E for Elephant')} bạn voi nhé!` },
+    { key: 'F', emoji: '🐸', word: 'Frog', speak: `Bé tìm chữ ${enSay('F')}, ${enSay('F for Frog')} bạn ếch xanh nhé!` },
+    { key: 'G', emoji: '🍇', word: 'Grapes', speak: `Bé chạm chữ ${enSay('G')}, ${enSay('G for Grapes')} chùm nho nhé!` },
+    { key: 'H', emoji: '🏠', word: 'House', speak: `Bé tìm chữ ${enSay('H')}, ${enSay('H for House')} ngôi nhà nhé!` },
+    { key: 'L', emoji: '🦁', word: 'Lion', speak: `Bé chạm chữ ${enSay('L')}, ${enSay('L for Lion')} bạn sư tử nhé!` },
+    { key: 'M', emoji: '🌙', word: 'Moon', speak: `Bé tìm chữ ${enSay('M')}, ${enSay('M for Moon')} mặt trăng nhé!` },
   ],
   abc_nz: [
-    { key: 'N', emoji: '🪺', word: 'Nest', speak: 'Bé tìm chữ N, N for Nest tổ chim nhé!' },
-    { key: 'O', emoji: '🍊', word: 'Orange', speak: 'Bé chạm chữ O, O for Orange quả cam nhé!' },
-    { key: 'P', emoji: '🐼', word: 'Panda', speak: 'Bé tìm chữ P, P for Panda gấu trúc nhé!' },
-    { key: 'Q', emoji: '👑', word: 'Queen', speak: 'Bé chọn chữ Q, Q for Queen nữ hoàng nhé!' },
-    { key: 'R', emoji: '🌈', word: 'Rainbow', speak: 'Bé chạm chữ R, R for Rainbow cầu vồng nhé!' },
-    { key: 'S', emoji: '☀️', word: 'Sun', speak: 'Bé chọn chữ S, S for Sun mặt trời nhé!' },
-    { key: 'T', emoji: '🐯', word: 'Tiger', speak: 'Bé tìm chữ T, T for Tiger bạn hổ nhé!' },
-    { key: 'U', emoji: '☂️', word: 'Umbrella', speak: 'Bé chạm chữ U, U for Umbrella chiếc ô nhé!' },
-    { key: 'W', emoji: '🐳', word: 'Whale', speak: 'Bé tìm chữ W, W for Whale cá voi nhé!' },
-    { key: 'Z', emoji: '🦓', word: 'Zebra', speak: 'Bé chạm chữ Z, Z for Zebra ngựa vằn nhé!' },
+    { key: 'N', emoji: '🪺', word: 'Nest', speak: `Bé tìm chữ ${enSay('N')}, ${enSay('N for Nest')} tổ chim nhé!` },
+    { key: 'O', emoji: '🍊', word: 'Orange', speak: `Bé chạm chữ ${enSay('O')}, ${enSay('O for Orange')} quả cam nhé!` },
+    { key: 'P', emoji: '🐼', word: 'Panda', speak: `Bé tìm chữ ${enSay('P')}, ${enSay('P for Panda')} gấu trúc nhé!` },
+    { key: 'Q', emoji: '👑', word: 'Queen', speak: `Bé chọn chữ ${enSay('Q')}, ${enSay('Q for Queen')} nữ hoàng nhé!` },
+    { key: 'R', emoji: '🌈', word: 'Rainbow', speak: `Bé chạm chữ ${enSay('R')}, ${enSay('R for Rainbow')} cầu vồng nhé!` },
+    { key: 'S', emoji: '☀️', word: 'Sun', speak: `Bé chọn chữ ${enSay('S')}, ${enSay('S for Sun')} mặt trời nhé!` },
+    { key: 'T', emoji: '🐯', word: 'Tiger', speak: `Bé tìm chữ ${enSay('T')}, ${enSay('T for Tiger')} bạn hổ nhé!` },
+    { key: 'U', emoji: '☂️', word: 'Umbrella', speak: `Bé chạm chữ ${enSay('U')}, ${enSay('U for Umbrella')} chiếc ô nhé!` },
+    { key: 'W', emoji: '🐳', word: 'Whale', speak: `Bé tìm chữ ${enSay('W')}, ${enSay('W for Whale')} cá voi nhé!` },
+    { key: 'Z', emoji: '🦓', word: 'Zebra', speak: `Bé chạm chữ ${enSay('Z')}, ${enSay('Z for Zebra')} ngựa vằn nhé!` },
   ],
   animals: [
-    { key: '🐱', word: 'Cat', sub: 'Con mèo', speak: 'Cat! Bé chọn bạn Cat, con mèo đáng yêu nhé!' },
-    { key: '🐶', word: 'Dog', sub: 'Con cún', speak: 'Dog! Bé chạm vào bạn Dog, chú cún con nhé!' },
-    { key: '🦆', word: 'Duck', sub: 'Con vịt', speak: 'Duck! Bé chọn bạn Duck, chú vịt vàng nhé!' },
-    { key: '🐸', word: 'Frog', sub: 'Con ếch', speak: 'Frog! Bé chạm bạn Frog, chú ếch xanh nhé!' },
-    { key: '🦁', word: 'Lion', sub: 'Sư tử', speak: 'Lion! Bé chọn bạn Lion, chú sư tử oai phong nhé!' },
-    { key: '🐻', word: 'Bear', sub: 'Con gấu', speak: 'Bear! Bé chạm vào bạn Bear, chú gấu nâu nhé!' },
-    { key: '🐰', word: 'Rabbit', sub: 'Con thỏ', speak: 'Rabbit! Bé chọn bạn Rabbit, chú thỏ trắng nhé!' },
+    { key: '🐱', word: 'Cat', sub: 'Con mèo', speak: `${enSay('Cat')}! Bé chọn bạn ${enSay('Cat')}, con mèo đáng yêu nhé!` },
+    { key: '🐶', word: 'Dog', sub: 'Con cún', speak: `${enSay('Dog')}! Bé chạm vào bạn ${enSay('Dog')}, chú cún con nhé!` },
+    { key: '🦆', word: 'Duck', sub: 'Con vịt', speak: `${enSay('Duck')}! Bé chọn bạn ${enSay('Duck')}, chú vịt vàng nhé!` },
+    { key: '🐸', word: 'Frog', sub: 'Con ếch', speak: `${enSay('Frog')}! Bé chạm bạn ${enSay('Frog')}, chú ếch xanh nhé!` },
+    { key: '🦁', word: 'Lion', sub: 'Sư tử', speak: `${enSay('Lion')}! Bé chọn bạn ${enSay('Lion')}, chú sư tử oai phong nhé!` },
+    { key: '🐻', word: 'Bear', sub: 'Con gấu', speak: `${enSay('Bear')}! Bé chạm vào bạn ${enSay('Bear')}, chú gấu nâu nhé!` },
+    { key: '🐰', word: 'Rabbit', sub: 'Con thỏ', speak: `${enSay('Rabbit')}! Bé chọn bạn ${enSay('Rabbit')}, chú thỏ trắng nhé!` },
   ],
   colors_fruit: [
-    { key: '🍎', word: 'Red Apple', sub: 'Táo đỏ', speak: 'Red Apple! Bé chọn quả táo màu đỏ Red Apple nhé!' },
-    { key: '🍌', word: 'Yellow Banana', sub: 'Chuối vàng', speak: 'Yellow Banana! Bé chọn quả chuối vàng nhé!' },
-    { key: '🐳', word: 'Blue Whale', sub: 'Cá voi xanh', speak: 'Blue Whale! Bé chạm bạn cá voi xanh Blue nhé!' },
-    { key: '🍇', word: 'Purple Grapes', sub: 'Nho tím', speak: 'Purple Grapes! Bé chọn chùm nho tím Purple nhé!' },
-    { key: '🍊', word: 'Orange', sub: 'Quả cam', speak: 'Orange! Bé chạm vào quả cam màu cam Orange nhé!' },
-    { key: '🐸', word: 'Green Frog', sub: 'Ếch xanh lá', speak: 'Green Frog! Bé chọn bạn ếch xanh lá Green nhé!' },
+    { key: '🍎', word: 'Red Apple', sub: 'Táo đỏ', speak: `${enSay('Red Apple')}! Bé chọn quả táo màu đỏ ${enSay('Red Apple')} nhé!` },
+    { key: '🍌', word: 'Yellow Banana', sub: 'Chuối vàng', speak: `${enSay('Yellow Banana')}! Bé chọn quả chuối vàng ${enSay('Yellow Banana')} nhé!` },
+    { key: '🐳', word: 'Blue Whale', sub: 'Cá voi xanh', speak: `${enSay('Blue Whale')}! Bé chạm bạn cá voi xanh ${enSay('Blue Whale')} nhé!` },
+    { key: '🍇', word: 'Purple Grapes', sub: 'Nho tím', speak: `${enSay('Purple Grapes')}! Bé chọn chùm nho tím ${enSay('Purple Grapes')} nhé!` },
+    { key: '🍊', word: 'Orange', sub: 'Quả cam', speak: `${enSay('Orange')}! Bé chạm vào quả cam màu cam ${enSay('Orange')} nhé!` },
+    { key: '🐸', word: 'Green Frog', sub: 'Ếch xanh lá', speak: `${enSay('Green Frog')}! Bé chọn bạn ếch xanh lá ${enSay('Green Frog')} nhé!` },
   ],
   family: [
-    { key: '👩', word: 'Mom', sub: 'Mẹ yêu', speak: 'Mom! Bé chọn thẻ Mom là mẹ yêu của bé nhé!' },
-    { key: '👨', word: 'Dad', sub: 'Bố yêu', speak: 'Dad! Bé chọn thẻ Dad là bố yêu của bé nhé!' },
-    { key: '👶', word: 'Baby', sub: 'Em bé', speak: 'Baby! Bé chạm vào em bé Baby dễ thương nhé!' },
-    { key: '😄', word: 'Happy', sub: 'Vui vẻ', speak: 'Happy! Bé chọn khuôn mặt cười Happy vui vẻ nhé!' },
-    { key: '❤️', word: 'Love', sub: 'Yêu thương', speak: 'Love! Bé chọn trái tim Love yêu thương nhé!' },
-    { key: '🤝', word: 'Friend', sub: 'Bạn thân', speak: 'Friend! Bé chạm vào bạn thân Friend nhé!' },
+    { key: '👩', word: 'Mom', sub: 'Mẹ yêu', speak: `${enSay('Mom')}! Bé chọn thẻ ${enSay('Mom')} là mẹ yêu của bé nhé!` },
+    { key: '👨', word: 'Dad', sub: 'Bố yêu', speak: `${enSay('Dad')}! Bé chọn thẻ ${enSay('Dad')} là bố yêu của bé nhé!` },
+    { key: '👶', word: 'Baby', sub: 'Em bé', speak: `${enSay('Baby')}! Bé chạm vào em bé ${enSay('Baby')} dễ thương nhé!` },
+    { key: '😄', word: 'Happy', sub: 'Vui vẻ', speak: `${enSay('Happy')}! Bé chọn khuôn mặt cười ${enSay('Happy')} vui vẻ nhé!` },
+    { key: '❤️', word: 'Love', sub: 'Yêu thương', speak: `${enSay('Love')}! Bé chọn trái tim ${enSay('Love')} yêu thương nhé!` },
+    { key: '🤝', word: 'Friend', sub: 'Bạn thân', speak: `${enSay('Friend')}! Bé chạm vào bạn thân ${enSay('Friend')} nhé!` },
   ],
   first_letter: [
-    { key: 'A', emoji: '🍎', word: 'Apple', speak: 'Apple bắt đầu bằng chữ cái nào nhỉ? A, Apple!' },
-    { key: 'B', emoji: '🐝', word: 'Bee', speak: 'Bee, con ong, bắt đầu bằng chữ cái nào bé ơi?' },
-    { key: 'C', emoji: '🚗', word: 'Car', speak: 'Car, chiếc ô tô, bắt đầu bằng chữ cái nào nhỉ?' },
-    { key: 'D', emoji: '🦆', word: 'Duck', speak: 'Duck, bạn vịt, bắt đầu bằng chữ cái nào nhỉ?' },
-    { key: 'S', emoji: '⭐', word: 'Star', speak: 'Star, ngôi sao, bắt đầu bằng chữ cái nào bé ơi?' },
-    { key: 'F', emoji: '🐟', word: 'Fish', speak: 'Fish, bạn cá, bắt đầu bằng chữ cái nào nhỉ?' },
+    { key: 'A', emoji: '🍎', word: 'Apple', speak: `${enSay('Apple')} bắt đầu bằng chữ cái nào nhỉ? ${enSay('A, Apple')}!` },
+    { key: 'B', emoji: '🐝', word: 'Bee', speak: `${enSay('Bee')}, con ong, bắt đầu bằng chữ cái nào bé ơi? ${enSay('B, Bee')}!` },
+    { key: 'C', emoji: '🚗', word: 'Car', speak: `${enSay('Car')}, chiếc ô tô, bắt đầu bằng chữ cái nào nhỉ? ${enSay('C, Car')}!` },
+    { key: 'D', emoji: '🦆', word: 'Duck', speak: `${enSay('Duck')}, bạn vịt, bắt đầu bằng chữ cái nào nhỉ? ${enSay('D, Duck')}!` },
+    { key: 'S', emoji: '⭐', word: 'Star', speak: `${enSay('Star')}, ngôi sao, bắt đầu bằng chữ cái nào bé ơi? ${enSay('S, Star')}!` },
+    { key: 'F', emoji: '🐟', word: 'Fish', speak: `${enSay('Fish')}, bạn cá, bắt đầu bằng chữ cái nào nhỉ? ${enSay('F, Fish')}!` },
   ],
   // Vietnamese packs
   vowels: [
-    { key: 'A', emoji: '🍎', word: 'A - Quả na', speak: 'Bé chạm vào chữ A tròn rõ nhé!' },
-    { key: 'Ă', emoji: '🌙', word: 'Ă - Mặt trăng', speak: 'Bé tìm chữ Á có chiếc nón ngược ở trên nhé!' },
-    { key: 'Â', emoji: '🍄', word: 'Â - Cây nấm', speak: 'Bé chạm vào chữ Ớ đội chiếc mũ nhọn xinh xắn nhé!' },
-    { key: 'E', emoji: '👶', word: 'E - Em bé', speak: 'Bé tìm chữ E trong từ em bé nào!' },
-    { key: 'Ê', emoji: '🐸', word: 'Ê - Con ếch', speak: 'Bé chọn chữ Ê có mũ xinh trong từ con ếch nhé!' },
+    { key: 'A', emoji: '🍎', word: 'A - Quả na', speak: `Bé chạm vào ${speakVietLetter('A')} tròn rõ nhé!` },
+    { key: 'Ă', emoji: '🌙', word: 'Ă - Mặt trăng', speak: `Bé tìm ${speakVietLetter('Ă')} nha!` },
+    { key: 'Â', emoji: '🍄', word: 'Â - Cây nấm', speak: `Bé chạm vào ${speakVietLetter('Â')} nha!` },
+    { key: 'E', emoji: '👶', word: 'E - Em bé', speak: `Bé tìm ${speakVietLetter('E')} trong từ em bé nào!` },
+    { key: 'Ê', emoji: '🐸', word: 'Ê - Con ếch', speak: `Bé chọn ${speakVietLetter('Ê')} trong từ con ếch nhé!` },
     { key: 'O', emoji: '🐝', word: 'O - Con ong', speak: 'Chữ O tròn như quả trứng gà! Bé chạm chữ O nhé!' },
-    { key: 'Ô', emoji: '🚗', word: 'Ô - Xe ô tô', speak: 'Bé chọn chữ Ô đội mũ trong từ ô tô nhé!' },
-    { key: 'Ơ', emoji: '🚩', word: 'Ơ - Lá cờ', speak: 'Bé chạm vào chữ Ơ có chiếc râu xinh xắn nhé!' },
-    { key: 'Ư', emoji: '🦁', word: 'Ư - Sư tử', speak: 'Bé chọn chữ Ư trong từ sư tử nhé!' },
+    { key: 'Ô', emoji: '🚗', word: 'Ô - Xe ô tô', speak: `Bé chọn ${speakVietLetter('Ô')} trong từ ô tô nhé!` },
+    { key: 'Ơ', emoji: '🚩', word: 'Ơ - Lá cờ', speak: `Bé chạm vào ${speakVietLetter('Ơ')} nhé!` },
+    { key: 'Ư', emoji: '🦁', word: 'Ư - Sư tử', speak: `Bé chọn ${speakVietLetter('Ư')} trong từ sư tử nhé!` },
   ],
   consonants: [
-    { key: 'B', emoji: '⚽', word: 'B - Quả bóng', speak: 'Bé tìm chữ Bờ trong từ quả bóng nhé!' },
-    { key: 'C', emoji: '🐟', word: 'C - Con cá', speak: 'Bé chọn chữ Cờ trong từ con cá nhé!' },
-    { key: 'D', emoji: '🍉', word: 'D - Dưa hấu', speak: 'Bé chạm chữ Dờ trong từ dưa hấu nhé!' },
-    { key: 'Đ', emoji: '🏮', word: 'Đ - Đèn lồng', speak: 'Bé chọn chữ Đờ có nét gạch ngang nhé!' },
-    { key: 'G', emoji: '🐔', word: 'G - Con gà', speak: 'Bé tìm chữ Gờ trong từ con gà nhé!' },
-    { key: 'H', emoji: '🌸', word: 'H - Bông hoa', speak: 'Bé chọn chữ Hờ trong từ bông hoa nhé!' },
-    { key: 'M', emoji: '🐱', word: 'M - Con mèo', speak: 'Bé chạm chữ Mờ trong từ con mèo nhé!' },
+    { key: 'B', emoji: '⚽', word: 'B - Quả bóng', speak: `Bé tìm ${speakVietLetter('B')} trong từ quả bóng nhé!` },
+    { key: 'C', emoji: '🐟', word: 'C - Con cá', speak: `Bé chọn ${speakVietLetter('C')} trong từ con cá nhé!` },
+    { key: 'D', emoji: '🍉', word: 'D - Dưa hấu', speak: `Bé chạm ${speakVietLetter('D')} trong từ dưa hấu nhé!` },
+    { key: 'Đ', emoji: '🏮', word: 'Đ - Đèn lồng', speak: `Bé chọn ${speakVietLetter('Đ')} trong từ đèn lồng nhé!` },
+    { key: 'G', emoji: '🐔', word: 'G - Con gà', speak: `Bé tìm ${speakVietLetter('G')} trong từ con gà nhé!` },
+    { key: 'H', emoji: '🌸', word: 'H - Bông hoa', speak: `Bé chọn ${speakVietLetter('H')} trong từ bông hoa nhé!` },
+    { key: 'M', emoji: '🐱', word: 'M - Con mèo', speak: `Bé chạm ${speakVietLetter('M')} trong từ con mèo nhé!` },
   ],
   tones: [
-    { key: 'CÁ', emoji: '🐟', word: 'Dấu sắc (´)', speak: 'Con cá có dấu sắc đi lên! Bé chạm vào từ CÁ nhé!' },
-    { key: 'CÀ', emoji: '🍅', word: 'Dấu huyền (`)', speak: 'Quả cà có dấu huyền đi xuống! Bé chạm vào từ CÀ nhé!' },
-    { key: 'CỎ', emoji: '🌿', word: 'Dấu hỏi (̉)', speak: 'Bụi cỏ có dấu hỏi cong xinh! Bé chạm vào từ CỎ nhé!' },
-    { key: 'NGÃ', emoji: '🎀', word: 'Dấu ngã (~)', speak: 'Dấu ngã uốn lượn như con sóng! Bé chọn từ NGÃ nhé!' },
-    { key: 'MẸ', emoji: '👩', word: 'Dấu nặng (.)', speak: 'Mẹ yêu có dấu nặng chấm tròn bên dưới! Bé chọn từ MẸ nhé!' },
-    { key: 'GÀ', emoji: '🐔', word: 'Dấu huyền (`)', speak: 'Con gà có dấu huyền! Bé chọn từ GÀ nhé!' },
+    { key: 'CÁ', emoji: '🐟', word: 'Dấu sắc (´)', speak: 'Con cá có dấu sắc đi lên! Bé chạm vào từ cá nhé!' },
+    { key: 'CÀ', emoji: '🍅', word: 'Dấu huyền (`)', speak: 'Quả cà có dấu huyền đi xuống! Bé chạm vào từ cà nhé!' },
+    { key: 'CỎ', emoji: '🌿', word: 'Dấu hỏi (̉)', speak: 'Bụi cỏ có dấu hỏi cong xinh! Bé chạm vào từ cỏ nhé!' },
+    { key: 'NGÃ', emoji: '🎀', word: 'Dấu ngã (~)', speak: 'Dấu ngã uốn lượn như con sóng! Bé chọn từ ngã nhé!' },
+    { key: 'MẸ', emoji: '👩', word: 'Dấu nặng (.)', speak: 'Mẹ yêu có dấu nặng chấm tròn bên dưới! Bé chọn từ mẹ nhé!' },
+    { key: 'GÀ', emoji: '🐔', word: 'Dấu huyền (`)', speak: 'Con gà có dấu huyền! Bé chọn từ gà nhé!' },
   ],
   first_sound: [
-    { key: '⚽', word: 'Bóng', sub: 'Chữ B', speak: 'Hình nào bắt đầu bằng chữ Bờ? Bé chọn quả bóng nhé!' },
-    { key: '🐟', word: 'Cá', sub: 'Chữ C', speak: 'Hình nào bắt đầu bằng chữ Cờ? Bé chọn con cá nhé!' },
-    { key: '🐔', word: 'Gà', sub: 'Chữ G', speak: 'Hình nào bắt đầu bằng chữ Gờ? Bé chọn con gà nhé!' },
-    { key: '🐱', word: 'Mèo', sub: 'Chữ M', speak: 'Hình nào bắt đầu bằng chữ Mờ? Bé chọn con mèo nhé!' },
-    { key: '🌸', word: 'Hoa', sub: 'Chữ H', speak: 'Hình nào bắt đầu bằng chữ Hờ? Bé chọn bông hoa nhé!' },
-    { key: '🍎', word: 'Táo', sub: 'Chữ T', speak: 'Hình nào bắt đầu bằng chữ Tờ? Bé chọn quả táo nhé!' },
+    { key: '⚽', word: 'Bóng', sub: 'Chữ B', speak: `Hình nào bắt đầu bằng ${speakVietLetter('B')}? Bé chọn quả bóng nhé!` },
+    { key: '🐟', word: 'Cá', sub: 'Chữ C', speak: `Hình nào bắt đầu bằng ${speakVietLetter('C')}? Bé chọn con cá nhé!` },
+    { key: '🐔', word: 'Gà', sub: 'Chữ G', speak: `Hình nào bắt đầu bằng ${speakVietLetter('G')}? Bé chọn con gà nhé!` },
+    { key: '🐱', word: 'Mèo', sub: 'Chữ M', speak: `Hình nào bắt đầu bằng ${speakVietLetter('M')}? Bé chọn con mèo nhé!` },
+    { key: '🌸', word: 'Hoa', sub: 'Chữ H', speak: `Hình nào bắt đầu bằng ${speakVietLetter('H')}? Bé chọn bông hoa nhé!` },
+    { key: '🍎', word: 'Táo', sub: 'Chữ T', speak: `Hình nào bắt đầu bằng ${speakVietLetter('T')}? Bé chọn quả táo nhé!` },
   ],
   word_picture: [
-    { key: '🐱', word: 'CON MÈO', speak: 'Bé đọc cùng cô: CON MÈO! Bé chạm hình con mèo nhé!' },
-    { key: '🌸', word: 'BÔNG HOA', speak: 'Bé đọc cùng cô: BÔNG HOA! Bé chọn hình bông hoa nhé!' },
-    { key: '☀️', word: 'MẶT TRỜI', speak: 'Bé đọc cùng cô: MẶT TRỜI! Bé chạm ông mặt trời nhé!' },
-    { key: '🍎', word: 'QUẢ TÁO', speak: 'Bé đọc cùng cô: QUẢ TÁO! Bé chạm quả táo đỏ nhé!' },
-    { key: '🚗', word: 'XE Ô TÔ', speak: 'Bé đọc cùng cô: XE Ô TÔ! Bé chọn chiếc ô tô nhé!' },
-    { key: '🦆', word: 'CON VỊT', speak: 'Bé đọc cùng cô: CON VỊT! Bé chạm bạn vịt nhé!' },
+    { key: '🐱', word: 'CON MÈO', speak: 'Bé đọc cùng cô: con mèo! Bé chạm hình con mèo nhé!' },
+    { key: '🌸', word: 'BÔNG HOA', speak: 'Bé đọc cùng cô: bông hoa! Bé chọn hình bông hoa nhé!' },
+    { key: '☀️', word: 'MẶT TRỜI', speak: 'Bé đọc cùng cô: mặt trời! Bé chạm ông mặt trời nhé!' },
+    { key: '🍎', word: 'QUẢ TÁO', speak: 'Bé đọc cùng cô: quả táo! Bé chạm quả táo đỏ nhé!' },
+    { key: '🚗', word: 'XE Ô TÔ', speak: 'Bé đọc cùng cô: xe ô tô! Bé chọn chiếc ô tô nhé!' },
+    { key: '🦆', word: 'CON VỊT', speak: 'Bé đọc cùng cô: con vịt! Bé chạm bạn vịt nhé!' },
   ],
 };
 
 const SPELL_PACKS = {
   spell3: [
-    { emoji: '🐱', target: 'CAT', hint: 'Con mèo (tiếng Anh)', speak: 'Bé ghép ba chữ cái C, A, T để tạo từ CAT, con mèo nhé!' },
-    { emoji: '🐶', target: 'DOG', hint: 'Con cún (tiếng Anh)', speak: 'Bé ghép ba chữ cái D, O, G để tạo từ DOG, bạn cún nhé!' },
-    { emoji: '☀️', target: 'SUN', hint: 'Mặt trời (tiếng Anh)', speak: 'Bé ghép ba chữ cái S, U, N để tạo từ SUN, mặt trời nhé!' },
-    { emoji: '🐝', target: 'BEE', hint: 'Con ong (tiếng Anh)', speak: 'Bé ghép ba chữ cái B, E, E để tạo từ BEE, con ong nhé!' },
-    { emoji: '🚗', target: 'CAR', hint: 'Xe ô tô (tiếng Anh)', speak: 'Bé ghép ba chữ cái C, A, R để tạo từ CAR, ô tô nhé!' },
+    { emoji: '🐱', target: 'CAT', hint: 'Con mèo (tiếng Anh)', speak: `Bé ghép ba chữ cái ${enSay('C, A, T')} để tạo từ ${enSay('Cat')}, con mèo nhé!` },
+    { emoji: '🐶', target: 'DOG', hint: 'Con cún (tiếng Anh)', speak: `Bé ghép ba chữ cái ${enSay('D, O, G')} để tạo từ ${enSay('Dog')}, bạn cún nhé!` },
+    { emoji: '☀️', target: 'SUN', hint: 'Mặt trời (tiếng Anh)', speak: `Bé ghép ba chữ cái ${enSay('S, U, N')} để tạo từ ${enSay('Sun')}, mặt trời nhé!` },
+    { emoji: '🐝', target: 'BEE', hint: 'Con ong (tiếng Anh)', speak: `Bé ghép ba chữ cái ${enSay('B, E, E')} để tạo từ ${enSay('Bee')}, con ong nhé!` },
+    { emoji: '🚗', target: 'CAR', hint: 'Xe ô tô (tiếng Anh)', speak: `Bé ghép ba chữ cái ${enSay('C, A, R')} để tạo từ ${enSay('Car')}, ô tô nhé!` },
   ],
   syllables: [
-    { emoji: '👨', target: 'BA', hint: 'Bờ - A - BA', speak: 'Bé ghép chữ Bờ với chữ A để đánh vần tiếng BA nhé!' },
-    { emoji: '🐟', target: 'CÁ', hint: 'Cờ - Á - CÁ', speak: 'Bé ghép chữ Cờ với chữ Á sắc để tạo tiếng CÁ nhé!' },
-    { emoji: '👩', target: 'MẸ', hint: 'Mờ - Ẹ - MẸ', speak: 'Bé ghép chữ Mờ với chữ E nặng để tạo tiếng MẸ nhé!' },
-    { emoji: '👶', target: 'BÉ', hint: 'Bờ - É - BÉ', speak: 'Bé ghép chữ Bờ với chữ E sắc để tạo tiếng BÉ nhé!' },
-    { emoji: '🐔', target: 'GÀ', hint: 'Gờ - À - GÀ', speak: 'Bé ghép chữ Gờ với chữ A huyền để tạo tiếng GÀ nhé!' },
+    { emoji: '👨', target: 'BA', hint: 'Bờ - A - BA', speak: `Bé ghép ${speakVietLetter('B')} với ${speakVietLetter('A')} để đánh vần tiếng ba nhé!` },
+    { emoji: '🐟', target: 'CÁ', hint: 'Cờ - Á - CÁ', speak: `Bé ghép ${speakVietLetter('C')} với ${speakVietLetter('Á')} để tạo tiếng cá nhé!` },
+    { emoji: '👩', target: 'MẸ', hint: 'Mờ - Ẹ - MẸ', speak: `Bé ghép ${speakVietLetter('M')} với chữ E dấu nặng để tạo tiếng mẹ nhé!` },
+    { emoji: '👶', target: 'BÉ', hint: 'Bờ - É - BÉ', speak: `Bé ghép ${speakVietLetter('B')} với ${speakVietLetter('É')} để tạo tiếng bé nhé!` },
+    { emoji: '🐔', target: 'GÀ', hint: 'Gờ - À - GÀ', speak: `Bé ghép ${speakVietLetter('G')} với ${speakVietLetter('À')} để tạo tiếng gà nhé!` },
   ],
   missing_letter: [
-    { emoji: '🍎', prefix: 'QUẢ T', missing: 'Á', suffix: 'O', pool: ['Á', 'Ô', 'Ư', 'Ê'], speak: 'QUẢ TÁO còn thiếu chữ cái nào nhỉ? Bé chọn chữ Á nhé!' },
-    { emoji: '🐻', prefix: 'CON G', missing: 'Ấ', suffix: 'U', pool: ['Ấ', 'Ó', 'Ê', 'Ă'], speak: 'CON GẤU còn thiếu chữ cái nào nhỉ? Bé chọn chữ Ớ sắc nhé!' },
-    { emoji: '🌸', prefix: 'BÔNG H', missing: 'O', suffix: 'A', pool: ['O', 'U', 'I', 'E'], speak: 'BÔNG HOA còn thiếu chữ cái nào nhỉ? Bé chọn chữ O nhé!' },
-    { emoji: '🐱', prefix: 'CON M', missing: 'È', suffix: 'O', pool: ['È', 'À', 'Ò', 'Ù'], speak: 'CON MÈO còn thiếu chữ cái nào nhỉ? Bé chọn chữ E huyền nhé!' },
-    { emoji: '🐟', prefix: 'CON C', missing: 'Á', suffix: '', pool: ['Á', 'Ó', 'Ú', 'É'], speak: 'CON CÁ còn thiếu chữ cái nào nhỉ? Bé chọn chữ A sắc nhé!' },
+    { emoji: '🍎', prefix: 'QUẢ T', missing: 'Á', suffix: 'O', pool: ['Á', 'Ô', 'Ư', 'Ê'], speak: `Trong từ quả táo còn thiếu chữ nào nhỉ? Bé chọn ${speakVietLetter('Á')}, tiếng táo nhé!` },
+    { emoji: '🐻', prefix: 'CON G', missing: 'Ấ', suffix: 'U', pool: ['Ấ', 'Ó', 'Ê', 'Ă'], speak: `Trong từ con gấu còn thiếu chữ nào nhỉ? Bé chọn ${speakVietLetter('Ấ')}, tiếng gấu nhé!` },
+    { emoji: '🌸', prefix: 'BÔNG H', missing: 'O', suffix: 'A', pool: ['O', 'U', 'I', 'E'], speak: `Trong từ bông hoa còn thiếu chữ nào nhỉ? Bé chọn ${speakVietLetter('O')}, tiếng hoa nhé!` },
+    { emoji: '🐱', prefix: 'CON M', missing: 'È', suffix: 'O', pool: ['È', 'À', 'Ò', 'Ù'], speak: `Trong từ con mèo còn thiếu chữ nào nhỉ? Bé chọn ${speakVietLetter('È')}, tiếng mèo nhé!` },
+    { emoji: '🐟', prefix: 'CON C', missing: 'Á', suffix: '', pool: ['Á', 'Ó', 'Ú', 'É'], speak: `Trong từ con cá còn thiếu chữ nào nhỉ? Bé chọn ${speakVietLetter('Á')}, tiếng cá nhé!` },
   ],
 };
 
@@ -800,7 +800,7 @@ export class InteractiveProRunner {
   _setPrompt(text, speak = text) {
     this._currentSpeak = speak;
     const el = this.container.querySelector('#pro-prompt-text');
-    if (el) el.textContent = text;
+    if (el) el.textContent = stripLangTags(text);
     if (speak) sound.speakScript(speak, { gentle: false, interrupt: true });
   }
 
@@ -818,7 +818,7 @@ export class InteractiveProRunner {
       return;
     }
     el.className = `feedback-banner visible ${kind}`;
-    el.textContent = msg;
+    el.textContent = stripLangTags(msg);
   }
 
   start() {
@@ -1157,8 +1157,8 @@ export class InteractiveProRunner {
 
     const deck = shuffle(
       chosen.flatMap((pair) => [
-        { pairId: pair.id, face: pair.a, label: pair.label, bg: pair.bg || '#FFFDF7' },
-        { pairId: pair.id, face: pair.b, label: pair.label, bg: pair.bg || '#FFFDF7' },
+        { pairId: pair.id, face: pair.a, label: pair.label, speak: pair.speak || pair.label, bg: pair.bg || '#FFFDF7' },
+        { pairId: pair.id, face: pair.b, label: pair.label, speak: pair.speak || pair.label, bg: pair.bg || '#FFFDF7' },
       ])
     );
 
@@ -1221,8 +1221,8 @@ export class InteractiveProRunner {
           prevBtn.classList.add('is-matched');
           btn.classList.add('is-matched');
           this._setScore(matchedPairs, pairCount);
-          this._setFeedback(`🌟 Tuyệt vời! Bé tìm được đôi "${card.label}"!`, 'ok');
-          sound.speakScript(`Giỏi quá! ${card.label}!`, { gentle: false, interrupt: true });
+          this._setFeedback(`🌟 Tuyệt vời! Bé tìm được đôi "${stripLangTags(card.label)}"!`, 'ok');
+          sound.speakScript(`Giỏi quá! ${card.speak || card.label}!`, { gentle: false, interrupt: true });
 
           if (matchedPairs >= pairCount) {
             this._later(() => {
@@ -2215,8 +2215,12 @@ export class InteractiveProRunner {
       });
 
       if (announce) {
-        const msg = isWords ? `Bé gõ từ ${targetStr}, bắt đầu bằng phím ${expected} nhé!` : `Bé tìm và gõ phím ${expected} đang phát sáng nhé!`;
-        this._setPrompt(msg, msg);
+        const displayMsg = isWords ? `Bé gõ từ ${targetStr}, bắt đầu bằng phím ${expected} nhé!` : `Bé tìm và gõ phím ${expected} đang phát sáng nhé!`;
+        const sayExpected = /^[A-Z]$/.test(expected) ? `phím ${enSay(expected)}` : `phím số ${expected}`;
+        const speakMsg = isWords
+          ? `Bé gõ từ ${enSay(targetStr)}, bắt đầu bằng ${sayExpected} nhé!`
+          : `Bé tìm và gõ ${sayExpected} đang phát sáng nhé!`;
+        this._setPrompt(displayMsg, speakMsg);
       }
     };
 

@@ -8,7 +8,20 @@
  */
 
 import { renderIconSvg, renderShapeSvg, SHAPE_COLORS } from '../svg-art.js';
-import { shuffle, buildTwoChoice } from './engine.js';
+import { shuffle, buildTwoChoice, pickDistinctItems } from './engine.js';
+
+/** 2 hình sai cho ma trận: đúng MỘT trong hai dấu hiệu (hình dạng hoặc màu) so với đáp án. */
+function matrixExtras(shapePool, colorPool, ansShape, ansColor, wrongShape, wrongColor, size) {
+  const combos = [];
+  for (const sh of shapePool) for (const c of colorPool) {
+    if ((sh.key === ansShape.key) !== (c === ansColor)) combos.push({ sh, c });
+  }
+  return pickDistinctItems(combos, [`${wrongShape.key}-${wrongColor}`], 2, (x) => `${x.sh.key}-${x.c}`).map(({ sh, c }) => ({
+    visual: renderShapeSvg(sh.key, c, size, { cute: true }),
+    label: `${sh.name} ${SHAPE_COLORS[c].name}`,
+    speak: `${sh.name} màu ${SHAPE_COLORS[c].name}`,
+  }));
+}
 
 const TOKEN_BANK = [
   { id: 'apple', label: 'Quả táo', render: (sz) => renderIconSvg('apple', sz) },
@@ -46,9 +59,14 @@ function buildTrainRounds(schemas) {
     const ansTok = picked[ansIdx];
     const wrongTok = picked[(ansIdx + 1) % picked.length];
 
+    const extraToks = [
+      ...pickDistinctItems(picked, [ansTok.id, wrongTok.id], 1, (t) => t.id),
+      ...pickDistinctItems(TOKEN_BANK, picked.map((t) => t.id), 1, (t) => t.id),
+    ];
     const pair = buildTwoChoice(
       { visual: ansTok.render(84), label: ansTok.label, speak: ansTok.label },
-      { visual: wrongTok.render(84), label: wrongTok.label, speak: wrongTok.label }
+      { visual: wrongTok.render(84), label: wrongTok.label, speak: wrongTok.label },
+      extraToks.map((t) => ({ visual: t.render(84), label: t.label, speak: t.label }))
     );
 
     return {
@@ -129,7 +147,8 @@ function buildMatrix2x2() {
         visual: renderShapeSvg(wrongShape.key, wrongColor, 88, { cute: true }),
         label: `${wrongShape.name} ${SHAPE_COLORS[wrongColor].name}`,
         speak: `${wrongShape.name} màu ${SHAPE_COLORS[wrongColor].name}`,
-      }
+      },
+      matrixExtras(allShapes, allColors, ansShape, ansColor, wrongShape, wrongColor, 88)
     );
 
     return {
@@ -205,7 +224,8 @@ function buildMatrix3x3() {
         visual: renderShapeSvg(wrongShape.key, wrongColor, 86, { cute: true }),
         label: `${wrongShape.name} ${SHAPE_COLORS[wrongColor].name}`,
         speak: `${wrongShape.name} màu ${SHAPE_COLORS[wrongColor].name}`,
-      }
+      },
+      matrixExtras(shapes, colors, ansShape, ansColor, wrongShape, wrongColor, 86)
     );
 
     return {
@@ -279,9 +299,15 @@ function buildSudoku3x3() {
     const ans = grid[mRow][mCol];
     const wrong = perm.find((x) => x.key !== ans.key);
 
+    const others = sets.flat().filter((x) => !set.some((y) => y.key === x.key));
+    const extraItems = [
+      ...pickDistinctItems(set, [ans.key, wrong.key], 1, (x) => x.key),
+      ...pickDistinctItems(others, [], 1, (x) => x.key),
+    ];
     const pair = buildTwoChoice(
       { visual: renderIconSvg(ans.key, 86), label: ans.name, speak: ans.name },
-      { visual: renderIconSvg(wrong.key, 86), label: wrong.name, speak: wrong.name }
+      { visual: renderIconSvg(wrong.key, 86), label: wrong.name, speak: wrong.name },
+      extraItems.map((x) => ({ visual: renderIconSvg(x.key, 86), label: x.name, speak: x.name }))
     );
 
     return {
@@ -334,9 +360,15 @@ function buildSudoku3x3() {
     </div>`;
 
   const symmetryRounds = mirrorPairs.map((mp) => {
+    const recolor = (x) => ({ ...x, color: x.color === 'blue' ? 'red' : 'blue' });
     const pair = buildTwoChoice(
       { visual: halfColumn(mp.top, mp.bot), label: 'Nửa gương này', speak: '' },
-      { visual: halfColumn(mp.wrongTop, mp.wrongBot), label: 'Nửa gương này', speak: '' }
+      { visual: halfColumn(mp.wrongTop, mp.wrongBot), label: 'Nửa gương này', speak: '' },
+      [
+        // Đảo ngược trên/dưới (sai thứ tự) và đổi màu hình dưới (sai màu)
+        { visual: halfColumn(mp.bot, mp.top), label: 'Hình', speak: '' },
+        { visual: halfColumn(mp.top, recolor(mp.bot)), label: 'Hình', speak: '' },
+      ]
     );
     pair.leftChoice.label = 'Hình bên Trái';
     pair.rightChoice.label = 'Hình bên Phải';
@@ -344,6 +376,8 @@ function buildSudoku3x3() {
     return {
       prompt: 'Soi Gương Đối Xứng! Nửa bên nào soi gương giống hệt nửa bên trái qua trục gương đứt nét?',
       speakPrompt: 'Bé soi gương đối xứng cùng cô Trang nhé... nửa bên trái hay bên phải giống hệt mẫu qua đường gương ở giữa nhỉ?',
+      quadPrompt: 'Soi Gương Đối Xứng! Nửa nào soi gương giống hệt nửa mẫu qua trục gương đứt nét?',
+      quadSpeakPrompt: 'Bé soi gương đối xứng cùng cô Trang nhé... nửa nào giống hệt nửa mẫu qua đường gương ở giữa nhỉ?',
       hint: 'Hình đối xứng phải có cả hình phía trên và hình phía dưới giống hệt nửa mẫu bên trái đó con!',
       correctExplain: 'Mắt bé tinh quá! Hai nửa soi gương đối xứng đẹp như đôi cánh bướm vậy!',
       questionHtml: `

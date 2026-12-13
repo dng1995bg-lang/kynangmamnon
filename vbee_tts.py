@@ -21,6 +21,7 @@ import gc
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import threading
@@ -33,10 +34,33 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 VBEE_API_BASE = "https://vbee.vn/api"
-MAX_TEXT_CHARS = 360
+MAX_TEXT_CHARS = 500
+MAX_EN_SEGMENTS = 12
+MAX_TOTAL_SEGMENTS = 28
 MAX_AUDIO_BYTES = 3 * 1024 * 1024
 MAX_CACHE_FILES = 600
 ALLOWED_AUDIO_HOST_SUFFIXES = (".vbee.vn", ".vbee.ai", ".amazonaws.com", ".googleapis.com")
+
+VALID_EN_ACCENTS = ("us", "gb")
+DEFAULT_EN_ACCENT = "us"
+EN_ACCENTS: Dict[str, Dict[str, Any]] = {
+    "us": {
+        "id": "us",
+        "name": "Anh - Mỹ (US)",
+        "short": "US",
+        "flag": "🇺🇸",
+        "voice": "Amy Neural (en-US)",
+        "model_key": "en_us_amy",
+    },
+    "gb": {
+        "id": "gb",
+        "name": "Anh - Anh (UK)",
+        "short": "UK",
+        "flag": "🇬🇧",
+        "voice": "Jenny British RP (en-GB)",
+        "model_key": "en_gb_jenny",
+    },
+}
 
 VOICE_PROFILES: Dict[str, Dict[str, Any]] = {
     "ngoc_huyen": {
@@ -161,22 +185,264 @@ def _int_to_vn(n: int) -> str:
     return str(n)
 
 
+_EN_NUM_WORDS = [
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+    "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
+]
+
+# Unaccented Vietnamese syllables & lookalike words that MUST NEVER auto-switch to English outside [[en]] tags
+_VI_STOPLIST = {
+    "a", "ai", "am", "an", "anh", "ao", "ba", "ban", "bat", "be", "bi", "bo", "bu",
+    "ca", "cam", "can", "cao", "cat", "cha", "che", "chi", "cho", "chu", "co", "con", "cu",
+    "da", "dam", "dan", "de", "dem", "di", "do", "du", "em", "ga", "gi", "go",
+    "ha", "hai", "han", "hay", "he", "hi", "ho", "hoa", "hong", "hue", "hung",
+    "i", "in", "la", "lam", "lan", "le", "len", "lo", "lon",
+    "ma", "mai", "man", "mat", "me", "mi", "mo", "moi", "mon", "mu", "mua",
+    "na", "nam", "ne", "ni", "no", "nu", "o", "on", "ong",
+    "ra", "ru", "sa", "san", "so", "son", "su",
+    "ta", "tai", "tam", "tan", "tao", "te", "ten", "tham", "thi", "tho", "thu", "ti", "tim", "tin", "to", "toi", "tom", "ton", "tra", "tu",
+    "u", "va", "van", "ve", "vi", "vo", "vu", "xa", "xe", "xin", "xu", "yen",
+}
+
+# Strict curated preschool English vocabulary allowlist (all >=3 ASCII letters, excluded from _VI_STOPLIST)
+_EN_ALLOW = {
+    "abc", "action", "actions", "airplane", "animal", "animals", "angry", "apple", "apples", "arm", "arms",
+    "baby", "bag", "ball", "balloon", "balloons", "banana", "bananas", "bear", "bears", "bee", "bees", "bicycle", "bike", "bird", "birds",
+    "black", "blue", "boat", "book", "books", "bread", "brother", "brown", "bunny", "bus", "butterfly",
+    "cake", "cakes", "capybara", "car", "carrot", "cars", "cat", "cats", "chair", "cheese", "cherry", "chicken", "circle", "clap", "cloud",
+    "coconut", "color", "colors", "colour", "colours", "cookie", "cookies", "count", "cow", "cows", "cream", "crocodile",
+    "daddy", "dance", "day", "diamond", "dino", "dinosaur", "dog", "dogs", "doll", "dolphin", "draw", "drink", "duck", "ducks",
+    "ear", "ears", "eat", "egg", "eggs", "eight", "eighteen", "elephant", "eleven", "english", "excited", "eye", "eyes",
+    "family", "father", "feet", "fifteen", "fish", "five", "flower", "flowers", "fly", "foot", "four", "fourteen", "fox", "friend", "friends", "frog", "fruit", "fruits",
+    "giraffe", "gold", "good", "goodbye", "grandma", "grandpa", "grape", "grapes", "gray", "green", "grey",
+    "hand", "hands", "happy", "hat", "head", "heart", "hello", "hippo", "horse", "house", "hundred", "hungry",
+    "ice", "juice", "jump", "kids", "kite", "laugh", "leaf", "leg", "legs", "lemon", "letter", "letters", "lion",
+    "mama", "mango", "milk", "monkey", "moon", "morning", "mother", "mouth", "mouse", "music",
+    "night", "nine", "nineteen", "noodle", "noodles", "nose", "number", "numbers",
+    "one", "orange", "oranges", "oval", "owl",
+    "paint", "panda", "papa", "peach", "pear", "pen", "pencil", "penguin", "phonics", "pig", "pineapple", "pink", "pizza", "plane", "play", "please", "puppy", "purple",
+    "rabbit", "rain", "rainbow", "read", "rectangle", "red", "rice", "robot", "rocket", "run",
+    "sad", "seven", "seventeen", "shape", "shapes", "shark", "sheep", "ship", "silver", "sing", "sister", "six", "sixteen", "sleep", "sleepy", "smile", "sorry", "soup", "square", "star", "stars", "sticker", "stickers", "strawberry", "sun", "swim",
+    "table", "thank", "thanks", "thirsty", "thirteen", "three", "tiger", "tomato", "train", "tree", "triangle", "truck", "turtle", "twelve", "twenty", "two",
+    "umbrella", "unicorn", "walk", "water", "watermelon", "whale", "white", "word", "words", "yellow", "zebra", "zero",
+} - _VI_STOPLIST
+
+_EN_TAG_RE = re.compile(r"\[\[en\]\](.*?)\[\[/en\]\]", re.DOTALL | re.IGNORECASE)
+_EN_FOR_PATTERN = re.compile(r"\b([A-Z])\s+for\s+([A-Za-z]{3,})\b")
+
+
+def strip_lang_tags(text: str) -> str:
+    """Remove [[en]] / [[/en]] speech tags before UI display or non-segmented output."""
+    s = re.sub(r"\[\[/?en\]\]", "", str(text or ""), flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", s).strip()
+
+
 def normalize_vietnamese_for_tts(text: str) -> str:
-    """Normalize Vietnamese math prompts, numbers, and symbols for natural VITS phonemization."""
+    """Normalize Vietnamese math prompts, numbers, units, and symbols for natural VITS phonemization."""
     s = str(text or "")
+    s = re.sub(r"\[\[/?en\]\]", " ", s, flags=re.IGNORECASE)
     # Remove emoji / pictograph ranges and decorative arrows
     s = re.sub(r"[\U00010000-\U0010ffff\u2600-\u27bf\ufe0f]", " ", s)
     s = s.replace("…", ", ").replace("—", ", ").replace("–", " đến ").replace("•", ", ")
-    # Math expressions common in preschool games
+    # Domain & measurement terms that VITS stumbles on
+    s = re.sub(r"\bz[ií]c[\s-]*z[aăắ]c\b", "dích dắc", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bsudoku\b", "su đô ku", s, flags=re.IGNORECASE)
+    s = re.sub(r"\b(\d+)\s*cm\b", lambda m: f"{_int_to_vn(int(m.group(1)))} xăng ti mét", s, flags=re.IGNORECASE)
+    s = re.sub(r"\b(\d+)\s*kg\b", lambda m: f"{_int_to_vn(int(m.group(1)))} ki lô gam", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bcm\b", "xăng ti mét", s, flags=re.IGNORECASE)
+    # Math expressions common in preschool games (keep spaced `-` as subtraction, compact `1-10` as range)
     s = re.sub(r"(\d+)\s*[×xX]\s*(\d+)", lambda m: f"{_int_to_vn(int(m.group(1)))} nhân {_int_to_vn(int(m.group(2)))}", s)
-    s = re.sub(r"(\d+)\s*/\s*(\d+)", lambda m: f"{_int_to_vn(int(m.group(1)))} trên {_int_to_vn(int(m.group(2)))}", s)
-    s = re.sub(r"(\d+)\s*-\s*(\d+)", lambda m: f"{_int_to_vn(int(m.group(1)))} đến {_int_to_vn(int(m.group(2)))}", s)
+    s = re.sub(r"(\d+)\s*[÷/]\s*(\d+)", lambda m: f"{_int_to_vn(int(m.group(1)))} chia {_int_to_vn(int(m.group(2)))}", s)
+    s = re.sub(r"(\d+)\s*−\s*(\d+)", lambda m: f"{_int_to_vn(int(m.group(1)))} trừ {_int_to_vn(int(m.group(2)))}", s)
+    s = re.sub(r"(\d+)\s+-\s+(\d+)", lambda m: f"{_int_to_vn(int(m.group(1)))} trừ {_int_to_vn(int(m.group(2)))}", s)
+    s = re.sub(r"(\d+)-(\d+)", lambda m: f"{_int_to_vn(int(m.group(1)))} đến {_int_to_vn(int(m.group(2)))}", s)
     s = re.sub(r"(\d+)\s*\+\s*(\d+)", lambda m: f"{_int_to_vn(int(m.group(1)))} cộng {_int_to_vn(int(m.group(2)))}", s)
+    s = s.replace("=", " bằng ").replace("+", " cộng ").replace("−", " trừ ").replace("×", " nhân ").replace("÷", " chia ")
     s = re.sub(r"\b(\d{1,3})\b", lambda m: _int_to_vn(int(m.group(1))), s)
     s = re.sub(r"[“”\"'()\[\]{}*_#@~^<>|]", " ", s)
     s = re.sub(r"\s*([,;:.!?])\s*", r"\1 ", s)
     s = re.sub(r"\s+", " ", s).strip()
     return s[:MAX_TEXT_CHARS]
+
+
+def normalize_english_for_tts(text: str) -> str:
+    """Normalize English words, letters, and parenthetical numbers for US/UK Piper synthesis."""
+    s = str(text or "")
+    s = re.sub(r"\[\[/?en\]\]", " ", s, flags=re.IGNORECASE)
+    s = re.sub(r"[\U00010000-\U0010ffff\u2600-\u27bf\ufe0f]", " ", s)
+    # Strip redundant '(1)' after English number word: 'ONE (1)' -> 'one'
+    s = re.sub(
+        r"\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s*\(\s*\d+\s*\)",
+        r"\1",
+        s,
+        flags=re.IGNORECASE,
+    )
+    s = re.sub(r"\b(\d+)\b", lambda m: _EN_NUM_WORDS[int(m.group(1))] if int(m.group(1)) < len(_EN_NUM_WORDS) else m.group(1), s)
+    s = re.sub(r"\bABC\b", "A, B, C", s)
+    # 'A for Apple' -> 'A, for Apple': chữ cái đứng riêng được nhấn -> đọc tên chữ cái /eɪ/ thay vì mạo từ 'a'
+    s = re.sub(r"\b([A-Z])\s+for\b", r"\1, for", s)
+    # Lowercase ALL-CAPS multi-letter English words ('APPLE' -> 'apple') while keeping single uppercase letters ('A' -> 'A')
+    s = re.sub(r"\b([A-Z]{2,})\b", lambda m: m.group(1).lower(), s)
+    s = re.sub(r"[“”\"'()\[\]{}*_#@~^<>|–—…•]", " ", s)
+    s = re.sub(r"\s*([,;:.!?])\s*", r"\1 ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s[:220]
+
+
+def _has_speakable_word(s: str) -> bool:
+    return bool(re.search(r"[0-9A-Za-zÀ-ỹ]", s))
+
+
+def _split_auto_en_segments(vi_chunk: str) -> List[Tuple[str, str]]:
+    """Conservatively split unambiguous English phrases from raw Vietnamese text without touching ambiguous VI words."""
+    if not vi_chunk:
+        return []
+    out: List[Tuple[str, str]] = []
+    pos = 0
+    # First promote explicit '[A-Z] for <AllowWord>' patterns (e.g. 'A for Apple')
+    for m in _EN_FOR_PATTERN.finditer(vi_chunk):
+        word = m.group(2).lower()
+        if word not in _EN_ALLOW:
+            continue
+        if m.start() > pos:
+            out.append(("vi", vi_chunk[pos:m.start()]))
+        out.append(("en", m.group(0)))
+        pos = m.end()
+    tail = vi_chunk[pos:]
+    if not tail:
+        return out
+
+    # Second pass: promote >=2 consecutive ASCII allowlist words (never single words, never VI stoplist)
+    pieces: List[Tuple[str, str]] = list(out)
+    token_re = re.compile(r"[A-Za-zÀ-ỹ0-9'-]+")
+    tokens = list(token_re.finditer(tail))
+    cursor = 0
+    idx = 0
+    while idx < len(tokens):
+        t = tokens[idx]
+        low = t.group(0).lower()
+        if low.isascii() and low.isalpha() and len(low) >= 3 and low in _EN_ALLOW:
+            j = idx + 1
+            while j < len(tokens):
+                gap = tail[tokens[j - 1].end():tokens[j].start()]
+                if not re.fullmatch(r"[\s,/-]+", gap):
+                    break
+                nxt = tokens[j].group(0).lower()
+                if nxt.isascii() and nxt.isalpha() and len(nxt) >= 3 and nxt in _EN_ALLOW:
+                    j += 1
+                else:
+                    break
+            if j - idx >= 2:
+                span_start = tokens[idx].start()
+                span_end = tokens[j - 1].end()
+                if span_start > cursor:
+                    pieces.append(("vi", tail[cursor:span_start]))
+                pieces.append(("en", tail[span_start:span_end]))
+                cursor = span_end
+                idx = j
+                continue
+        idx += 1
+    if cursor < len(tail):
+        pieces.append(("vi", tail[cursor:]))
+    return pieces
+
+
+def parse_bilingual_segments(text: str, en_available: bool = True) -> List[Tuple[str, str]]:
+    """Parse mixed VI/EN text into normalized (lang, text) segments without losing tags or leaking syntax."""
+    raw = str(text or "").strip()
+    if not raw:
+        return []
+    # Clamp input safely outside [[en]] tags
+    if len(raw) > MAX_TEXT_CHARS:
+        cut = raw[:MAX_TEXT_CHARS]
+        last_open = cut.rfind("[[en]]")
+        last_close = cut.rfind("[[/en]]")
+        if last_open > last_close:
+            cut = cut[:last_open]
+        raw = cut.strip()
+
+    raw_segments: List[Tuple[str, str]] = []
+    pos = 0
+    for m in _EN_TAG_RE.finditer(raw):
+        if m.start() > pos:
+            raw_segments.extend(_split_auto_en_segments(raw[pos:m.start()]))
+        inner = m.group(1).strip()
+        if inner:
+            raw_segments.append(("en", inner))
+        pos = m.end()
+    if pos < len(raw):
+        raw_segments.extend(_split_auto_en_segments(raw[pos:]))
+
+    # Dấu câu ngay sau từ tiếng Anh ('red. Bé...') thuộc về đoạn tiếng Anh -> ngữ điệu xuống giọng tự nhiên
+    for i in range(len(raw_segments) - 1):
+        lang_a, text_a = raw_segments[i]
+        lang_b, text_b = raw_segments[i + 1]
+        if lang_a == "en" and lang_b == "vi":
+            m_p = re.match(r"\s*([.!?,;:…]+)", text_b)
+            if m_p:
+                raw_segments[i] = ("en", text_a.rstrip() + m_p.group(1))
+                raw_segments[i + 1] = ("vi", text_b[m_p.end():])
+
+    normalized: List[Tuple[str, str]] = []
+    en_count = 0
+    for lang, seg in raw_segments:
+        if lang == "en" and en_available and en_count < MAX_EN_SEGMENTS:
+            norm = normalize_english_for_tts(seg)
+            target_lang = "en"
+            en_count += 1
+        else:
+            norm = normalize_vietnamese_for_tts(seg)
+            target_lang = "vi"
+        if not norm or not _has_speakable_word(norm):
+            continue
+        if normalized and normalized[-1][0] == target_lang and len(normalized[-1][1]) + len(norm) + 2 <= MAX_TEXT_CHARS:
+            prev_text = normalized[-1][1]
+            sep = ", " if not prev_text.endswith((",", ".", "!", "?")) else " "
+            normalized[-1] = (target_lang, f"{prev_text}{sep}{norm}")
+        else:
+            normalized.append((target_lang, norm))
+        if len(normalized) >= MAX_TOTAL_SEGMENTS:
+            break
+    return normalized
+
+
+def _resample_linear(samples: List[float], src_sr: int, dst_sr: int) -> List[float]:
+    if not samples or src_sr <= 0 or dst_sr <= 0 or src_sr == dst_sr:
+        return samples
+    out_len = max(1, int(round(len(samples) * dst_sr / src_sr)))
+    if out_len == 1 or len(samples) == 1:
+        return [samples[0]] * out_len
+    ratio = (len(samples) - 1) / (out_len - 1)
+    out = [0.0] * out_len
+    last = len(samples) - 1
+    for i in range(out_len):
+        pos = i * ratio
+        lo = int(pos)
+        hi = lo + 1 if lo < last else last
+        frac = pos - lo
+        out[i] = samples[lo] * (1.0 - frac) + samples[hi] * frac
+    return out
+
+
+def _rms_of(samples: List[float]) -> float:
+    if not samples:
+        return 0.0
+    total = 0.0
+    for x in samples:
+        total += x * x
+    return math.sqrt(total / len(samples))
+
+
+def _taper_edges(samples: List[float], fade_samples: int = 88) -> List[float]:
+    n = len(samples)
+    if n <= fade_samples * 2:
+        return samples
+    out = list(samples)
+    for i in range(fade_samples):
+        g = i / fade_samples
+        out[i] *= g
+        out[n - 1 - i] *= g
+    return out
 
 
 def _samples_to_wav_bytes(samples: List[float], sample_rate: int) -> bytes:
@@ -224,6 +490,8 @@ class LocalNeuralVietnameseTTS:
         self.model_specs = {
             "multi5": (self.models_dir / "vi_vn_5speakers_sherpa.onnx", self.models_dir / "tokens.txt"),
             "vais1000": (self.models_dir / "vi_vn_vais1000_sherpa.onnx", self.models_dir / "tokens_vais1000.txt"),
+            "en_us_amy": (self.models_dir / "en_us_amy_sherpa.onnx", self.models_dir / "tokens_en_us.txt"),
+            "en_gb_jenny": (self.models_dir / "en_gb_jenny_sherpa.onnx", self.models_dir / "tokens_en_gb.txt"),
         }
         self.espeak_dir = self.models_dir / "espeak-ng-data"
         self._lock = threading.Lock()
@@ -276,10 +544,12 @@ class LocalNeuralVietnameseTTS:
             self._engines[key] = sherpa_onnx.OfflineTts(cfg)
             return self._engines[key]
 
-    def synthesize_wav(self, text: str, sid: int = 0, speed: float = 1.0, model_key: str = "multi5") -> Tuple[Optional[bytes], Optional[str]]:
-        norm = normalize_vietnamese_for_tts(text)
+    def synthesize_samples(
+        self, text: str, sid: int = 0, speed: float = 1.0, model_key: str = "multi5", prenormalized: bool = False
+    ) -> Tuple[Optional[List[float]], int, Optional[str]]:
+        norm = (text or "").strip() if prenormalized else normalize_vietnamese_for_tts(text)
         if not norm:
-            return None, "Văn bản trống."
+            return None, 22050, "Văn bản trống."
         try:
             tts = self._ensure_loaded(model_key)
             max_sid = max(0, getattr(tts, "num_speakers", 1) - 1)
@@ -292,12 +562,92 @@ class LocalNeuralVietnameseTTS:
             with self._lock:
                 audio = tts.generate(spoken_text, sid=clamped_sid, speed=clamped_speed)
             if not audio.samples:
-                return None, "Không tạo được sóng âm."
-            wav_bytes = _samples_to_wav_bytes(audio.samples, int(audio.sample_rate))
-            return wav_bytes, None
+                return None, 22050, "Không tạo được sóng âm."
+            return list(audio.samples), int(audio.sample_rate or 22050), None
         except Exception as e:
             self._init_error = str(e)
-            return None, f"Lỗi tạo giọng AI cục bộ: {e}"
+            return None, 22050, f"Lỗi tạo giọng AI cục bộ: {e}"
+
+    def synthesize_wav(self, text: str, sid: int = 0, speed: float = 1.0, model_key: str = "multi5") -> Tuple[Optional[bytes], Optional[str]]:
+        samples, sr, err = self.synthesize_samples(text, sid=sid, speed=speed, model_key=model_key)
+        if err or not samples:
+            return None, err or "Không tạo được sóng âm."
+        return _samples_to_wav_bytes(samples, sr), None
+
+    def synthesize_bilingual_wav(
+        self,
+        segments: List[Tuple[str, str]],
+        vi_model: str = "multi5",
+        vi_sid: int = 0,
+        vi_speed: float = 1.0,
+        en_accent: str = DEFAULT_EN_ACCENT,
+        en_speed: float = 0.96,
+    ) -> Tuple[Optional[bytes], Optional[str]]:
+        """Batch-synthesize VI and EN segments (at most 1 model swap under LOW_MEM_TTS), match RMS, and stitch."""
+        if not segments:
+            return None, "Văn bản trống."
+        accent = en_accent if en_accent in EN_ACCENTS else DEFAULT_EN_ACCENT
+        en_model = EN_ACCENTS[accent]["model_key"]
+        if not self.is_available(en_model):
+            fallback = EN_ACCENTS["gb" if accent == "us" else "us"]["model_key"]
+            en_model = fallback if self.is_available(fallback) else ""
+
+        # Fast path: single Vietnamese segment
+        if len(segments) == 1 and segments[0][0] == "vi":
+            return self.synthesize_wav(segments[0][1], sid=vi_sid, speed=vi_speed, model_key=vi_model)
+
+        rendered: Dict[int, Tuple[str, List[float], int]] = {}
+        # 1. Batch synthesize ALL Vietnamese segments while VI model is resident
+        for idx, (lang, seg_text) in enumerate(segments):
+            if lang == "vi" or not en_model:
+                samples, sr, err = self.synthesize_samples(
+                    seg_text, sid=vi_sid, speed=vi_speed, model_key=vi_model, prenormalized=True
+                )
+                if err or not samples:
+                    return None, err or "Không tạo được sóng âm tiếng Việt."
+                rendered[idx] = ("vi", samples, sr)
+
+        # 2. Batch synthesize ALL English segments with at most one swap to EN model
+        if en_model:
+            for idx, (lang, seg_text) in enumerate(segments):
+                if lang == "en":
+                    samples, sr, err = self.synthesize_samples(
+                        seg_text, sid=0, speed=en_speed, model_key=en_model, prenormalized=True
+                    )
+                    if err or not samples:
+                        return None, err or "Không tạo được sóng âm tiếng Anh."
+                    rendered[idx] = ("en", samples, sr)
+
+        target_sr = 22050
+        vi_rms_list: List[float] = []
+        for idx in range(len(segments)):
+            lang, sam, sr = rendered[idx]
+            rs = _resample_linear(sam, sr, target_sr)
+            rendered[idx] = (lang, _taper_edges(rs), target_sr)
+            if lang == "vi":
+                r = _rms_of(rs)
+                if r > 0.005:
+                    vi_rms_list.append(r)
+
+        target_rms = sum(vi_rms_list) / len(vi_rms_list) if vi_rms_list else 0.0
+        stitched: List[float] = []
+        gap_switch = [0.0] * int(target_sr * 0.09)
+        gap_same = [0.0] * int(target_sr * 0.05)
+
+        prev_lang: Optional[str] = None
+        for idx in range(len(segments)):
+            lang, sam, _ = rendered[idx]
+            if lang == "en" and target_rms > 0.005:
+                en_rms = _rms_of(sam)
+                if en_rms > 0.005:
+                    scale = max(0.45, min(2.2, target_rms / en_rms))
+                    sam = [x * scale for x in sam]
+            if prev_lang is not None:
+                stitched.extend(gap_switch if lang != prev_lang else gap_same)
+            stitched.extend(sam)
+            prev_lang = lang
+
+        return _samples_to_wav_bytes(stitched, target_sr), None
 
 
 class VbeeTTSService:
@@ -366,6 +716,11 @@ class VbeeTTSService:
         cfg = self._load_config()
         vbee_connected = bool(cfg["app_id"] and cfg["token"])
         local_ready = self.local_engine.is_available()
+        en_accents = {
+            acc: self.local_engine.is_available(meta["model_key"])
+            for acc, meta in EN_ACCENTS.items()
+        }
+        en_available = any(en_accents.values())
         engine = "vbee" if vbee_connected else ("local_neural" if local_ready else "browser")
         profiles = []
         for pid, meta in VOICE_PROFILES.items():
@@ -383,6 +738,9 @@ class VbeeTTSService:
             "connected": vbee_connected or local_ready,
             "vbee_connected": vbee_connected,
             "local_neural_ready": local_ready,
+            "en_available": en_available,
+            "en_accents": en_accents,
+            "default_accent": DEFAULT_EN_ACCENT,
             "engine": engine,
             "source": cfg["source"] if vbee_connected else ("local_mit" if local_ready else "none"),
             "app_id_masked": (cfg["app_id"][:6] + "…" + cfg["app_id"][-4:]) if len(cfg["app_id"]) > 12 else ("***" if cfg["app_id"] else ""),
@@ -470,36 +828,60 @@ class VbeeTTSService:
         except Exception:
             pass
 
-    def synthesize(self, text: str, profile_id: str = "ngoc_huyen", speed_rate: float = 0.95) -> Tuple[Optional[bytes], str, Optional[str]]:
+    def synthesize(
+        self,
+        text: str,
+        profile_id: str = "ngoc_huyen",
+        speed_rate: float = 0.95,
+        en_accent: str = DEFAULT_EN_ACCENT,
+    ) -> Tuple[Optional[bytes], str, Optional[str]]:
         """Returns (audio_bytes, content_type, error_message)."""
         cfg = self._load_config()
         pid = profile_id if profile_id in VOICE_PROFILES else "ngoc_huyen"
         meta = VOICE_PROFILES[pid]
         speed = max(0.45, min(1.25, round(float(speed_rate), 2)))
+        accent = en_accent if en_accent in VALID_EN_ACCENTS else DEFAULT_EN_ACCENT
 
-        # 1. Optional Vbee cloud API if configured
-        if cfg["app_id"] and cfg["token"]:
-            mp3_bytes, err = self._synthesize_vbee(text, pid, speed, cfg)
+        # 1. Optional Vbee cloud API if configured.
+        #    Vbee chỉ có giọng tiếng Việt: câu có thẻ [[en]] sẽ dùng giọng song ngữ cục bộ (US/UK) nếu sẵn sàng.
+        has_en_tags = bool(_EN_TAG_RE.search(str(text or "")))
+        local_en_ready = any(self.local_engine.is_available(m["model_key"]) for m in EN_ACCENTS.values())
+        if cfg["app_id"] and cfg["token"] and not (has_en_tags and local_en_ready):
+            mp3_bytes, err = self._synthesize_vbee(strip_lang_tags(text), pid, speed, cfg)
             if mp3_bytes:
                 return mp3_bytes, "audio/mpeg", None
             # Fall through gracefully to local neural TTS if Vbee quota ran out
             if not self.local_engine.is_available():
                 return None, "audio/mpeg", err
 
-        # 2. Free Local 6-Voice Vietnamese Neural AI TTS (22.05kHz WAV, cached)
+        # 2. Free Local Bilingual Neural AI TTS (Vietnamese + native US/UK English @ 22.05kHz WAV, cached)
         requested_model = meta.get("local_model", "multi5")
         if self.local_engine.is_available(requested_model) or self.local_engine.is_available("multi5"):
             effective_model = requested_model if self.local_engine.is_available(requested_model) else "multi5"
-            norm = normalize_vietnamese_for_tts(text)
-            if not norm:
+            en_avail = any(self.local_engine.is_available(m["model_key"]) for m in EN_ACCENTS.values())
+            segments = parse_bilingual_segments(text, en_available=en_avail)
+            if not segments:
                 return None, "audio/wav", "Văn bản đọc không được để trống."
             eff_speed = round(max(0.38, min(1.32, speed * meta["local_speed_mult"])), 2)
-            cache_key = hashlib.sha256(f"local_v6|{effective_model}|{meta['local_sid']}|{eff_speed:.2f}|{norm}".encode("utf-8")).hexdigest()
+            en_speed = round(max(0.50, min(1.22, speed * 0.96)), 2)
+            has_en = any(lang == "en" for lang, _ in segments)
+            seg_sig = "|".join(f"{lg}:{txt}" for lg, txt in segments)
+            accent_key = accent if has_en else "vi"
+            cache_key = hashlib.sha256(
+                f"local_v72|{effective_model}|{meta['local_sid']}|{eff_speed:.2f}|{accent_key}|{en_speed:.2f}|{seg_sig}".encode("utf-8")
+            ).hexdigest()
             cache_file = self.cache_dir / f"{cache_key}.wav"
             if cache_file.exists() and cache_file.stat().st_size > 256:
                 return cache_file.read_bytes(), "audio/wav", None
 
-            wav_bytes, err = self.local_engine.synthesize_wav(norm, sid=meta["local_sid"], speed=eff_speed, model_key=effective_model)
+            wav_bytes, err = self.local_engine.synthesize_bilingual_wav(
+                segments,
+                vi_model=effective_model,
+                vi_sid=meta["local_sid"],
+                vi_speed=eff_speed,
+                en_accent=accent,
+                en_speed=en_speed,
+            )
             if err or not wav_bytes:
                 return None, "audio/wav", err or "Không tạo được âm thanh AI."
             try:

@@ -9,7 +9,13 @@
 
 import { numberToWordVN } from '../coach-lines.js';
 import { renderIconSvg, renderHandFingersSvg } from '../svg-art.js';
-import { shuffle, buildTwoChoice } from './engine.js';
+import { shuffle, buildTwoChoice, pickDistinctNumbers, pickDistinctItems } from './engine.js';
+
+const SM_EXTRA_COLORS = ['var(--plum-600)', '#0EA5E9', 'var(--mint-600)', 'var(--orange-500)'];
+
+function numberStack(iconKey, n, color, iconSize = 40, numSize = '2.4rem') {
+  return `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;">${miniRow(iconKey, n, iconSize)}<span style="font-family:var(--font-display);font-size:${numSize};font-weight:800;color:${color};">${n}</span></div>`;
+}
 
 const SM_ITEMS = [
   { key: 'cupcake', label: 'chiếc bánh' },
@@ -77,7 +83,17 @@ function buildShareCakes() {
         visual: plateBox(pz.bad[0], pz.bad[1]),
         label: `Tách ${pz.bad[0]} và ${pz.bad[1]}`,
         speak: `tách ${numberToWordVN(pz.bad[0])} và ${numberToWordVN(pz.bad[1])}`,
-      }
+      },
+      (() => {
+        // Cách chia sai: tổng KHÁC ${pz.total}, không trùng cách chia đã có
+        const all = [];
+        for (let x = 1; x <= 4; x++) for (let y = 1; y <= 4; y++) if (x + y !== pz.total) all.push([x, y]);
+        return pickDistinctItems(all, [pz.bad.join('-'), pz.good.join('-')], 2, (v) => v.join('-')).map(([x, y]) => ({
+          visual: plateBox(x, y),
+          label: `Tách ${x} và ${y}`,
+          speak: `tách ${numberToWordVN(x)} và ${numberToWordVN(y)}`,
+        }));
+      })()
     );
 
     return {
@@ -123,7 +139,15 @@ function buildMagicMerge() {
         </div>`,
         label: `Tất cả ${wrong}`,
         speak: `${numberToWordVN(wrong)} ${item.label}`,
-      }
+      },
+      pickDistinctNumbers([sum, wrong], 2, 1, 7, sum).map((n, i) => ({
+        visual: `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+          <div style="font-family:var(--font-display);font-size:3.6rem;font-weight:800;color:${SM_EXTRA_COLORS[i]};line-height:1;">${n}</div>
+          ${miniRow(item.key, n, 34)}
+        </div>`,
+        label: `Tất cả ${n}`,
+        speak: `${numberToWordVN(n)} ${item.label}`,
+      }))
     );
 
     return {
@@ -178,7 +202,12 @@ function buildNumberHouse() {
         visual: `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;">${miniRow(item.key, wrong, 40)}<span style="font-family:var(--font-display);font-size:2.4rem;font-weight:800;color:var(--pink-600);">${wrong}</span></div>`,
         label: `Thêm ${wrong}`,
         speak: `số ${numberToWordVN(wrong)}`,
-      }
+      },
+      pickDistinctNumbers([pz.missing, wrong], 2, 1, 5, pz.missing).map((n, i) => ({
+        visual: numberStack(item.key, n, SM_EXTRA_COLORS[i]),
+        label: `Thêm ${n}`,
+        speak: `số ${numberToWordVN(n)}`,
+      }))
     );
 
     return {
@@ -226,7 +255,12 @@ function buildFiveFingers() {
         visual: renderHandFingersSvg(sp.wrong, 96),
         label: `${sp.wrong} ngón tay`,
         speak: `${numberToWordVN(sp.wrong)} ngón tay`,
-      }
+      },
+      pickDistinctNumbers([sp.need, sp.wrong], 2, 1, 5, sp.need).map((n) => ({
+        visual: renderHandFingersSvg(n, 96),
+        label: `${n} ngón tay`,
+        speak: `${numberToWordVN(n)} ngón tay`,
+      }))
     );
 
     return {
@@ -268,7 +302,12 @@ function buildHiddenBox() {
         visual: `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;">${miniRow(item.key, c.wrong, 40)}<span style="font-family:var(--font-display);font-size:2.4rem;font-weight:800;color:var(--coral-500);">${c.wrong}</span></div>`,
         label: `${c.wrong} cái trong hộp`,
         speak: `${numberToWordVN(c.wrong)} cái`,
-      }
+      },
+      pickDistinctNumbers([c.inside, c.wrong], 2, 1, 5, c.inside).map((n, i) => ({
+        visual: numberStack(item.key, n, SM_EXTRA_COLORS[i]),
+        label: `${n} cái trong hộp`,
+        speak: `${numberToWordVN(n)} cái`,
+      }))
     );
 
     return {

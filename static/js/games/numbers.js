@@ -9,7 +9,17 @@
 
 import { numberToWordVN } from '../coach-lines.js';
 import { renderIconSvg } from '../svg-art.js';
-import { shuffle, pickRandom, buildTwoChoice } from './engine.js';
+import { shuffle, pickRandom, buildTwoChoice, pickDistinctNumbers } from './engine.js';
+
+const EXTRA_NUM_COLORS = ['var(--mint-600)', 'var(--orange-500)', 'var(--plum-500)', '#0EA5E9'];
+
+function bigNumberChoice(n, color, size = '4.4rem', suffix = '') {
+  return {
+    visual: `<div style="font-family:var(--font-display);font-size:${size};font-weight:800;color:${color};line-height:1;">${n}</div>`,
+    label: suffix ? `${n} ${suffix}` : `Số ${n} (${numberToWordVN(n)})`,
+    speak: suffix ? `${numberToWordVN(n)} ${suffix}` : `số ${numberToWordVN(n)}`,
+  };
+}
 
 const COUNT_ITEMS = [
   { key: 'apple', label: 'quả táo' },
@@ -75,7 +85,8 @@ function buildCountGarden() {
         visual: `<div style="font-family:var(--font-display);font-size:4.4rem;font-weight:800;color:var(--pink-600);line-height:1;">${wrong}</div>`,
         label: `Số ${wrong} (${numberToWordVN(wrong)})`,
         speak: `số ${numberToWordVN(wrong)}`,
-      }
+      },
+      pickDistinctNumbers([target, wrong], 2, 1, 10, target).map((n, i) => bigNumberChoice(n, EXTRA_NUM_COLORS[i]))
     );
 
     return {
@@ -107,7 +118,12 @@ function buildFillJar() {
         visual: renderItemCluster(item.key, wrong, 42),
         label: `Giỏ này`,
         speak: `giỏ có ${numberToWordVN(wrong)} ${item.label}`,
-      }
+      },
+      pickDistinctNumbers([target, wrong], 2, 1, 10, target).map((n) => ({
+        visual: renderItemCluster(item.key, n, 42),
+        label: 'Giỏ',
+        speak: `giỏ có ${numberToWordVN(n)} ${item.label}`,
+      }))
     );
     // Keep visible & spoken labels distinct and neutral so Cô Trang doesn't give away the answer!
     pair.leftChoice.label = 'Giỏ bên Trái';
@@ -144,10 +160,14 @@ function buildCompareBaskets() {
     const item = items[idx % items.length];
     const askMore = mode === 'more';
     const small = pickRandom([1, 2, 3, 4, 5, 6]);
-    const diff = pickRandom([2, 3, 4]);
+    const diff = pickRandom([3, 4]);
     const big = Math.min(10, small + diff);
     const correctNum = askMore ? big : small;
     const wrongNum = askMore ? small : big;
+    // Chế độ 4 đáp án: giỏ phụ luôn ÍT hơn giỏ đúng (hỏi nhiều nhất) hoặc NHIỀU hơn giỏ đúng (hỏi ít nhất)
+    const extraNums = askMore
+      ? pickDistinctNumbers([big, small], 2, 1, big - 1)
+      : pickDistinctNumbers([big, small], 2, small + 1, 10);
 
     const pair = buildTwoChoice(
       {
@@ -159,12 +179,17 @@ function buildCompareBaskets() {
         visual: renderItemCluster(item.key, wrongNum, 42),
         label: `Giỏ B`,
         speak: '',
-      }
+      },
+      extraNums.map((n, i) => ({ visual: renderItemCluster(item.key, n, 42), label: i ? '🐱 Giỏ Mèo' : '🐶 Giỏ Cún', speak: '' }))
     );
     pair.leftChoice.label = '🐰 Giỏ Thỏ (Trái)';
     pair.rightChoice.label = '🐻 Giỏ Gấu (Phải)';
 
     return {
+      quadPrompt: askMore ? `Giỏ nào có NHIỀU ${item.label} nhất?` : `Giỏ nào có ÍT ${item.label} nhất?`,
+      quadSpeakPrompt: askMore
+        ? `Cô Trang đố bé... trong bốn giỏ, giỏ nào có nhiều ${item.label} nhất nhỉ?`
+        : `Cô Trang đố bé... trong bốn giỏ, giỏ nào có ít ${item.label} nhất nhỉ?`,
       prompt: askMore
         ? `Bé nhìn xem giỏ bên nào có NHIỀU ${item.label} hơn nhé?`
         : `Bé nhìn xem giỏ bên nào có ÍT ${item.label} hơn nhé?`,
@@ -202,7 +227,15 @@ function buildFindGroup() {
         </div>`,
         label: `Số ${wrong}`,
         speak: `số ${numberToWordVN(wrong)}`,
-      }
+      },
+      pickDistinctNumbers([target, wrong], 2, 1, 10, target).map((n, i) => ({
+        visual: `<div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <div style="font-family:var(--font-display);font-size:3.8rem;font-weight:800;color:${EXTRA_NUM_COLORS[i + 2]};line-height:1;">${n}</div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;max-width:190px;">${Array.from({ length: n }).map(() => `<span style="width:14px;height:14px;border-radius:50%;background:${EXTRA_NUM_COLORS[i + 2]};display:inline-block;"></span>`).join('')}</div>
+        </div>`,
+        label: `Số ${n}`,
+        speak: `số ${numberToWordVN(n)}`,
+      }))
     );
 
     return {
@@ -245,7 +278,10 @@ function buildMoreLessOne() {
         visual: `<div style="font-family:var(--font-display);font-size:4.2rem;font-weight:800;color:var(--coral-500);">${wrong}</div>`,
         label: `${wrong} ${item.label}`,
         speak: `${numberToWordVN(wrong)} ${item.label}`,
-      }
+      },
+      pickDistinctNumbers([ans, wrong], 2, 1, 10, ans).map((n, i) =>
+        bigNumberChoice(n, EXTRA_NUM_COLORS[i], '4.2rem', item.label)
+      )
     );
 
     return {

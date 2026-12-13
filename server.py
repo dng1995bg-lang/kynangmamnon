@@ -879,11 +879,14 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 return
             text = body.get("text") if isinstance(body.get("text"), str) else ""
             profile = body.get("profile") if isinstance(body.get("profile"), str) else "ngoc_huyen"
+            accent = body.get("accent") if isinstance(body.get("accent"), str) else "us"
             try:
                 speed = float(body.get("speed", 0.95))
             except Exception:
                 speed = 0.95
-            audio_bytes, content_type, terr = self.server.tts.synthesize(text=text, profile_id=profile, speed_rate=speed)
+            audio_bytes, content_type, terr = self.server.tts.synthesize(
+                text=text, profile_id=profile, speed_rate=speed, en_accent=accent
+            )
             if terr or not audio_bytes:
                 self._send_json({"error": terr or "Không tạo được âm thanh AI."}, status=503)
                 return
@@ -1350,8 +1353,9 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
             cert, uerr = self.server.db.update_certificate_note(
                 user_id=user["id"],
                 cert_id=cert_id,
-                praise_note=body.get("praise_note"),
+                praise_note=body.get("praise_note") if "praise_note" in body else None,
                 issuer_name=body.get("issuer_name") if "issuer_name" in body else None,
+                theme=body.get("theme") if "theme" in body else None,
             )
             if uerr or not cert:
                 self._send_json({"error": uerr or "Không thể cập nhật lời khen."}, status=400)

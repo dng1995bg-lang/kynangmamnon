@@ -954,7 +954,8 @@ export function renderHandFingersSvg(count = 3, size = 84) {
  * Water glass (full vs half vs nearly empty) for measurement Đầy – Vơi.
  */
 export function renderGlassSvg(level = 'full', size = 86) {
-  const fillH = level === 'full' ? 44 : level === 'half' ? 24 : 10;
+  const LEVELS = { full: 44, most: 34, half: 24, quarter: 16, low: 10, empty: 3 };
+  const fillH = typeof level === 'number' ? Math.max(2, Math.min(46, level)) : LEVELS[level] ?? 10;
   const y = 62 - fillH;
   return `<svg width="${size}" height="${size}" viewBox="0 0 72 72" aria-hidden="true">
     <rect x="16" y="${y}" width="40" height="${fillH}" rx="4" fill="#4FC3F7"/>

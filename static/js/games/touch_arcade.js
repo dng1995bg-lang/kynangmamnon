@@ -14,7 +14,7 @@
  */
 
 import { sound } from '../audio.js';
-import { COACH_LINES, TEACHER_NAME, numberToWordVN, pickCoachLine } from '../coach-lines.js';
+import { COACH_LINES, TEACHER_NAME, enSay, numberToWordVN, pickCoachLine, speakVietLetter, stripLangTags } from '../coach-lines.js';
 import { confetti } from '../confetti.js';
 import { escapeHtml } from '../curriculum.js';
 import { renderIconSvg, renderTeacherSvg } from '../svg-art.js';
@@ -135,7 +135,7 @@ export class TouchArcadeRunner {
   _setPrompt(text, speak = text) {
     this._currentSpeak = speak;
     const el = this.container.querySelector('#touch-prompt-text');
-    if (el) el.textContent = text;
+    if (el) el.textContent = stripLangTags(text);
     if (speak) sound.speakScript(speak, { gentle: false, interrupt: true });
   }
 
@@ -153,7 +153,7 @@ export class TouchArcadeRunner {
       return;
     }
     el.className = `feedback-banner visible ${kind}`;
-    el.textContent = msg;
+    el.textContent = stripLangTags(msg);
   }
 
   start() {
@@ -708,19 +708,19 @@ export class TouchArcadeRunner {
             }))
         : pack === 'vn_diacritics'
           ? shuffle([
-              { glyph: 'Ă', label: 'Chữ Ă', speak: 'Bé tập tô chữ Á có chiếc nón ngược nha!' },
-              { glyph: 'Â', label: 'Chữ Â', speak: 'Bé tập tô chữ Ớ có chiếc mũ xinh nha!' },
-              { glyph: 'Đ', label: 'Chữ Đ', speak: 'Bé tập tô chữ Đờ có nét gạch ngang nhé!' },
-              { glyph: 'Ê', label: 'Chữ Ê', speak: 'Bé tập tô chữ Ê đội mũ thật khéo!' },
+              { glyph: 'Ă', label: 'Chữ Ă', speak: `Bé tập tô ${speakVietLetter('Ă')} nha!` },
+              { glyph: 'Â', label: 'Chữ Â', speak: `Bé tập tô ${speakVietLetter('Â')} nha!` },
+              { glyph: 'Đ', label: 'Chữ Đ', speak: `Bé tập tô ${speakVietLetter('Đ')} nhé!` },
+              { glyph: 'Ê', label: 'Chữ Ê', speak: `Bé tập tô ${speakVietLetter('Ê')} thật khéo!` },
               { glyph: 'Ô', label: 'Chữ Ô', speak: 'Bé tập tô chữ Ô tròn xoe đội mũ nào!' },
-              { glyph: 'Ơ', label: 'Chữ Ơ', speak: 'Bé tập tô chữ Ơ có chiếc râu xinh nha!' },
-              { glyph: 'Ư', label: 'Chữ Ư', speak: 'Bé tập tô chữ Ư thật ngay ngắn nhé!' },
+              { glyph: 'Ơ', label: 'Chữ Ơ', speak: `Bé tập tô ${speakVietLetter('Ơ')} nha!` },
+              { glyph: 'Ư', label: 'Chữ Ư', speak: `Bé tập tô ${speakVietLetter('Ư')} thật ngay ngắn nhé!` },
             ]).slice(0, 5)
           : pack === 'abc_extended'
             ? shuffle(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'K', 'L', 'M', 'O', 'P', 'S', 'T']).slice(0, 5).map((ch) => ({
                 glyph: ch,
-                label: `Chữ ${ch}`,
-                speak: `Bé lấy ngón tay tô chữ cái ${ch} thật đẹp nhé!`,
+                label: `Letter ${ch}`,
+                speak: `Bé lấy ngón tay tô chữ cái tiếng Anh ${enSay(ch)} thật đẹp nhé!`,
               }))
             : pack === 'shapes'
           ? [
@@ -728,12 +728,12 @@ export class TouchArcadeRunner {
               { glyph: 'square', isShape: true, label: 'Hình Vuông', speak: 'Bé tô các cạnh của hình vuông nhé!' },
               { glyph: 'triangle', isShape: true, label: 'Hình Tam Giác', speak: 'Bé tô theo ba cạnh hình tam giác nha!' },
               { glyph: 'wave', isShape: true, label: 'Đường Sóng Biển', speak: 'Bé tô đường sóng biển lượn sóng mềm mại nhé!' },
-              { glyph: 'zigzag', isShape: true, label: 'Đường Zíc-Zắc', speak: 'Bé tô đường núi zíc zắc lên xuống nào!' },
+              { glyph: 'zigzag', isShape: true, label: 'Đường Zíc-Zắc', speak: 'Bé tô đường núi dích dắc lên xuống nào!' },
             ]
           : shuffle([
               { glyph: 'A', label: 'Chữ A', speak: 'Bé tập tô chữ A thật đẹp nào!' },
-              { glyph: 'Ă', label: 'Chữ Ă', speak: 'Bé tập tô chữ Á có chiếc nón ngược nha!' },
-              { glyph: 'Â', label: 'Chữ Â', speak: 'Bé tập tô chữ Ớ có chiếc mũ xinh nha!' },
+              { glyph: 'Ă', label: 'Chữ Ă', speak: `Bé tập tô ${speakVietLetter('Ă')} nha!` },
+              { glyph: 'Â', label: 'Chữ Â', speak: `Bé tập tô ${speakVietLetter('Â')} nha!` },
               { glyph: 'B', label: 'Chữ B', speak: 'Bé tập tô chữ Bờ nhé!' },
               { glyph: 'C', label: 'Chữ C', speak: 'Bé tập tô chữ Cờ cong tròn nào!' },
               { glyph: 'O', label: 'Chữ O', speak: 'Chữ O tròn như quả trứng gà! Bé tô tròn nhé!' },
@@ -1083,12 +1083,12 @@ export class TouchArcadeRunner {
           ]
         : mode === 'abc'
           ? [
-              { val: 'A', bg: '#FF5DA2', speak: 'chữ A' },
-              { val: 'Ă', bg: '#FF9F1C', speak: 'chữ Á' },
-              { val: 'B', bg: '#25C27A', speak: 'chữ Bờ' },
-              { val: 'C', bg: '#2E9BFF', speak: 'chữ Cờ' },
-              { val: 'O', bg: '#8B5CF6', speak: 'chữ O' },
-              { val: 'M', bg: '#EF4444', speak: 'chữ Mờ' },
+              { val: 'A', bg: '#FF5DA2', speak: speakVietLetter('A') },
+              { val: 'Ă', bg: '#FF9F1C', speak: speakVietLetter('Ă') },
+              { val: 'B', bg: '#25C27A', speak: speakVietLetter('B') },
+              { val: 'C', bg: '#2E9BFF', speak: speakVietLetter('C') },
+              { val: 'O', bg: '#8B5CF6', speak: speakVietLetter('O') },
+              { val: 'M', bg: '#EF4444', speak: speakVietLetter('M') },
             ]
           : mode === 'fruits'
             ? [
@@ -1421,13 +1421,13 @@ export class TouchArcadeRunner {
     const pool =
       pack === 'en_monkey'
         ? [
-            { id: 'apple', label: 'APPLE', sub: 'Quả Táo', emoji: '🍎', speak: 'Quả táo tiếng Anh là Apple! Bé chạm nổ quả bóng Apple nhé!' },
-            { id: 'cat', label: 'CAT', sub: 'Con Mèo', emoji: '🐱', speak: 'Con mèo tiếng Anh là Cat! Đập bóng Cat nào!' },
-            { id: 'dog', label: 'DOG', sub: 'Con Chó', emoji: '🐶', speak: 'Con chó tiếng Anh là Dog! Chạm bóng Dog nhé!' },
-            { id: 'sun', label: 'SUN', sub: 'Mặt Trời', emoji: '☀️', speak: 'Mặt trời tiếng Anh là Sun! Chạm bóng Sun nào!' },
-            { id: 'star', label: 'STAR', sub: 'Ngôi Sao', emoji: '⭐', speak: 'Ngôi sao tiếng Anh là Star! Bé đập bóng Star nhé!' },
-            { id: 'fish', label: 'FISH', sub: 'Con Cá', emoji: '🐟', speak: 'Con cá tiếng Anh là Fish! Chạm bóng Fish nào!' },
-            { id: 'car', label: 'CAR', sub: 'Xe Ô Tô', emoji: '🚗', speak: 'Xe ô tô tiếng Anh là Car! Bé đập bóng Car nhé!' },
+            { id: 'apple', label: 'APPLE', sub: 'Quả Táo', emoji: '🍎', speak: `Quả táo tiếng Anh là ${enSay('apple')}! Bé chạm nổ quả bóng ${enSay('apple')} nhé!` },
+            { id: 'cat', label: 'CAT', sub: 'Con Mèo', emoji: '🐱', speak: `Con mèo tiếng Anh là ${enSay('cat')}! Đập bóng ${enSay('cat')} nào!` },
+            { id: 'dog', label: 'DOG', sub: 'Con Chó', emoji: '🐶', speak: `Con chó tiếng Anh là ${enSay('dog')}! Chạm bóng ${enSay('dog')} nhé!` },
+            { id: 'sun', label: 'SUN', sub: 'Mặt Trời', emoji: '☀️', speak: `Mặt trời tiếng Anh là ${enSay('sun')}! Chạm bóng ${enSay('sun')} nào!` },
+            { id: 'star', label: 'STAR', sub: 'Ngôi Sao', emoji: '⭐', speak: `Ngôi sao tiếng Anh là ${enSay('star')}! Bé đập bóng ${enSay('star')} nhé!` },
+            { id: 'fish', label: 'FISH', sub: 'Con Cá', emoji: '🐟', speak: `Con cá tiếng Anh là ${enSay('fish')}! Chạm bóng ${enSay('fish')} nào!` },
+            { id: 'car', label: 'CAR', sub: 'Xe Ô Tô', emoji: '🚗', speak: `Xe ô tô tiếng Anh là ${enSay('car')}! Bé đập bóng ${enSay('car')} nhé!` },
           ]
         : pack === 'vi_abc'
           ? ['A', 'Ă', 'Â', 'O', 'Ô', 'Ơ', 'E', 'Ê', 'B', 'C', 'M'].map((ch) => ({

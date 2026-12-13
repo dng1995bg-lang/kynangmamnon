@@ -11,7 +11,7 @@
  */
 
 import { sound, randomPraise } from '../audio.js';
-import { COACH_LINES, TEACHER_NAME, pickCoachLine } from '../coach-lines.js';
+import { COACH_LINES, TEACHER_NAME, pickCoachLine, stripLangTags } from '../coach-lines.js';
 import { cameraTilt } from '../camera-tilt.js';
 import { confetti } from '../confetti.js';
 import { renderTeacherSvg } from '../svg-art.js';
@@ -52,13 +52,41 @@ export function buildNumberChoices(correct, min = 1, max = 10, count = 2) {
  * @param {{visual: string, label?: string, speak?: string}} correctItem
  * @param {{visual: string, label?: string, speak?: string}} wrongItem
  */
-export function buildTwoChoice(correctItem, wrongItem) {
+export function buildTwoChoice(correctItem, wrongItem, extraWrongs = []) {
   const putLeft = Math.random() < 0.5;
   return {
     leftChoice: putLeft ? correctItem : wrongItem,
     rightChoice: putLeft ? wrongItem : correctItem,
     correctSide: putLeft ? 'left' : 'right',
+    // Bé 4–5 tuổi chơi chế độ 4 đáp án: thêm 2 đáp án sai (bé 2–3 tuổi vẫn chỉ thấy 2 thẻ trái/phải)
+    extraChoices: (extraWrongs || []).filter(Boolean).slice(0, 2),
   };
+}
+
+/** Lấy n số khác nhau trong [min, max], khác các số trong `exclude`, ưu tiên số gần `near`. */
+export function pickDistinctNumbers(exclude, n = 2, min = 0, max = 10, near = null) {
+  const ex = new Set((Array.isArray(exclude) ? exclude : [exclude]).map(Number));
+  const pool = [];
+  for (let v = min; v <= max; v++) if (!ex.has(v)) pool.push(v);
+  const ordered = near == null ? shuffle(pool) : shuffle(pool).sort((a, b) => Math.abs(a - near) - Math.abs(b - near));
+  const top = ordered.slice(0, Math.max(n + 2, n));
+  return shuffle(top).slice(0, n);
+}
+
+/** Lấy n phần tử khác nhau từ pool, bỏ qua phần tử mà keyFn trùng với các khoá trong exclude. */
+export function pickDistinctItems(pool, exclude, n = 2, keyFn = (x) => x) {
+  const ex = new Set(
+    (Array.isArray(exclude) ? exclude : [exclude]).map((x) => String(x !== null && typeof x === 'object' ? keyFn(x) : x))
+  );
+  const out = [];
+  for (const it of shuffle(pool)) {
+    const k = String(keyFn(it));
+    if (ex.has(k)) continue;
+    ex.add(k);
+    out.push(it);
+    if (out.length >= n) break;
+  }
+  return out;
 }
 
 const DWELL_MS = 850;
@@ -76,6 +104,8 @@ export class GameSessionRunner {
     this.rounds = config.rounds;
     this.onExit = config.onExit;
     this.onComplete = config.onComplete;
+    // Tự chuyển từ trò trước: vào thẳng chế độ (camera / chạm) bé đã chọn lần trước
+    this.autoStart = !!config.autoStart;
 
     this.currentIdx = 0;
     this.score = 0;
@@ -244,6 +274,16 @@ export class GameSessionRunner {
       this._mountPlayScaffold();
       this._startRound();
     });
+
+    if (this.autoStart) {
+      const pref = localStorage.getItem('vtbn_camera_pref');
+      if (pref === '0' || pref === '1') {
+        const btn = this.container.querySelector(pref === '1' ? '#btn-start-with-cam' : '#btn-start-no-cam');
+        setTimeout(() => {
+          if (!this.destroyed && btn?.isConnected) btn.click();
+        }, 700);
+      }
+    }
   }
 
   _mountPlayScaffold() {
@@ -471,7 +511,7 @@ export class GameSessionRunner {
       return;
     }
     el.className = `feedback-banner visible ${kind}`;
-    el.textContent = msg;
+    el.textContent = stripLangTags(msg);
   }
 
   _updateCameraPill(text, tone = '') {
@@ -587,7 +627,7 @@ export class GameSessionRunner {
     // Render prompt & central visual stage
     const promptEl = this.container.querySelector('#game-prompt-text');
     const stageEl = this.container.querySelector('#tilt-question-stage');
-    if (promptEl) promptEl.textContent = round.prompt;
+    if (promptEl) promptEl.textContent = stripLangTags(round.prompt);
     if (stageEl) {
       stageEl.dataset.roundToken = String(myIntro);
       stageEl.innerHTML = '';
@@ -613,9 +653,9 @@ export class GameSessionRunner {
     rCard.disabled = deferLock;
 
     this.container.querySelector('#tilt-left-visual').innerHTML = round.leftChoice.visual || '';
-    this.container.querySelector('#tilt-left-label').textContent = round.leftChoice.label || '';
+    this.container.querySelector('#tilt-left-label').textContent = stripLangTags(round.leftChoice.label || '');
     this.container.querySelector('#tilt-right-visual').innerHTML = round.rightChoice.visual || '';
-    this.container.querySelector('#tilt-right-label').textContent = round.rightChoice.label || '';
+    this.container.querySelector('#tilt-right-label').textContent = stripLangTags(round.rightChoice.label || '');
 
     // Cô Trang speaks asynchronously — DO NOT block head movement for 8 seconds while narrating!
     this._speakRoundPrompt(round, false);

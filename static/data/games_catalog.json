@@ -54,7 +54,7 @@
       "color": "#FF4D6D",
       "bg": "#FFF0F3",
       "icon": "🦸",
-      "theme": "crown",
+      "theme": "twins",
       "featured": true,
       "desc": "Phiêu lưu cùng 4 Siêu Nhân, Capybara Cam, Thỏ Mây Bông, Mèo Vũ Trụ, Khủng Long & Robot Thông Minh!",
       "domain": "moet_physical"
@@ -67,7 +67,7 @@
       "color": "#FF6B35",
       "bg": "#FFF3EC",
       "icon": "🎨",
-      "theme": "star",
+      "theme": "melon",
       "featured": true,
       "touchWorld": true,
       "desc": "16 trò chơi cảm ứng mượt mà cho iPad & điện thoại (cảm hứng Khan Kids, Monkey Junior, Babilala, Bé Học Chữ): Vẽ tự do, Tập tô nét, Chọn xe & Lái xe, Đập bong bóng, Kéo thả phân loại và Đàn cầu vồng!",
@@ -95,7 +95,7 @@
       "color": "#7C3AED",
       "bg": "#F3EEFF",
       "icon": "🖱️",
-      "theme": "crown",
+      "theme": "twins",
       "featured": true,
       "touchWorld": true,
       "domain": "moet_physical",
@@ -109,7 +109,7 @@
       "color": "#EC4899",
       "bg": "#FFF0F7",
       "icon": "📖",
-      "theme": "rose",
+      "theme": "panda",
       "featured": true,
       "touchWorld": true,
       "domain": "moet_social",
@@ -147,7 +147,7 @@
       "color": "#0EA5E9",
       "bg": "#ECFAFF",
       "icon": "🇬🇧",
-      "theme": "star",
+      "theme": "melon",
       "featured": true,
       "desc": "Lộ trình song ngữ Việt–Anh sinh động theo phương pháp Chơi mà Học F.E.S cho bé 2–5 tuổi.",
       "domain": "moet_language"
@@ -160,7 +160,7 @@
       "color": "#F59E0B",
       "bg": "#FFFBEB",
       "icon": "🌈",
-      "theme": "garden",
+      "theme": "sprout",
       "desc": "Khám phá màu sắc diệu kỳ, hoa quả, xe cộ, thời tiết và các nghề nghiệp mơ ước.",
       "domain": "moet_aesthetic"
     },
@@ -172,7 +172,7 @@
       "color": "#10B981",
       "bg": "#ECFDF5",
       "icon": "🐾",
-      "theme": "garden",
+      "theme": "shark",
       "desc": "Nhận biết tiếng kêu, tìm thức ăn, phân loại thú rừng – nông trại – đại dương và khủng long.",
       "domain": "moet_cognitive"
     },
@@ -184,7 +184,7 @@
       "color": "#EC4899",
       "bg": "#FDF2F8",
       "icon": "🔤",
-      "theme": "rose",
+      "theme": "sprout",
       "desc": "Hành trang tiền tiểu học nhẹ nhàng: làm quen 29 chữ cái, dấu thanh và ghép vần 2 chữ.",
       "domain": "moet_language"
     },
@@ -244,7 +244,7 @@
       "color": "#6366F1",
       "bg": "#EEF2FF",
       "icon": "💖",
-      "theme": "rose",
+      "theme": "panda",
       "desc": "Nuôi dưỡng trí tuệ cảm xúc EQ, luyện trí nhớ hình ảnh siêu tốc và thói quen tốt mỗi ngày.",
       "domain": "moet_social"
     }

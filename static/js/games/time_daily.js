@@ -9,7 +9,27 @@
 
 import { numberToWordVN } from '../coach-lines.js';
 import { renderTimeScene, renderAnalogClock, renderSeasonScene } from '../svg-art.js';
-import { shuffle, buildTwoChoice } from './engine.js';
+import { shuffle, buildTwoChoice, pickDistinctNumbers, pickDistinctItems } from './engine.js';
+
+const DAY_PARTS = [
+  { scene: 'morning', label: 'Buổi Sáng' },
+  { scene: 'noon', label: 'Buổi Trưa' },
+  { scene: 'afternoon', label: 'Buổi Chiều' },
+  { scene: 'night', label: 'Buổi Tối' },
+];
+const SEASONS = [
+  { scene: 'spring', label: '🌸 Mùa Xuân' },
+  { scene: 'summer', label: '☀️ Mùa Hè' },
+  { scene: 'autumn', label: '🍂 Mùa Thu' },
+  { scene: 'winter', label: '❄️ Mùa Đông' },
+];
+const WEEKDAYS = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
+const SCENE_LABELS = {
+  seed: 'Gieo hạt giống', sprout: 'Nảy cây mầm xanh', bloom: 'Hoa nở rực rỡ',
+  egg: 'Quả trứng tròn', crack: 'Vỏ trứng nứt ra', chick: 'Gà con chào đời',
+  dough: 'Nhào bột bánh', bake: 'Nướng bánh trong lò', cake: 'Bánh kem thơm ngon',
+  morning: 'Buổi Sáng', noon: 'Buổi Trưa', afternoon: 'Buổi Chiều', night: 'Buổi Tối',
+};
 
 export function buildTimeRounds(gameId) {
   switch (gameId) {
@@ -66,7 +86,12 @@ function buildDayParts() {
   return bank.map((q) => {
     const pair = buildTwoChoice(
       { visual: renderTimeScene(q.good.scene, 176, 114), label: q.good.label, speak: q.good.label },
-      { visual: renderTimeScene(q.bad.scene, 176, 114), label: q.bad.label, speak: q.bad.label }
+      { visual: renderTimeScene(q.bad.scene, 176, 114), label: q.bad.label, speak: q.bad.label },
+      pickDistinctItems(DAY_PARTS, [q.good.scene, q.bad.scene], 2, (x) => x.scene).map((x) => ({
+        visual: renderTimeScene(x.scene, 176, 114),
+        label: x.label,
+        speak: x.label,
+      }))
     );
     return {
       prompt: q.prompt,
@@ -85,30 +110,35 @@ function buildTimeSequence() {
       prompt: 'Muốn có bông hoa đẹp, việc nào xảy ra TRƯỚC nhé bé?',
       good: { scene: 'seed', label: 'Gieo hạt giống' },
       bad: { scene: 'bloom', label: 'Hoa nở rực rỡ' },
+      extra: ['sprout', 'cake'],
       hint: 'Đầu tiên mình phải gieo hạt giống xuống đất trước rồi hoa mới mọc lên được!',
     },
     {
       prompt: 'Trong câu chuyện gà con, hình nào xảy ra TRƯỚC?',
       good: { scene: 'egg', label: 'Quả trứng tròn' },
       bad: { scene: 'chick', label: 'Gà con chào đời' },
+      extra: ['crack', 'bloom'],
       hint: 'Quả trứng có trước, sau đó gà con mới nở ra từ vỏ trứng đó con!',
     },
     {
       prompt: 'Khi làm bánh sinh nhật, việc nào làm SAU CÙNG?',
       good: { scene: 'cake', label: 'Bánh kem thơm ngon' },
       bad: { scene: 'dough', label: 'Nhào bột bánh' },
+      extra: ['bake', 'seed'],
       hint: 'Nhào bột trước, nướng xong rồi mới có chiếc bánh kem hoàn chỉnh sau cùng!',
     },
     {
       prompt: 'Hạt giống đã gieo xuống đất, bước tiếp theo SAU ĐÓ là hình nào?',
       good: { scene: 'sprout', label: 'Nảy cây mầm xanh' },
       bad: { scene: 'egg', label: 'Quả trứng tròn' },
+      extra: ['bloom', 'dough'],
       hint: 'Từ hạt giống sẽ nảy ra cây mầm xanh xinh xắn đó bé!',
     },
     {
       prompt: 'Trong một ngày, buổi nào đến TRƯỚC nhé bé?',
       good: { scene: 'morning', label: 'Buổi Sáng' },
       bad: { scene: 'night', label: 'Buổi Tối' },
+      extra: ['noon', 'afternoon'],
       hint: 'Ngày mới bắt đầu từ Buổi Sáng, rồi mới đến Buổi Tối đi ngủ nha con!',
     },
   ]);
@@ -116,7 +146,8 @@ function buildTimeSequence() {
   return bank.map((q) => {
     const pair = buildTwoChoice(
       { visual: renderTimeScene(q.good.scene, 176, 114), label: q.good.label, speak: q.good.label },
-      { visual: renderTimeScene(q.bad.scene, 176, 114), label: q.bad.label, speak: q.bad.label }
+      { visual: renderTimeScene(q.bad.scene, 176, 114), label: q.bad.label, speak: q.bad.label },
+      (q.extra || []).map((sc) => ({ visual: renderTimeScene(sc, 176, 114), label: SCENE_LABELS[sc], speak: SCENE_LABELS[sc] }))
     );
     return {
       prompt: q.prompt,
@@ -150,7 +181,12 @@ function buildClockGame() {
         visual: `<div style="font-family:var(--font-display);font-size:3.5rem;font-weight:800;color:var(--pink-600);">${sc.wrong}:00</div>`,
         label: `${sc.wrong} giờ đúng`,
         speak: `${numberToWordVN(sc.wrong)} giờ đúng`,
-      }
+      },
+      pickDistinctNumbers([sc.hour, sc.wrong], 2, 1, 12).map((h, i) => ({
+        visual: `<div style="font-family:var(--font-display);font-size:3.5rem;font-weight:800;color:${i ? 'var(--plum-500)' : 'var(--mint-600)'};">${h}:00</div>`,
+        label: `${h} giờ đúng`,
+        speak: `${numberToWordVN(h)} giờ đúng`,
+      }))
     );
 
     return {
@@ -263,7 +299,16 @@ function buildWeekAndSeasons() {
   ]).slice(0, 3);
 
   const r1 = weekQs.map((w) => {
-    const pair = buildTwoChoice(w.good, w.bad);
+    const dayColors = ['var(--mint-600)', 'var(--orange-500)', 'var(--plum-600)', '#0EA5E9'];
+    const pair = buildTwoChoice(
+      w.good,
+      w.bad,
+      pickDistinctItems(WEEKDAYS, [w.good.speak, w.bad.speak], 2).map((d, i) => ({
+        visual: `<div style="font-family:var(--font-display);font-size:2.4rem;font-weight:800;color:${dayColors[i]};">📅 ${d}</div>`,
+        label: d,
+        speak: d,
+      }))
+    );
     return {
       prompt: w.prompt,
       speakPrompt: w.prompt,
@@ -277,7 +322,12 @@ function buildWeekAndSeasons() {
   const r2 = seasonQs.map((s) => {
     const pair = buildTwoChoice(
       { visual: renderSeasonScene(s.good.scene, 174, 112), label: s.good.label, speak: s.good.label },
-      { visual: renderSeasonScene(s.bad.scene, 174, 112), label: s.bad.label, speak: s.bad.label }
+      { visual: renderSeasonScene(s.bad.scene, 174, 112), label: s.bad.label, speak: s.bad.label },
+      pickDistinctItems(SEASONS, [s.good.scene, s.bad.scene], 2, (x) => x.scene).map((x) => ({
+        visual: renderSeasonScene(x.scene, 174, 112),
+        label: x.label,
+        speak: x.label,
+      }))
     );
     return {
       prompt: s.prompt,

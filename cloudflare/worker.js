@@ -20,7 +20,10 @@ const ALL_STICKER_IDS = [
 ];
 
 const VALID_AVATARS = new Set(['bear', 'bunny', 'cat', 'fox', 'owl', 'frog', 'duck', 'bee']);
-const VALID_CERT_THEMES = new Set(['rose', 'star', 'crown', 'garden']);
+const VALID_CERT_THEMES = new Set([
+  'rose', 'star', 'crown', 'garden',
+  'melon', 'twins', 'shark', 'panda', 'sprout',
+]);
 const VALID_GAMES_BY_TOPIC = new Map([
   ['numbers', new Set(['num-count-garden', 'num-fill-jar', 'num-compare', 'num-find-group', 'num-more-less-one'])],
   ['split_merge', new Set(['sm-share-cakes', 'sm-magic-merge', 'sm-number-house', 'sm-five-fingers', 'sm-hidden-box'])],
@@ -37,6 +40,16 @@ const THEME_MAP = {
   measurement: 'garden',
   time_daily: 'star',
   patterns: 'crown',
+  superheroes: 'twins',
+  touch_arcade: 'melon',
+  english_babilala: 'melon',
+  animals_nature: 'shark',
+  eq_memory: 'panda',
+  vietnamese_abc: 'sprout',
+  colors_world: 'sprout',
+  mouse_typing: 'twins',
+  touch_puzzle_memory: 'star',
+  story_habits: 'panda',
 };
 
 const encoder = new TextEncoder();

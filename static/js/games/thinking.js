@@ -8,7 +8,7 @@
  */
 
 import { renderIconSvg, renderShapeSvg, SHAPE_COLORS } from '../svg-art.js';
-import { shuffle, buildTwoChoice } from './engine.js';
+import { shuffle, buildTwoChoice, pickDistinctItems } from './engine.js';
 
 export function buildThinkingRounds(gameId) {
   switch (gameId) {
@@ -37,6 +37,7 @@ function buildOddOneOut() {
       groupHtml: `${renderIconSvg('apple', 52)}${renderIconSvg('banana', 52)}${renderIconSvg('strawberry', 52)}`,
       odd: { visual: renderIconSvg('car', 86), label: 'Xe ô tô', speak: 'xe ô tô' },
       same: { visual: renderIconSvg('orange', 86), label: 'Quả cam', speak: 'quả cam' },
+      extra: [{ visual: renderIconSvg('banana', 86), label: 'Quả chuối', speak: 'quả chuối' }, { visual: renderIconSvg('grape', 86), label: 'Chùm nho', speak: 'chùm nho' }],
     },
     {
       prompt: 'Khung trên là các bạn BIẾT BAY trên bầu trời. Bạn nào bên dưới KHÔNG BIẾT BAY?',
@@ -45,6 +46,7 @@ function buildOddOneOut() {
       groupHtml: `${renderIconSvg('butterfly', 52)}${renderIconSvg('bee', 52)}${renderIconSvg('owl', 52)}`,
       odd: { visual: renderIconSvg('fish', 86), label: 'Chú cá vàng', speak: 'chú cá vàng' },
       same: { visual: renderIconSvg('butterfly', 86), label: 'Bạn bướm', speak: 'bạn bướm' },
+      extra: [{ visual: renderIconSvg('bee', 86), label: 'Bạn ong', speak: 'bạn ong' }, { visual: renderIconSvg('owl', 86), label: 'Bạn cú mèo', speak: 'bạn cú mèo' }],
     },
     {
       prompt: 'Khung trên toàn là hình MÀU ĐỎ. Hình nào bên dưới có MÀU KHÁC?',
@@ -53,6 +55,10 @@ function buildOddOneOut() {
       groupHtml: `${renderShapeSvg('circle', 'red', 52)}${renderShapeSvg('square', 'red', 52)}${renderShapeSvg('star', 'red', 52)}`,
       odd: { visual: renderShapeSvg('circle', 'blue', 86, { cute: true }), label: 'Tròn xanh dương', speak: 'hình tròn xanh dương' },
       same: { visual: renderShapeSvg('heart', 'red', 86, { cute: true }), label: 'Trái tim đỏ', speak: 'trái tim đỏ' },
+      extra: [
+        { visual: renderShapeSvg('square', 'red', 86, { cute: true }), label: 'Hình vuông đỏ', speak: 'hình vuông đỏ' },
+        { visual: renderShapeSvg('star', 'red', 86, { cute: true }), label: 'Ngôi sao đỏ', speak: 'ngôi sao đỏ' },
+      ],
     },
     {
       prompt: 'Khung trên toàn là HÌNH VUÔNG. Hình nào bên dưới KHÔNG PHẢI hình vuông?',
@@ -60,7 +66,11 @@ function buildOddOneOut() {
       explain: 'Chuẩn luôn! Hình tròn khác với nhóm hình vuông!',
       groupHtml: `${renderShapeSvg('square', 'yellow', 52)}${renderShapeSvg('square', 'green', 52)}${renderShapeSvg('square', 'purple', 52)}`,
       odd: { visual: renderShapeSvg('circle', 'orange', 86, { cute: true }), label: 'Hình tròn', speak: 'hình tròn' },
-      same: { visual: renderShapeSvg('square', 'blue', 86, { cute: true }), label: 'Hình vuông', speak: 'hình vuông' },
+      same: { visual: renderShapeSvg('square', 'blue', 86, { cute: true }), label: 'Vuông xanh dương', speak: 'hình vuông xanh dương' },
+      extra: [
+        { visual: renderShapeSvg('square', 'green', 86, { cute: true }), label: 'Vuông xanh lá', speak: 'hình vuông xanh lá' },
+        { visual: renderShapeSvg('square', 'red', 86, { cute: true }), label: 'Vuông đỏ', speak: 'hình vuông đỏ' },
+      ],
     },
     {
       prompt: 'Khung trên là các bạn ĐỘNG VẬT. Hình nào bên dưới KHÔNG PHẢI động vật?',
@@ -69,12 +79,14 @@ function buildOddOneOut() {
       groupHtml: `${renderIconSvg('bear', 52)}${renderIconSvg('bunny', 52)}${renderIconSvg('fox', 52)}`,
       odd: { visual: renderIconSvg('train', 86), label: 'Đoàn tàu', speak: 'đoàn tàu' },
       same: { visual: renderIconSvg('cat', 86), label: 'Mèo Cam', speak: 'bạn mèo cam' },
+      extra: [{ visual: renderIconSvg('frog', 86), label: 'Ếch xanh', speak: 'bạn ếch xanh' }, { visual: renderIconSvg('duck', 86), label: 'Vịt vàng', speak: 'bạn vịt vàng' }],
     },
   ]);
 
   return bank.map((q) => {
-    const pair = buildTwoChoice(q.odd, q.same);
+    const pair = buildTwoChoice(q.odd, q.same, q.extra);
     return {
+      quadPrompt: q.prompt.replace(/Trong 2 hình/g, 'Trong các hình'),
       prompt: q.prompt,
       speakPrompt: q.prompt,
       hint: q.hint,
@@ -95,6 +107,7 @@ function buildSortBaskets() {
       hint: 'Hình tròn không có cạnh thẳng, bỏ vào giỏ Hình Tròn nha con!',
       good: { visual: renderShapeSvg('circle', 'blue', 76), label: 'Giỏ Hình Tròn', speak: 'giỏ hình tròn' },
       bad: { visual: renderShapeSvg('square', 'orange', 76), label: 'Giỏ Hình Vuông', speak: 'giỏ hình vuông' },
+      extra: [{ visual: renderShapeSvg('triangle', 'green', 76), label: 'Giỏ Tam Giác', speak: 'giỏ hình tam giác' }, { visual: renderShapeSvg('star', 'yellow', 76), label: 'Giỏ Ngôi Sao', speak: 'giỏ ngôi sao' }],
     },
     {
       itemSvg: renderIconSvg('strawberry', 78),
@@ -103,6 +116,7 @@ function buildSortBaskets() {
       hint: 'Dâu tây là loại quả ăn được, bỏ vào giỏ Trái Cây nha bé!',
       good: { visual: renderIconSvg('apple', 76), label: 'Giỏ Trái Cây', speak: 'giỏ trái cây' },
       bad: { visual: renderIconSvg('car', 76), label: 'Giỏ Xe Cộ', speak: 'giỏ xe cộ' },
+      extra: [{ visual: renderIconSvg('bear', 76), label: 'Giỏ Con Vật', speak: 'giỏ con vật' }, { visual: renderIconSvg('drum', 76), label: 'Giỏ Nhạc Cụ', speak: 'giỏ nhạc cụ' }],
     },
     {
       itemSvg: renderIconSvg('bunny', 78),
@@ -111,14 +125,16 @@ function buildSortBaskets() {
       hint: 'Thỏ Ngọc là bạn động vật dễ thương đó con!',
       good: { visual: renderIconSvg('bear', 76), label: 'Nhà Động Vật', speak: 'nhà động vật' },
       bad: { visual: renderIconSvg('cupcake', 76), label: 'Giỏ Bánh Kẹo', speak: 'giỏ bánh kẹo' },
+      extra: [{ visual: renderIconSvg('car', 76), label: 'Giỏ Xe Cộ', speak: 'giỏ xe cộ' }, { visual: renderIconSvg('leaf', 76), label: 'Giỏ Cây Lá', speak: 'giỏ cây lá' }],
     },
     {
       itemSvg: renderShapeSvg('star', 'blue', 78, { cute: true }),
       itemName: 'Ngôi sao xanh dương',
       prompt: 'Phân loại theo MÀU SẮC: Ngôi sao xanh dương vào giỏ màu nào?',
       hint: 'Ngôi sao có màu xanh dương giống giỏ Màu Xanh Dương đó bé!',
-      good: { visual: renderShapeSvg('heart', 'blue', 76), label: 'Giỏ Màu Xanh', speak: 'giỏ màu xanh dương' },
+      good: { visual: renderShapeSvg('heart', 'blue', 76), label: 'Giỏ Màu Xanh Dương', speak: 'giỏ màu xanh dương' },
       bad: { visual: renderShapeSvg('heart', 'red', 76), label: 'Giỏ Màu Đỏ', speak: 'giỏ màu đỏ' },
+      extra: [{ visual: renderShapeSvg('heart', 'yellow', 76), label: 'Giỏ Màu Vàng', speak: 'giỏ màu vàng' }, { visual: renderShapeSvg('heart', 'purple', 76), label: 'Giỏ Màu Tím', speak: 'giỏ màu tím' }],
     },
     {
       itemSvg: renderIconSvg('train', 78),
@@ -127,11 +143,12 @@ function buildSortBaskets() {
       hint: 'Đoàn tàu dùng để chở khách đi lại, thuộc nhóm Phương Tiện nhé!',
       good: { visual: renderIconSvg('car', 76), label: 'Nhóm Phương Tiện', speak: 'nhóm phương tiện' },
       bad: { visual: renderIconSvg('rose', 76), label: 'Nhóm Hoa Lá', speak: 'nhóm hoa lá' },
+      extra: [{ visual: renderIconSvg('cat', 76), label: 'Nhóm Con Vật', speak: 'nhóm con vật' }, { visual: renderIconSvg('apple', 76), label: 'Nhóm Trái Cây', speak: 'nhóm trái cây' }],
     },
   ]);
 
   return items.map((it) => {
-    const pair = buildTwoChoice(it.good, it.bad);
+    const pair = buildTwoChoice(it.good, it.bad, it.extra);
     return {
       prompt: it.prompt,
       speakPrompt: it.prompt,
@@ -172,12 +189,27 @@ function buildClueDetective() {
         visual: renderShapeSvg(wrongShape.key, wrongCol, 94, { cute: true }),
         label: `${wrongShape.name} ${SHAPE_COLORS[wrongCol].name}`,
         speak: `${wrongShape.name} màu ${SHAPE_COLORS[wrongCol].name}`,
-      }
+      },
+      (() => {
+        const combos = [];
+        for (const s2 of shapes) for (const c2 of colors) {
+          const sameShape = s2.key === sh.key;
+          const sameCol = c2 === col;
+          // Chỉ đúng MỘT dấu hiệu -> đáp án sai nhưng hợp lý
+          if (sameShape !== sameCol) combos.push({ s2, c2 });
+        }
+        return pickDistinctItems(combos, [`${wrongShape.key}-${wrongCol}`], 2, (x) => `${x.s2.key}-${x.c2}`).map(({ s2, c2 }) => ({
+          visual: renderShapeSvg(s2.key, c2, 94, { cute: true }),
+          label: `${s2.name} ${SHAPE_COLORS[c2].name}`,
+          speak: `${s2.name} màu ${SHAPE_COLORS[c2].name}`,
+        }));
+      })()
     );
 
     return {
       prompt: `Thám tử nhí tìm giúp Cô Trang: ${sh.name.toUpperCase()} màu ${SHAPE_COLORS[col].name.toUpperCase()}!`,
       speakPrompt: `Con nghe hai dấu hiệu nhé... vừa là ${sh.name}, vừa có màu ${SHAPE_COLORS[col].name}. Là hình bên nào nhỉ?`,
+      quadSpeakPrompt: `Con nghe hai dấu hiệu nhé... vừa là ${sh.name}, vừa có màu ${SHAPE_COLORS[col].name}. Là hình nào nhỉ?`,
       hint: `Kiểm tra đủ hai điều: đúng ${sh.name.toLowerCase()} và đúng màu ${SHAPE_COLORS[col].name} nha con!`,
       correctExplain: `Siêu thám tử của cô Trang! Đúng là ${sh.name.toLowerCase()} màu ${SHAPE_COLORS[col].name}!`,
       questionHtml: `
@@ -214,7 +246,12 @@ function buildShadowMatch() {
         visual: renderShapeSvg(alt.key, 'red', 92, { silhouette: true }),
         label: 'Bóng này',
         speak: '',
-      }
+      },
+      pickDistinctItems(shapes, [sh.key, alt.key], 2, (x) => x.key).map((o) => ({
+        visual: renderShapeSvg(o.key, 'red', 92, { silhouette: true }),
+        label: 'Bóng',
+        speak: '',
+      }))
     );
     pair.leftChoice.label = 'Bóng bên Trái';
     pair.rightChoice.label = 'Bóng bên Phải';
@@ -222,6 +259,7 @@ function buildShadowMatch() {
     return {
       prompt: 'Bé nghiêng đầu chọn chiếc BÓNG ĐEN giống hệt hình mẫu ở trên nhé!',
       speakPrompt: `Con nhìn đường viền của ${sh.name} ở trên rồi chọn chiếc bóng đen giống hệt bên trái hay bên phải nhé!`,
+      quadSpeakPrompt: `Con nhìn đường viền của ${sh.name} ở trên rồi chạm vào chiếc bóng đen giống hệt nhé!`,
       hint: `Hình mẫu là ${sh.name.toLowerCase()}, chiếc bóng cũng có đúng hình dáng đó nha con!`,
       correctExplain: `Mắt bé tinh quá! Đúng là chiếc bóng của ${sh.name.toLowerCase()} rồi!`,
       questionHtml: `<div style="background:#FFF9E6;border:3px solid #FAD564;border-radius:22px;padding:12px 26px;">${renderShapeSvg(sh.key, colors[i], 82, { cute: true })}</div>`,
@@ -239,6 +277,7 @@ function buildLogicPairs() {
       hint: 'Ong vàng hút mật từ bông hoa thơm đó con!',
       good: { visual: renderIconSvg('rose', 86), label: 'Bông hoa hồng', speak: 'bông hoa hồng' },
       bad: { visual: renderIconSvg('car', 86), label: 'Xe ô tô', speak: 'xe ô tô' },
+      extra: [{ visual: renderIconSvg('train', 86), label: 'Đoàn tàu', speak: 'đoàn tàu' }, { visual: renderIconSvg('drum', 86), label: 'Cái trống', speak: 'cái trống' }],
     },
     {
       cue: { svg: renderIconSvg('trophy', 80), name: 'Vô địch Toán Nhí' },
@@ -246,6 +285,7 @@ function buildLogicPairs() {
       hint: 'Vương miện vàng đi cùng chiếc cúp vô địch thật oai đó bé!',
       good: { visual: renderIconSvg('crown', 86), label: 'Vương miện vàng', speak: 'vương miện vàng' },
       bad: { visual: renderIconSvg('banana', 86), label: 'Quả chuối', speak: 'quả chuối' },
+      extra: [{ visual: renderIconSvg('frog', 86), label: 'Bạn ếch', speak: 'bạn ếch' }, { visual: renderIconSvg('umbrella', 86), label: 'Chiếc ô', speak: 'chiếc ô' }],
     },
     {
       cue: { svg: renderIconSvg('rocket', 80), name: 'Tên Lửa Bay Cao' },
@@ -253,6 +293,7 @@ function buildLogicPairs() {
       hint: 'Ngôi sao lấp lánh ở trên bầu trời cao cùng tên lửa đó con!',
       good: { visual: renderIconSvg('star_gold', 86), label: 'Ngôi sao trên trời', speak: 'ngôi sao' },
       bad: { visual: renderIconSvg('fish', 86), label: 'Chú cá dưới nước', speak: 'chú cá vàng' },
+      extra: [{ visual: renderIconSvg('carrot', 86), label: 'Củ cà rốt', speak: 'củ cà rốt' }, { visual: renderIconSvg('car', 86), label: 'Xe ô tô', speak: 'xe ô tô' }],
     },
     {
       cue: { svg: renderIconSvg('cupcake', 80), name: 'Tiệc Sinh Nhật' },
@@ -260,6 +301,7 @@ function buildLogicPairs() {
       hint: 'Những quả bóng bay đầy màu sắc rất hợp với tiệc sinh nhật đó con!',
       good: { visual: renderIconSvg('balloon', 86), label: 'Bóng bay rực rỡ', speak: 'bóng bay' },
       bad: { visual: renderIconSvg('frog', 86), label: 'Bạn ếch xanh', speak: 'bạn ếch xanh' },
+      extra: [{ visual: renderIconSvg('toothbrush', 86), label: 'Bàn chải', speak: 'bàn chải đánh răng' }, { visual: renderIconSvg('leaf', 86), label: 'Chiếc lá', speak: 'chiếc lá' }],
     },
     {
       cue: { svg: renderIconSvg('sun', 80), name: 'Mặt Trời Sau Cơn Mưa' },
@@ -267,11 +309,12 @@ function buildLogicPairs() {
       hint: 'Cầu vồng bảy sắc lung linh hiện ra sau cơn mưa có nắng đó bé!',
       good: { visual: renderIconSvg('rainbow', 86), label: 'Cầu vồng bảy sắc', speak: 'cầu vồng' },
       bad: { visual: renderIconSvg('train', 86), label: 'Đoàn tàu hỏa', speak: 'đoàn tàu' },
+      extra: [{ visual: renderIconSvg('cupcake', 86), label: 'Bánh kem', speak: 'bánh kem' }, { visual: renderIconSvg('bed', 86), label: 'Chiếc giường', speak: 'chiếc giường' }],
     },
   ]);
 
   return pairs.map((p) => {
-    const pair = buildTwoChoice(p.good, p.bad);
+    const pair = buildTwoChoice(p.good, p.bad, p.extra);
     return {
       prompt: p.prompt,
       speakPrompt: p.prompt,

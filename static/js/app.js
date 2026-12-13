@@ -7,7 +7,7 @@
  */
 
 import { api } from './api.js';
-import { BGM_TRACKS, sound, SPEED_STEPS, VOICE_PERSONAS } from './audio.js';
+import { BGM_TRACKS, EN_ACCENTS, sound, SPEED_STEPS, VOICE_PERSONAS } from './audio.js';
 import {
   ALL_GAMES,
   AVATARS,
@@ -33,8 +33,9 @@ import {
   renderIconSvg,
   renderTeacherSvg,
 } from './svg-art.js';
-import { TEACHER_NAME, TEACHER_SIGNATURE } from './coach-lines.js';
+import { TEACHER_NAME, TEACHER_SIGNATURE, enSay } from './coach-lines.js';
 import { GameSessionRunner } from './games/engine.js';
+import { QuadChoiceRunner } from './games/quad_runner.js';
 import { TouchArcadeRunner } from './games/touch_arcade.js';
 import { PRO_KINDS } from './games/touch_common.js';
 import { buildNumberGameRounds } from './games/numbers.js';
@@ -295,6 +296,7 @@ async function selectChild(childId, targetView = 'hub') {
 
 function navigate(nextView, extra = {}) {
   stopRunner();
+  closeUpNextOverlay();
   if (extra.topicId) {
     state.selectedTopicId = extra.topicId;
     state.topicDiffFilter = 'all';
@@ -330,14 +332,231 @@ function buildRoundsForGame(gameId, childAge) {
   }
 }
 
+/* ==================== Đang chơi & Tự chuyển sang trò tiếp theo ==================== */
+
+const STORAGE_AUTO_NEXT = 'ctk_auto_next';
+const STORAGE_NOW_PLAYING = 'ctk_now_playing_v1';
+const AUTO_NEXT_SEC = 6;
+const AUTO_NEXT_CERT_SEC = 10;
+
+function isAutoNextOn() {
+  try {
+    return localStorage.getItem(STORAGE_AUTO_NEXT) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function setAutoNext(on) {
+  try {
+    localStorage.setItem(STORAGE_AUTO_NEXT, on ? '1' : '0');
+  } catch {}
+  return !!on;
+}
+
+function sortTopicGames(topic) {
+  return [...(topic?.games || [])].sort((a, b) => a.stage - b.stage);
+}
+
+/** Danh sách phát = thứ tự trò trong thế giới (theo bộ lọc mức độ đang chọn); hết thế giới thì sang thế giới kế tiếp. */
+function getPlaylistInfo(gameId) {
+  const game = getGameById(gameId);
+  if (!game) return null;
+  const topic = getTopicById(game.topicId);
+  const sorted = sortTopicGames(topic);
+  let list =
+    state.topicDiffFilter === 'all' ? sorted : sorted.filter((g) => g.difficultyKey === state.topicDiffFilter);
+  let index = list.findIndex((g) => g.id === game.id);
+  if (index < 0) {
+    list = sorted;
+    index = list.findIndex((g) => g.id === game.id);
+  }
+  let next = list[index + 1] || null;
+  let nextTopic = next ? topic : null;
+  if (!next) {
+    const tIdx = TOPICS.findIndex((t) => t.id === topic.id);
+    for (let k = 1; k < TOPICS.length; k++) {
+      const t = TOPICS[(tIdx + k) % TOPICS.length];
+      const first = sortTopicGames(t)[0];
+      if (first && first.id !== game.id) {
+        next = first;
+        nextTopic = t;
+        break;
+      }
+    }
+  }
+  return { game, topic, index: Math.max(0, index), total: list.length, next, nextTopic };
+}
+
+function readNowPlayingStore() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_NOW_PLAYING) || '{}');
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function getNowPlaying(childId) {
+  if (childId == null) return null;
+  const entry = readNowPlayingStore()[String(childId)];
+  if (!entry || !getGameById(entry.gameId)) return null;
+  return entry;
+}
+
+function setNowPlaying(childId, gameId, status = 'playing') {
+  if (childId == null || !getGameById(gameId)) return;
+  const store = readNowPlayingStore();
+  store[String(childId)] = { gameId, status, ts: Date.now() };
+  try {
+    localStorage.setItem(STORAGE_NOW_PLAYING, JSON.stringify(store));
+  } catch {}
+}
+
+let upNextTimer = null;
+let pendingAutoStart = false;
+
+/** Mở trò tiếp theo và vào thẳng chế độ chơi bé đã chọn lần trước. */
+function startNextGame(gameId) {
+  pendingAutoStart = true;
+  startGame(gameId);
+}
+
+function closeUpNextOverlay() {
+  if (upNextTimer) {
+    clearInterval(upNextTimer);
+    upNextTimer = null;
+  }
+  const el = document.getElementById('up-next-overlay');
+  if (el) el.remove();
+}
+
+/** Bảng "Trò tiếp theo" sau khi bé chơi xong: đếm ngược rồi tự mở trò mới (bấm "Ở lại" để dừng). */
+function openUpNextOverlay({ doneGame, next, nextTopic, seconds = AUTO_NEXT_SEC, summary = '', onGo, onStay }) {
+  closeUpNextOverlay();
+  if (!next) return;
+  const wrap = document.createElement('div');
+  wrap.id = 'up-next-overlay';
+  wrap.className = 'up-next-overlay';
+  const sameWorld = nextTopic && doneGame && nextTopic.id === doneGame.topicId;
+  wrap.innerHTML = `
+    <div class="up-next-card anim-pop" role="dialog" aria-modal="true" aria-label="Trò chơi tiếp theo">
+      <div class="up-next-done">🎉 Bé đã chơi xong <strong>${escapeHtml(doneGame?.title || '')}</strong>!</div>
+      ${summary ? `<div class="up-next-summary">${escapeHtml(summary)}</div>` : ''}
+      <div class="up-next-next">
+        <div class="up-next-art" style="background:${next.bg || '#F0F9FF'};">${renderIconSvg(next.art, 64)}</div>
+        <div style="min-width:0;">
+          <div class="up-next-label">⏭️ Trò tiếp theo${sameWorld ? '' : ` • Thế giới mới: ${escapeHtml(nextTopic?.title || '')}`}</div>
+          <div class="up-next-title">${escapeHtml(next.title)}</div>
+          <div class="up-next-sub">${escapeHtml(next.shortDesc || '')}</div>
+        </div>
+      </div>
+      ${
+        seconds > 0
+          ? `<div class="up-next-countdown"><div class="up-next-bar"><span id="up-next-fill" style="animation-duration:${seconds}s;"></span></div>
+              <span>Tự mở sau <strong id="up-next-sec">${seconds}</strong> giây</span></div>`
+          : ''
+      }
+      <div class="up-next-actions">
+        <button type="button" class="btn btn-success" id="up-next-go">▶ Chơi ngay</button>
+        <button type="button" class="btn btn-ghost" id="up-next-stay">✋ Ở lại</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(wrap);
+
+  const go = () => {
+    closeUpNextOverlay();
+    onGo?.();
+  };
+  wrap.querySelector('#up-next-go').addEventListener('click', () => {
+    sound.playTap();
+    go();
+  });
+  wrap.querySelector('#up-next-stay').addEventListener('click', () => {
+    sound.playTap();
+    closeUpNextOverlay();
+    onStay?.();
+  });
+
+  if (seconds > 0) {
+    let left = seconds;
+    upNextTimer = setInterval(() => {
+      // Đang giờ nghỉ mắt thì tạm dừng đếm ngược
+      if (screenTime.breakOpen) return;
+      left -= 1;
+      const secEl = document.getElementById('up-next-sec');
+      if (secEl) secEl.textContent = String(Math.max(0, left));
+      if (left <= 0) go();
+    }, 1000);
+  }
+}
+
+function renderNowPlayingBar(info) {
+  if (!info) return '';
+  const on = isAutoNextOn();
+  return `
+    <div class="container now-playing-wrap">
+      <div class="now-playing-bar" style="--np-color:${info.topic.color || '#0EA5E9'};">
+        <span class="np-live"><span class="np-dot"></span>Đang chơi</span>
+        <div class="np-main">
+          <strong class="np-title">${escapeHtml(info.game.title)}</strong>
+          <span class="np-meta">${escapeHtml(info.topic.title)} • Trò ${info.index + 1}/${info.total}</span>
+        </div>
+        ${
+          info.next
+            ? `<span class="np-next" title="${escapeHtml(info.next.title)}">⏭️ Tiếp theo: <strong>${escapeHtml(info.next.title)}</strong></span>`
+            : ''
+        }
+        <div class="np-actions">
+          <button type="button" class="audio-toggle ${on ? 'is-on' : ''}" id="np-auto-toggle" aria-pressed="${on}">🔁 Tự chuyển: ${on ? 'BẬT' : 'TẮT'}</button>
+          ${info.next ? `<button type="button" class="btn btn-ghost btn-sm" id="np-skip-next">Trò tiếp ⏭️</button>` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderHubNowPlayingHtml(child) {
+  const np = getNowPlaying(child?.id);
+  if (!np) return '';
+  const info = getPlaylistInfo(np.gameId);
+  if (!info) return '';
+  const isNext = np.status === 'next';
+  return `
+    <section class="hub-now-playing anim-pop" style="--np-color:${info.topic.color || '#0EA5E9'};">
+      <div class="hub-np-art" style="background:${info.game.bg || '#F0F9FF'};">${renderIconSvg(info.game.art, 58)}</div>
+      <div class="hub-np-body">
+        <span class="np-live"><span class="np-dot"></span>${isNext ? 'Chơi tiếp' : 'Đang chơi'}</span>
+        <h3>${escapeHtml(info.game.title)}</h3>
+        <div class="np-meta">${escapeHtml(info.topic.title)} • Trò ${info.index + 1}/${info.total}${
+          info.next ? ` • Sau đó: ${escapeHtml(info.next.title)}` : ''
+        }</div>
+      </div>
+      <div class="hub-np-actions">
+        <button type="button" class="btn btn-success" data-play-game="${info.game.id}" id="hub-np-continue">▶ ${isNext ? 'Chơi trò này' : 'Chơi tiếp'}</button>
+        <button type="button" class="audio-toggle ${isAutoNextOn() ? 'is-on' : ''}" id="hub-np-auto">🔁 Tự chuyển: ${isAutoNextOn() ? 'BẬT' : 'TẮT'}</button>
+      </div>
+    </section>
+  `;
+}
+
 async function startGame(gameId) {
   const game = getGameById(gameId);
-  if (!game) return;
-  if (!(await verifyAccessOrLock())) return;
+  if (!game) {
+    pendingAutoStart = false;
+    return;
+  }
+  if (!(await verifyAccessOrLock())) {
+    pendingAutoStart = false;
+    return;
+  }
+  closeUpNextOverlay();
   sound.unlockFromGesture();
   state.selectedTopicId = game.topicId;
   state.activeGameId = game.id;
   state.view = 'play';
+  setNowPlaying(getActiveChild()?.id, game.id, 'playing');
   renderApp();
 }
 
@@ -716,8 +935,8 @@ function renderLanding(root) {
             </div>
             <div class="pillar-card">
               <div style="font-size:1.75rem;">📷</div>
-              <h4>Camera 4:3 Nghiêng Đầu</h4>
-              <p>Khung camera 4:3 rộng rõ chống nhầm khi bé xoay đầu, 112 trò chơi 2 đáp án không chạm máy.</p>
+              <h4>Camera Nghiêng Đầu &amp; 4 Đáp Án</h4>
+              <p>Bé 2–3 tuổi nghiêng đầu chọn 1 trong 2 đáp án không chạm máy; bé 4–5 tuổi chạm chọn 1 trong 4 đáp án để tư duy sâu hơn.</p>
             </div>
             <div class="pillar-card">
               <div style="font-size:1.75rem;">🏅</div>
@@ -1266,7 +1485,7 @@ function renderHubView(root) {
         <div>
           <h1>${escapeHtml(tName)} chào ${escapeHtml(child.name)} (${child.age} tuổi)! Khám phá ${ALL_GAMES.length} trò chơi chuẩn Bộ GD&amp;ĐT! 🌸</h1>
           <p style="opacity:0.95;font-weight:700;">
-            ${escapeHtml(child.class_name)} • ${touchCount} trò cảm ứng iPad/iPhone &amp; Chuột/Phím PC/Mac + ${ALL_GAMES.length - touchCount} trò Camera nghiêng đầu • Học an toàn ${stLim.sessionMin} phút/lần!
+            ${escapeHtml(child.class_name)} • ${touchCount} trò cảm ứng iPad/iPhone &amp; Chuột/Phím PC/Mac + ${ALL_GAMES.length - touchCount} trò ${Number(child.age) >= 4 ? 'chọn 4 đáp án' : 'Camera nghiêng đầu'} • Học an toàn ${stLim.sessionMin} phút/lần!
           </p>
           <div class="kid-stats-row">
             <button type="button" class="points-rank-pill" id="hub-open-points-btn" title="Xem bảng điểm thưởng & điểm danh hàng ngày">
@@ -1283,6 +1502,8 @@ function renderHubView(root) {
           <button type="button" class="btn btn-ghost btn-sm" id="hub-match-age-btn" style="background:rgba(255,255,255,0.92);">✨ Đúng tuổi bé (${child.age}t)</button>
         </div>
       </section>
+
+      ${renderHubNowPlayingHtml(child)}
 
       <!-- 5 MOET Curriculum Domain Tabs (Chuẩn Bộ GD&ĐT) -->
       <section class="moet-domain-section">
@@ -1470,6 +1691,13 @@ function renderHubView(root) {
   root.querySelector('#hub-open-safety-btn')?.addEventListener('click', () => {
     sound.playTap();
     screenTime.openSafetyGuideModal(child, showToast);
+  });
+
+  root.querySelector('#hub-np-auto')?.addEventListener('click', (e) => {
+    sound.playTap();
+    const on = setAutoNext(!isAutoNextOn());
+    e.currentTarget.classList.toggle('is-on', on);
+    e.currentTarget.textContent = `🔁 Tự chuyển: ${on ? 'BẬT' : 'TẮT'}`;
   });
 
   root.querySelector('#hub-open-rewards')?.addEventListener('click', () => {
@@ -1704,6 +1932,28 @@ function renderPlayView(root) {
   bindTopbarEvents(root);
 
   const mount = root.querySelector('#game-mount-point');
+  const playInfo = getPlaylistInfo(game.id);
+  mount.insertAdjacentHTML('beforebegin', renderNowPlayingBar(playInfo));
+
+  root.querySelector('#np-auto-toggle')?.addEventListener('click', (e) => {
+    sound.playTap();
+    const on = setAutoNext(!isAutoNextOn());
+    e.currentTarget.classList.toggle('is-on', on);
+    e.currentTarget.setAttribute('aria-pressed', String(on));
+    e.currentTarget.textContent = `🔁 Tự chuyển: ${on ? 'BẬT' : 'TẮT'}`;
+    showToast(on ? '🔁 Chơi xong sẽ tự chuyển sang trò tiếp theo' : '✋ Đã tắt tự chuyển trò', 'info');
+  });
+  root.querySelector('#np-skip-next')?.addEventListener('click', () => {
+    sound.playTap();
+    if (playInfo?.next) startNextGame(playInfo.next.id);
+  });
+
+  const goNextGame = () => {
+    if (playInfo?.next) startNextGame(playInfo.next.id);
+    else navigate('topic', { topicId: topic.id });
+  };
+  const autoStart = pendingAutoStart;
+  pendingAutoStart = false;
 
   const handleComplete = async ({ playId, score, total, firstTryCorrect, durationSec }) => {
     try {
@@ -1731,6 +1981,8 @@ function renderPlayView(root) {
       await loadChildDashboard(child.id);
       if (state.view !== 'play' || state.runner !== runner) return;
       const latestChild = getActiveChild() || child;
+      const autoNext = isAutoNextOn() && !!playInfo?.next;
+      if (playInfo?.next) setNowPlaying(latestChild.id, playInfo.next.id, 'next');
 
       if (res.certificate) {
         openCertificateModal({
@@ -1743,6 +1995,20 @@ function renderPlayView(root) {
           onUpdated: () => loadChildDashboard(latestChild.id),
           onPlayAgain: () => startGame(game.id),
           onBackToTopic: () => navigate('topic', { topicId: topic.id }),
+          nextGameTitle: playInfo?.next?.title || '',
+          onPlayNext: playInfo?.next ? () => startNextGame(playInfo.next.id) : null,
+          autoNextSec: autoNext ? AUTO_NEXT_CERT_SEC : 0,
+        });
+      } else if (playInfo?.next) {
+        sound.playTap();
+        openUpNextOverlay({
+          doneGame: game,
+          next: playInfo.next,
+          nextTopic: playInfo.nextTopic,
+          seconds: autoNext ? AUTO_NEXT_SEC : 0,
+          summary: `⭐ +${res.stars_earned} sao${res.points_earned ? ` • +${res.points_earned} điểm thưởng` : ''}`,
+          onGo: goNextGame,
+          onStay: () => navigate('topic', { topicId: topic.id }),
         });
       } else {
         showToast(
@@ -1803,12 +2069,15 @@ function renderPlayView(root) {
     );
   } else {
     const rounds = buildRoundsForGame(game.id, child.age);
+    // Bé 2–3 tuổi: camera nghiêng đầu 2 đáp án • Bé 4–5 tuổi: bỏ camera, chạm chọn 1 trong 4 đáp án
+    const RunnerClass = Number(child.age) >= 4 ? QuadChoiceRunner : GameSessionRunner;
     startLoadedRunner(
-      new GameSessionRunner(mount, {
+      new RunnerClass(mount, {
         game,
         topic,
         child,
         rounds,
+        autoStart,
         onExit: () => navigate('topic', { topicId: topic.id }),
         onComplete: handleComplete,
       })
@@ -2106,6 +2375,22 @@ async function openVoiceSettingsModal() {
           </div>
         </div>
 
+        <!-- Giọng đọc từ tiếng Anh: Anh-Mỹ / Anh-Anh -->
+        <div class="en-accent-panel" style="margin:14px 0;padding:12px 14px;border-radius:16px;background:#F0F9FF;border:2px solid #BAE6FD;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="min-width:0;">
+              <strong style="font-size:0.95rem;color:var(--ink-900);">🗣️ Giọng đọc từ tiếng Anh</strong>
+              <div style="font-size:0.8rem;color:var(--ink-500);font-weight:700;">Từ tiếng Anh trong trò chơi (apple, red, hello…) được đọc bằng giọng bản xứ, không đọc kiểu tiếng Việt.</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              ${EN_ACCENTS.map(
+                (a) => `
+                <button type="button" class="audio-toggle ${sound.getEnAccent() === a.id ? 'is-on' : ''}" data-en-accent="${a.id}">${a.flag} ${escapeHtml(a.name)}</button>`
+              ).join('')}
+            </div>
+          </div>
+        </div>
+
         <!-- 5 Kids BGM Tracks + Continuous Volume Slider -->
         <div class="bgm-studio-panel">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
@@ -2230,6 +2515,18 @@ async function openVoiceSettingsModal() {
     const r = Number(rateInput.value);
     sound.setRateForPersona(sound.personaId, r);
     syncSpeedUi(sound.personaId);
+  });
+
+  modalRoot.querySelectorAll('[data-en-accent]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.unlockFromGesture();
+      const acc = sound.setEnAccent(btn.dataset.enAccent);
+      modalRoot.querySelectorAll('[data-en-accent]').forEach((b) => b.classList.toggle('is-on', b.dataset.enAccent === acc));
+      sound.speakScript(
+        `Quả táo tiếng Anh là ${enSay('apple')}. Cầu vồng là ${enSay('rainbow')}. ${enSay('Hello! Thank you!')}`,
+        { force: true, gentle: false }
+      );
+    });
   });
 
   modalRoot.querySelectorAll('[data-bgm-track]').forEach((btn) => {

@@ -9,7 +9,7 @@
 
 import { numberToWordVN } from '../coach-lines.js';
 import { renderSizedProp, renderGlassSvg, renderSeesawSvg, renderIconSvg } from '../svg-art.js';
-import { shuffle, buildTwoChoice } from './engine.js';
+import { shuffle, buildTwoChoice, pickDistinctNumbers, pickDistinctItems } from './engine.js';
 
 export function buildMeasurementRounds(gameId) {
   switch (gameId) {
@@ -33,6 +33,7 @@ function buildCompareSize() {
   const bank = shuffle([
     {
       prompt: 'Bé nhìn 2 bạn Hươu Cao Cổ! Bạn bên nào CAO hơn nhé?',
+      quad: 'Bé nhìn các bạn Hươu Cao Cổ! Bạn nào CAO nhất nhé?',
       hint: 'Bạn hươu cao hơn có cái cổ vươn cao lên trời đó con!',
       kind: 'giraffe',
       good: { scale: 0.96, color: '#FFD04C', label: 'Hươu cao' },
@@ -40,6 +41,7 @@ function buildCompareSize() {
     },
     {
       prompt: 'Cây thông bên nào THẤP hơn nhỉ bé ơi?',
+      quad: 'Cây thông nào THẤP nhất nhỉ bé ơi?',
       hint: 'Con tìm cây thông nhỏ xinh thấp hơn nha!',
       kind: 'tree',
       good: { scale: 0.25, color: '#28C77B', label: 'Cây thấp' },
@@ -47,6 +49,7 @@ function buildCompareSize() {
     },
     {
       prompt: 'Chiếc bút chì bên nào DÀI hơn?',
+      quad: 'Chiếc bút chì nào DÀI nhất?',
       hint: 'So sánh chiều ngang của hai chiếc bút chì xem bên nào dài hơn nhé!',
       kind: 'pencil',
       good: { scale: 0.96, color: '#FFB800', label: 'Bút dài' },
@@ -54,6 +57,7 @@ function buildCompareSize() {
     },
     {
       prompt: 'Quả bóng bên nào TO hơn?',
+      quad: 'Quả bóng nào TO nhất?',
       hint: 'Quả bóng to hơn tròn lớn hơn hẳn quả bóng nhỏ đó con!',
       kind: 'ball',
       good: { scale: 0.96, color: '#2E9BFF', label: 'Bóng to' },
@@ -61,6 +65,7 @@ function buildCompareSize() {
     },
     {
       prompt: 'Bạn Gấu Nâu bên nào NHỎ hơn?',
+      quad: 'Bạn Gấu Nâu nào NHỎ nhất?',
       hint: 'Tìm bạn Gấu Em nhỏ nhắn hơn bạn Gấu Bố nhé!',
       kind: 'bear',
       good: { scale: 0.2, color: '#B5723F', label: 'Gấu nhỏ' },
@@ -79,12 +84,20 @@ function buildCompareSize() {
         visual: `<div style="display:flex;align-items:flex-end;justify-content:center;min-height:142px;">${renderSizedProp(q.kind, q.bad.scale, q.bad.color)}</div>`,
         label: '',
         speak: '',
-      }
+      },
+      // Đáp án phụ: luôn nằm giữa -> đáp án đúng vẫn là cao/dài/to NHẤT (hoặc thấp/ngắn/nhỏ NHẤT)
+      (q.good.scale > q.bad.scale ? [0.5, 0.68] : [0.5, 0.72]).map((sc) => ({
+        visual: `<div style="display:flex;align-items:flex-end;justify-content:center;min-height:142px;">${renderSizedProp(q.kind, sc, q.bad.color)}</div>`,
+        label: '',
+        speak: '',
+      }))
     );
     pair.leftChoice.label = 'Bên Trái';
     pair.rightChoice.label = 'Bên Phải';
 
     return {
+      quadPrompt: q.quad,
+      quadSpeakPrompt: q.quad,
       prompt: q.prompt,
       speakPrompt: q.prompt,
       hint: q.hint,
@@ -112,9 +125,12 @@ function buildOrderSize() {
   return cases.map((c) => {
     const goodScales = c.dir === 'asc' ? [0.16, 0.56, 1.0] : [1.0, 0.56, 0.16];
     const badScales = c.dir === 'asc' ? [0.98, 0.18, 0.62] : [0.22, 0.98, 0.56];
+    // Đáp án phụ: hàng xếp ngược chiều + một hàng lộn xộn khác
+    const extraRows = c.dir === 'asc' ? [[1.0, 0.56, 0.16], [0.56, 0.16, 1.0]] : [[0.16, 0.56, 1.0], [0.56, 1.0, 0.16]];
     const pair = buildTwoChoice(
       { visual: rowOf(c.kind, goodScales, c.color), label: 'Hàng này', speak: '' },
-      { visual: rowOf(c.kind, badScales, c.color), label: 'Hàng này', speak: '' }
+      { visual: rowOf(c.kind, badScales, c.color), label: 'Hàng này', speak: '' },
+      extraRows.map((sc) => ({ visual: rowOf(c.kind, sc, c.color), label: 'Hàng', speak: '' }))
     );
     pair.leftChoice.label = 'Hàng bên Trái';
     pair.rightChoice.label = 'Hàng bên Phải';
@@ -160,7 +176,12 @@ function buildMeasureBlocks() {
         visual: `<div style="font-family:var(--font-display);font-size:4rem;font-weight:800;color:var(--orange-500);">${wrong}</div>`,
         label: `${wrong} khối vuông`,
         speak: `${numberToWordVN(wrong)} khối vuông`,
-      }
+      },
+      pickDistinctNumbers([len, wrong], 2, 1, 9, len).map((n, i) => ({
+        visual: `<div style="font-family:var(--font-display);font-size:4rem;font-weight:800;color:${i ? 'var(--plum-500)' : '#0EA5E9'};">${n}</div>`,
+        label: `${n} khối vuông`,
+        speak: `${numberToWordVN(n)} khối vuông`,
+      }))
     );
 
     return {
@@ -245,7 +266,28 @@ function buildHeavyLight() {
 
     // Keep left card matching left side of seesaw, right card matching right side!
     const correctSide = r.askHeavy ? r.heavySide : r.heavySide === 'left' ? 'right' : 'left';
+    const LIGHT_POOL = [
+      { icon: 'butterfly', name: 'Bạn Bướm Xanh' },
+      { icon: 'bee', name: 'Bạn Ong Vàng' },
+      { icon: 'rose', name: 'Bông Hoa Hồng' },
+      { icon: 'strawberry', name: 'Quả Dâu Tây' },
+      { icon: 'leaf', name: 'Chiếc Lá' },
+    ];
+    const HEAVY_POOL = [
+      { icon: 'car', name: 'Xe Ô Tô' },
+      { icon: 'train', name: 'Đoàn Tàu' },
+      { icon: 'elephant', name: 'Bạn Voi' },
+      { icon: 'whale', name: 'Cá Voi' },
+      { icon: 'bear', name: 'Bạn Gấu Nâu' },
+    ];
+    const extraChoices = pickDistinctItems(r.askHeavy ? LIGHT_POOL : HEAVY_POOL, [r.leftIcon, r.rightIcon], 2, (x) => x.icon).map(
+      (x) => ({ visual: renderIconSvg(x.icon, 82), label: x.name, speak: x.name })
+    );
     return {
+      extraChoices,
+      quadPrompt: r.askHeavy
+        ? 'Nhìn chiếc bập bênh kìa! Bạn nào trên bập bênh NẶNG hơn nên làm bập bênh nghiêng xuống thấp?'
+        : 'Nhìn chiếc bập bênh kìa! Bạn nào trên bập bênh NHẸ hơn nên được nâng bổng lên cao?',
       prompt: r.askHeavy
         ? 'Nhìn chiếc bập bênh kìa! Bạn nào NẶNG hơn nên làm bập bênh nghiêng xuống thấp?'
         : 'Nhìn chiếc bập bênh kìa! Bạn nào NHẸ hơn nên được nâng bổng lên cao?',
@@ -274,23 +316,26 @@ function buildHeavyLight() {
 
 /** 4.5 Cốc Nào Đầy Hơn – Vơi Hơn? */
 function buildFullEmpty() {
+  // extra: 2 cốc phụ luôn VƠI hơn cốc đúng (hỏi đầy nhất) hoặc ĐẦY hơn cốc đúng (hỏi vơi nhất)
   const qs = shuffle([
-    { askFull: true, a: 'full', b: 'low', prompt: 'Cốc nước bên nào ĐẦY hơn bé nhỉ?' },
-    { askFull: false, a: 'low', b: 'full', prompt: 'Cốc nước bên nào VƠI (ít nước) hơn?' },
-    { askFull: true, a: 'full', b: 'half', prompt: 'Bé chọn cốc nước ĐẦY hơn cho bạn Thỏ uống nhé!' },
-    { askFull: false, a: 'low', b: 'half', prompt: 'Cốc nước nào có ÍT nước (vơi) hơn?' },
-    { askFull: true, a: 'half', b: 'low', prompt: 'Trong hai cốc này, cốc bên nào NHIỀU nước hơn?' },
+    { askFull: true, a: 'full', b: 'low', extra: ['half', 'quarter'], prompt: 'Cốc nước bên nào ĐẦY hơn bé nhỉ?' },
+    { askFull: false, a: 'low', b: 'full', extra: ['half', 'most'], prompt: 'Cốc nước bên nào VƠI (ít nước) hơn?' },
+    { askFull: true, a: 'full', b: 'half', extra: ['quarter', 'low'], prompt: 'Bé chọn cốc nước ĐẦY hơn cho bạn Thỏ uống nhé!' },
+    { askFull: false, a: 'low', b: 'half', extra: ['most', 'full'], prompt: 'Cốc nước nào có ÍT nước (vơi) hơn?' },
+    { askFull: true, a: 'half', b: 'low', extra: ['quarter', 'empty'], prompt: 'Trong hai cốc này, cốc bên nào NHIỀU nước hơn?' },
   ]);
 
   return qs.map((q) => {
     const pair = buildTwoChoice(
       { visual: renderGlassSvg(q.a, 108), label: '', speak: '' },
-      { visual: renderGlassSvg(q.b, 108), label: '', speak: '' }
+      { visual: renderGlassSvg(q.b, 108), label: '', speak: '' },
+      q.extra.map((lv) => ({ visual: renderGlassSvg(lv, 108), label: 'Cốc', speak: '' }))
     );
     pair.leftChoice.label = 'Cốc bên Trái';
     pair.rightChoice.label = 'Cốc bên Phải';
 
     return {
+      quadPrompt: q.askFull ? 'Cốc nước nào ĐẦY (nhiều nước) nhất bé nhỉ?' : 'Cốc nước nào VƠI (ít nước) nhất bé nhỉ?',
       prompt: q.prompt,
       speakPrompt: q.prompt,
       hint: q.askFull

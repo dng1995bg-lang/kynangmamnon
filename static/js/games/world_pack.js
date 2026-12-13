@@ -5,7 +5,7 @@
  */
 
 import { sound } from '../audio.js';
-import { numberToWordVN } from '../coach-lines.js';
+import { enSay, numberToWordVN } from '../coach-lines.js';
 import {
   renderAnalogClock,
   renderHandFingersSvg,
@@ -14,7 +14,23 @@ import {
   renderSizedProp,
   SHAPE_COLORS,
 } from '../svg-art.js';
-import { buildTwoChoice, pickRandom, randomInt, shuffle } from './engine.js';
+import { buildTwoChoice, pickRandom, randomInt, shuffle, pickDistinctNumbers, pickDistinctItems } from './engine.js';
+
+/* ---- Đáp án phụ cho chế độ 4 đáp án (bé 4–5 tuổi) ---- */
+const EXTRA_BADGE_STYLES = [
+  ['#0EA5E9', '#F0F9FF', '#7DD3FC'],
+  ['#16A34A', '#F0FDF4', '#86EFAC'],
+  ['#9333EA', '#FAF5FF', '#D8B4FE'],
+  ['#EA580C', '#FFF7ED', '#FDBA74'],
+];
+function extraBadge(text, i, size = '3.6rem') {
+  const [c, bg, b] = EXTRA_BADGE_STYLES[i % EXTRA_BADGE_STYLES.length];
+  return bigBadge(String(text), c, bg, b, size);
+}
+function extraNumbers(exclude, lo, hi, near, mk) {
+  return pickDistinctNumbers(exclude, 2, lo, hi, near).map((n, i) => mk(n, i));
+}
+const EMOTION_LABELS = { happy: 'Vui vẻ', sad: 'Buồn bã', surprised: 'Ngạc nhiên', angry: 'Tức giận' };
 
 const ITEM_NAMES = {
   capybara: 'bạn Capybara Cam',
@@ -139,7 +155,15 @@ function buildHeroCount(game) {
         </div>`,
         label: `Số ${wrong} (${numberToWordVN(wrong)})`,
         speak: `số ${numberToWordVN(wrong)}`,
-      }
+      },
+      extraNumbers([target, wrong], 1, Math.max(max, 5), target, (n, i) => ({
+        visual: `<div style="display:flex;flex-direction:column;align-items:center;">
+          <div style="font-family:var(--font-display);font-size:4.1rem;font-weight:800;color:${EXTRA_BADGE_STYLES[i + 1][0]};line-height:1;">${n}</div>
+          ${max <= 5 ? numberDots(n, EXTRA_BADGE_STYLES[i + 1][0]) : ''}
+        </div>`,
+        label: `Số ${n} (${numberToWordVN(n)})`,
+        speak: `số ${numberToWordVN(n)}`,
+      }))
     );
 
     if (p.useFingers) {
@@ -189,7 +213,12 @@ function buildNumberSeq(game) {
           visual: `<div style="display:flex;flex-direction:column;align-items:center;">${bigBadge(String(wrong), '#E11D48', '#FFE4E6', '#FDA4AF', '3.9rem')}${numberDots(wrong, '#E11D48')}</div>`,
           label: `Số ${wrong}`,
           speak: `số ${numberToWordVN(wrong)}`,
-        }
+        },
+        extraNumbers([n, wrong], min, Math.max(max, min + 4), n, (v, i) => ({
+          visual: `<div style="display:flex;flex-direction:column;align-items:center;">${extraBadge(v, i, '3.9rem')}${numberDots(v, EXTRA_BADGE_STYLES[i][0])}</div>`,
+          label: `Số ${v}`,
+          speak: `số ${numberToWordVN(v)}`,
+        }))
       );
       return {
         prompt: `Bé nghiêng đầu chọn đúng Số ${n} (${numberToWordVN(n)}) giúp Capybara nhé!`,
@@ -210,7 +239,8 @@ function buildNumberSeq(game) {
         : `${bigBadge('?', '#E11D48', '#FFF1F2', '#FDA4AF', '2.8rem')}<span style="font-size:1.8rem;font-weight:900;color:#64748B;">➔</span>${bigBadge(String(n), '#1E293B', '#FFF', '#CBD5E1', '2.8rem')}`;
       const pair = buildTwoChoice(
         { visual: bigBadge(String(ans), '#059669', '#ECFDF5', '#6EE7B7', '3.6rem'), label: `Số ${ans}`, speak: `số ${numberToWordVN(ans)}` },
-        { visual: bigBadge(String(wrong), '#7C3AED', '#F5F3FF', '#C4B5FD', '3.6rem'), label: `Số ${wrong}`, speak: `số ${numberToWordVN(wrong)}` }
+        { visual: bigBadge(String(wrong), '#7C3AED', '#F5F3FF', '#C4B5FD', '3.6rem'), label: `Số ${wrong}`, speak: `số ${numberToWordVN(wrong)}` },
+        extraNumbers([ans, wrong], Math.max(0, n - 3), n + 3, ans, (v, i) => ({ visual: extraBadge(v, i), label: `Số ${v}`, speak: `số ${numberToWordVN(v)}` }))
       );
       return {
         prompt: askAfter ? `Số nào đứng LIỀN SAU số ${n}?` : `Số nào đứng LIỀN TRƯỚC số ${n}?`,
@@ -229,7 +259,8 @@ function buildNumberSeq(game) {
     const wrong = pickWrongNumber(mid, 1, 10);
     const pair = buildTwoChoice(
       { visual: bigBadge(String(mid), '#2563EB', '#EFF6FF', '#93C5FD', '3.6rem'), label: `Toa số ${mid}`, speak: `toa số ${numberToWordVN(mid)}` },
-      { visual: bigBadge(String(wrong), '#DB2777', '#FDF2F8', '#F9A8D4', '3.6rem'), label: `Toa số ${wrong}`, speak: `toa số ${numberToWordVN(wrong)}` }
+      { visual: bigBadge(String(wrong), '#DB2777', '#FDF2F8', '#F9A8D4', '3.6rem'), label: `Toa số ${wrong}`, speak: `toa số ${numberToWordVN(wrong)}` },
+      extraNumbers([mid, wrong], 1, 10, mid, (v, i) => ({ visual: extraBadge(v, i), label: `Toa số ${v}`, speak: `toa số ${numberToWordVN(v)}` }))
     );
     return {
       prompt: `Toa tàu bị thiếu số nào giữa ${mid - 1} và ${mid + 1}?`,
@@ -271,7 +302,8 @@ function buildMathOp(game) {
         .join('');
       const pair = buildTwoChoice(
         { visual: bigBadge(`+${need}`, '#059669', '#ECFDF5', '#6EE7B7', '3.5rem'), label: `Thêm ${need} năng lượng`, speak: `thêm ${numberToWordVN(need)}` },
-        { visual: bigBadge(`+${wrong}`, '#E11D48', '#FFF1F2', '#FDA4AF', '3.5rem'), label: `Thêm ${wrong} năng lượng`, speak: `thêm ${numberToWordVN(wrong)}` }
+        { visual: bigBadge(`+${wrong}`, '#E11D48', '#FFF1F2', '#FDA4AF', '3.5rem'), label: `Thêm ${wrong} năng lượng`, speak: `thêm ${numberToWordVN(wrong)}` },
+        extraNumbers([need, wrong], 1, 6, need, (v, i) => ({ visual: extraBadge(`+${v}`, i, '3.5rem'), label: `Thêm ${v} năng lượng`, speak: `thêm ${numberToWordVN(v)}` }))
       );
       rounds.push({
         prompt: `Pin Siêu Nhân có ${have} tia sét. Cần nạp thêm mấy tia để đủ 10?`,
@@ -295,7 +327,8 @@ function buildMathOp(game) {
         .join('');
       const pair = buildTwoChoice(
         { visual: bigBadge(String(left), '#EA580C', '#FFF7ED', '#FDBA74', '3.6rem'), label: `Còn ${left} quả cam`, speak: `còn ${numberToWordVN(left)} quả` },
-        { visual: bigBadge(String(wrong), '#6366F1', '#EEF2FF', '#A5B4FC', '3.6rem'), label: `Còn ${wrong} quả cam`, speak: `còn ${numberToWordVN(wrong)} quả` }
+        { visual: bigBadge(String(wrong), '#6366F1', '#EEF2FF', '#A5B4FC', '3.6rem'), label: `Còn ${wrong} quả cam`, speak: `còn ${numberToWordVN(wrong)} quả` },
+        extraNumbers([left, wrong], 1, 9, left, (v, i) => ({ visual: extraBadge(v, i), label: `Còn ${v} quả cam`, speak: `còn ${numberToWordVN(v)} quả` }))
       );
       rounds.push({
         prompt: `Capybara có ${start} quả cam, ăn mất ${eat} quả. Còn lại mấy quả?`,
@@ -312,7 +345,8 @@ function buildMathOp(game) {
       const wrong = pickWrongNumber(diff, 1, 5);
       const pair = buildTwoChoice(
         { visual: bigBadge(`+${diff}`, '#7C3AED', '#F5F3FF', '#C4B5FD', '3.5rem'), label: `Thêm ${diff} ngôi sao`, speak: `thêm ${numberToWordVN(diff)}` },
-        { visual: bigBadge(`+${wrong}`, '#0284C7', '#E0F2FE', '#7DD3FC', '3.5rem'), label: `Thêm ${wrong} ngôi sao`, speak: `thêm ${numberToWordVN(wrong)}` }
+        { visual: bigBadge(`+${wrong}`, '#0284C7', '#E0F2FE', '#7DD3FC', '3.5rem'), label: `Thêm ${wrong} ngôi sao`, speak: `thêm ${numberToWordVN(wrong)}` },
+        extraNumbers([diff, wrong], 1, 6, diff, (v, i) => ({ visual: extraBadge(`+${v}`, i + 1, '3.5rem'), label: `Thêm ${v} ngôi sao`, speak: `thêm ${numberToWordVN(v)}` }))
       );
       rounds.push({
         prompt: `Giỏ Trái có ${target} sao, Giỏ Phải có ${less} sao. Thêm mấy sao để 2 giỏ bằng nhau?`,
@@ -337,7 +371,8 @@ function buildMathOp(game) {
       const hero = op === 'hero_energy' ? 'hero-ice' : 'hero-flash';
       const pair = buildTwoChoice(
         { visual: bigBadge(String(sum), '#059669', '#ECFDF5', '#6EE7B7', '3.6rem'), label: `Tất cả ${sum}`, speak: `${numberToWordVN(sum)}` },
-        { visual: bigBadge(String(wrong), '#DB2777', '#FDF2F8', '#F9A8D4', '3.6rem'), label: `Tất cả ${wrong}`, speak: `${numberToWordVN(wrong)}` }
+        { visual: bigBadge(String(wrong), '#DB2777', '#FDF2F8', '#F9A8D4', '3.6rem'), label: `Tất cả ${wrong}`, speak: `${numberToWordVN(wrong)}` },
+        extraNumbers([sum, wrong], 2, maxSum + 2, sum, (v, i) => ({ visual: extraBadge(v, i), label: `Tất cả ${v}`, speak: `${numberToWordVN(v)}` }))
       );
       rounds.push({
         prompt: `${a} cộng thêm ${b} bằng mấy năng lượng Siêu Nhân nhỉ?`,
@@ -398,9 +433,16 @@ function buildCompareScale(game) {
           visual: renderTower(askTall ? shortCount : tallCount, '#FF9F1C'),
           label: `Tháp ${askTall ? shortCount : tallCount} khối`,
           speak: `tháp ${numberToWordVN(askTall ? shortCount : tallCount)} khối`,
-        }
+        },
+        (askTall
+          ? pickDistinctNumbers([tallCount, shortCount], 2, 1, tallCount - 1)
+          : pickDistinctNumbers([tallCount, shortCount], 2, shortCount + 1, 8)
+        ).map((n, k) => ({ visual: renderTower(n, k ? '#A78BFA' : '#38BDF8'), label: `Tháp ${n} khối`, speak: `tháp ${numberToWordVN(n)} khối` }))
       );
       rounds.push({
+        quadPrompt: askTall ? 'Tháp khối nào CAO NHẤT cho Siêu Nhân đứng gác?' : 'Tháp khối nào THẤP NHẤT nhỉ?',
+        quadSpeakPrompt: askTall ? 'Bé nhìn các tòa tháp khối và chạm chọn tháp CAO nhất nhé!' : 'Bé nhìn các tòa tháp khối và chạm chọn tháp THẤP nhất nhé!',
+        quadSuperlative: true,
         prompt: askTall ? 'Tháp khối nào CAO HƠN cho Siêu Nhân đứng gác?' : 'Tháp khối nào THẤP HƠN nhỉ?',
         speakPrompt: askTall ? 'Bé nhìn hai tòa tháp khối và nghiêng đầu chọn tháp CAO hơn nhé!' : 'Bé nhìn hai tòa tháp khối và nghiêng đầu chọn tháp THẤP hơn nhé!',
         hint: `Bé so chiều cao đỉnh hai tháp là thấy ngay tháp nào ${askTall ? 'cao hơn' : 'thấp hơn'} nha!`,
@@ -414,7 +456,8 @@ function buildCompareScale(game) {
       const askTallest = i % 2 === 0;
       const pair = buildTwoChoice(
         { visual: renderIconSvg(askTallest ? tall.id : small.id, 78), label: askTallest ? tall.name : small.name, speak: askTallest ? tall.name : small.name },
-        { visual: renderIconSvg(askTallest ? small.id : tall.id, 78), label: askTallest ? small.name : tall.name, speak: askTallest ? small.name : tall.name }
+        { visual: renderIconSvg(askTallest ? small.id : tall.id, 78), label: askTallest ? small.name : tall.name, speak: askTallest ? small.name : tall.name },
+        [mid, ...pickDistinctItems(heroes, trio.map((h) => h.id), 1, (h) => h.id)].map((h) => ({ visual: renderIconSvg(h.id, 78), label: h.name, speak: h.name }))
       );
       rounds.push({
         prompt: `${tall.name} cao hơn ${mid.name}, ${mid.name} cao hơn ${small.name}. Ai ${askTallest ? 'CAO NHẤT' : 'THẤP NHẤT'}?`,
@@ -436,9 +479,17 @@ function buildCompareScale(game) {
       const askTall = i % 2 === 0;
       const pair = buildTwoChoice(
         { visual: `<div style="height:106px;display:flex;align-items:flex-end;justify-content:center;">${renderIconSvg(h1.id, askTall ? 98 : 50)}</div>`, label: h1.name, speak: h1.name },
-        { visual: `<div style="height:106px;display:flex;align-items:flex-end;justify-content:center;">${renderIconSvg(h2.id, askTall ? 50 : 98)}</div>`, label: h2.name, speak: h2.name }
+        { visual: `<div style="height:106px;display:flex;align-items:flex-end;justify-content:center;">${renderIconSvg(h2.id, askTall ? 50 : 98)}</div>`, label: h2.name, speak: h2.name },
+        pickDistinctItems(heroes, [h1.id, h2.id], 2, (h) => h.id).map((h, k) => ({
+          visual: `<div style="height:106px;display:flex;align-items:flex-end;justify-content:center;">${renderIconSvg(h.id, askTall ? [64, 78][k] : [70, 84][k])}</div>`,
+          label: h.name,
+          speak: h.name,
+        }))
       );
       rounds.push({
+        quadPrompt: askTall ? 'Bạn nào đang đứng CAO TO NHẤT nhỉ?' : 'Bạn nào đang NHỎ XINH NHẤT nhỉ?',
+        quadSpeakPrompt: askTall ? 'Bé nhìn các bạn bên dưới và chạm chọn bạn CAO TO nhất nhé!' : 'Bé nhìn các bạn bên dưới và chạm chọn bạn NHỎ XINH nhất nhé!',
+        quadSuperlative: true,
         prompt: askTall ? 'Bạn nào đang đứng CAO TO HƠN nhỉ?' : 'Bạn nào đang NHỎ XINH HƠN nhỉ?',
         speakPrompt: askTall ? 'Bé nhìn hai bạn bên dưới và nghiêng đầu chọn bạn CAO TO hơn nhé!' : 'Bé nhìn hai bạn bên dưới và nghiêng đầu chọn bạn NHỎ XINH hơn nhé!',
         hint: `Bé nhìn kích thước hai hình, ${h1.name} là bạn ${askTall ? 'to cao hơn' : 'nhỏ hơn'} đó!`,
@@ -478,7 +529,12 @@ function buildShapeLogic(game) {
     if (mode === 'identify_shape') {
       const pair = buildTwoChoice(
         { visual: renderShapeSvg(target.key, colA, 86, { cute: true }), label: target.name, speak: target.name },
-        { visual: renderShapeSvg(other.key, colB, 86, { cute: true }), label: other.name, speak: other.name }
+        { visual: renderShapeSvg(other.key, colB, 86, { cute: true }), label: other.name, speak: other.name },
+        pickDistinctItems(SHAPE_DEFS, [target.key, other.key], 2, (x) => x.key).map((x, k) => ({
+          visual: renderShapeSvg(x.key, COLOR_KEYS[(i + 3 + k) % COLOR_KEYS.length], 86, { cute: true }),
+          label: x.name,
+          speak: x.name,
+        }))
       );
       rounds.push({
         prompt: `Bé nghiêng đầu chọn ${target.name.toUpperCase()} giúp Thỏ Mây Bông nhé!`,
@@ -491,7 +547,12 @@ function buildShapeLogic(game) {
     } else if (mode === 'hero_shield') {
       const pair = buildTwoChoice(
         { visual: renderShapeSvg(target.key, colA, 82, { cute: true }), label: `Khiên ${target.name}`, speak: `khiên ${target.name}` },
-        { visual: renderShapeSvg(other.key, colA, 82, { cute: true }), label: `Khiên ${other.name}`, speak: `khiên ${other.name}` }
+        { visual: renderShapeSvg(other.key, colA, 82, { cute: true }), label: `Khiên ${other.name}`, speak: `khiên ${other.name}` },
+        pickDistinctItems(SHAPE_DEFS, [target.key, other.key], 2, (x) => x.key).map((x) => ({
+          visual: renderShapeSvg(x.key, colA, 82, { cute: true }),
+          label: `Khiên ${x.name}`,
+          speak: `khiên ${x.name}`,
+        }))
       );
       rounds.push({
         prompt: `Khung khiên của Siêu Nhân khớp với hình nào nhỉ?`,
@@ -507,7 +568,11 @@ function buildShapeLogic(game) {
         `<div style="width:42px;height:84px;overflow:hidden;border-left:3px dashed #38BDF8;display:inline-flex;align-items:center;"><div style="margin-left:-42px;">${renderShapeSvg(sh, col, 84, { cute: false })}</div></div>`;
       const pair = buildTwoChoice(
         { visual: makeRightHalf(target.key, colA), label: 'Nửa này khớp!', speak: 'nửa khớp' },
-        { visual: makeRightHalf(other.key, colB), label: 'Nửa này', speak: 'nửa còn lại' }
+        { visual: makeRightHalf(other.key, colB), label: 'Nửa này', speak: 'nửa còn lại' },
+        [
+          { visual: makeRightHalf(pickDistinctItems(SHAPE_DEFS, [target.key, other.key], 1, (x) => x.key)[0].key, colA), label: 'Nửa', speak: '' },
+          { visual: makeRightHalf(target.key, colB === colA ? COLOR_KEYS[(i + 4) % COLOR_KEYS.length] : colB), label: 'Nửa', speak: '' },
+        ]
       );
       pair.leftChoice.label = 'Nửa bên Trái';
       pair.rightChoice.label = 'Nửa bên Phải';
@@ -531,7 +596,8 @@ function buildShapeLogic(game) {
       ]);
       const pair = buildTwoChoice(
         { visual: bigBadge(String(targetCount), SHAPE_COLORS[colA].stroke, '#FFF', SHAPE_COLORS[colA].fill, '3.6rem'), label: `${targetCount} hình ${SHAPE_COLORS[colA].name}`, speak: `${numberToWordVN(targetCount)} hình` },
-        { visual: bigBadge(String(wrong), '#475569', '#F8FAFC', '#CBD5E1', '3.6rem'), label: `${wrong} hình`, speak: `${numberToWordVN(wrong)} hình` }
+        { visual: bigBadge(String(wrong), '#475569', '#F8FAFC', '#CBD5E1', '3.6rem'), label: `${wrong} hình`, speak: `${numberToWordVN(wrong)} hình` },
+        extraNumbers([targetCount, wrong], 1, 9, targetCount, (v, k) => ({ visual: extraBadge(v, k), label: `${v} hình`, speak: `${numberToWordVN(v)} hình` }))
       );
       rounds.push({
         prompt: `Chỉ đếm các hình MÀU ${SHAPE_COLORS[colA].name.toUpperCase()} thôi nhé! Có mấy hình?`,
@@ -548,7 +614,12 @@ function buildShapeLogic(game) {
       const deg = [90, 180, 270][i % 3];
       const pair = buildTwoChoice(
         { visual: `<div style="transform:rotate(${deg}deg);display:inline-flex;">${renderShapeSvg(sh, colA, 82, { cute: false })}</div>`, label: 'Giống hệt (đã xoay)', speak: 'hình giống hệt' },
-        { visual: `<div style="transform:rotate(${deg}deg);display:inline-flex;">${renderShapeSvg(shWrong, colA, 82, { cute: false })}</div>`, label: 'Hình khác', speak: 'hình còn lại' }
+        { visual: `<div style="transform:rotate(${deg}deg);display:inline-flex;">${renderShapeSvg(shWrong, colA, 82, { cute: false })}</div>`, label: 'Hình khác', speak: 'hình còn lại' },
+        rotShapes.filter((x) => x !== sh && x !== shWrong).map((x) => ({
+          visual: `<div style="transform:rotate(${deg}deg);display:inline-flex;">${renderShapeSvg(x, colA, 82, { cute: false })}</div>`,
+          label: 'Hình',
+          speak: '',
+        }))
       );
       pair.leftChoice.label = 'Hình bên Trái';
       pair.rightChoice.label = 'Hình bên Phải';
@@ -575,7 +646,12 @@ function buildShapeLogic(game) {
         </div>`;
       const pair = buildTwoChoice(
         { visual: makeBuddy(b, badgeGood, '#FF5DA2'), label: 'Bạn song sinh giống hệt', speak: 'bạn giống hệt' },
-        { visual: makeBuddy(b, badgeBad, '#FF5DA2'), label: 'Bạn khác huy hiệu', speak: 'bạn còn lại' }
+        { visual: makeBuddy(b, badgeBad, '#FF5DA2'), label: 'Bạn khác huy hiệu', speak: 'bạn còn lại' },
+        pickDistinctItems(['apple', 'leaf', 'fish', 'carrot', 'heart', 'orange', 'crown', 'moon', 'sun'], [badgeGood, badgeBad], 2).map((bk) => ({
+          visual: makeBuddy(b, bk, '#FF5DA2'),
+          label: 'Bạn',
+          speak: '',
+        }))
       );
       pair.leftChoice.label = 'Bạn bên Trái';
       pair.rightChoice.label = 'Bạn bên Phải';
@@ -614,7 +690,8 @@ function buildPatternSudoku(game) {
       const wrong = askSecondA ? b : a;
       const pair = buildTwoChoice(
         { visual: renderIconSvg(ans, 78), label: ITEM_NAMES[ans] || 'Bạn này', speak: ITEM_NAMES[ans] || 'bạn này' },
-        { visual: renderIconSvg(wrong, 78), label: ITEM_NAMES[wrong] || 'Bạn kia', speak: ITEM_NAMES[wrong] || 'bạn kia' }
+        { visual: renderIconSvg(wrong, 78), label: ITEM_NAMES[wrong] || 'Bạn kia', speak: ITEM_NAMES[wrong] || 'bạn kia' },
+        pickDistinctItems(heroPool, [a, b], 2).map((k) => ({ visual: renderIconSvg(k, 78), label: ITEM_NAMES[k] || 'Bạn nhỏ', speak: ITEM_NAMES[k] || 'bạn nhỏ' }))
       );
       rounds.push({
         prompt: `Vòng cổ quy luật A-A-B-B! Ô dấu hỏi tiếp theo là bạn nào nhỉ?`,
@@ -632,10 +709,16 @@ function buildPatternSudoku(game) {
       const sizes = nextBig ? [56, 30, 56, 30] : [30, 56, 30, 56];
       const pair = buildTwoChoice(
         { visual: `<div style="height:92px;display:grid;place-items:center;">${renderIconSvg(a, nextBig ? 86 : 42)}</div>`, label: nextBig ? 'Bạn TO' : 'Bạn NHỎ', speak: nextBig ? 'bạn to' : 'bạn nhỏ' },
-        { visual: `<div style="height:92px;display:grid;place-items:center;">${renderIconSvg(a, nextBig ? 42 : 86)}</div>`, label: nextBig ? 'Bạn NHỎ' : 'Bạn TO', speak: nextBig ? 'bạn nhỏ' : 'bạn to' }
+        { visual: `<div style="height:92px;display:grid;place-items:center;">${renderIconSvg(a, nextBig ? 42 : 86)}</div>`, label: nextBig ? 'Bạn NHỎ' : 'Bạn TO', speak: nextBig ? 'bạn nhỏ' : 'bạn to' },
+        pickDistinctItems(heroPool, [a], 2).map((k, j) => {
+          const big = j === 0 ? nextBig : !nextBig;
+          return { visual: `<div style="height:92px;display:grid;place-items:center;">${renderIconSvg(k, big ? 86 : 42)}</div>`, label: big ? 'Bạn TO' : 'Bạn NHỎ', speak: big ? 'bạn to' : 'bạn nhỏ' };
+        })
       );
       rounds.push({
         prompt: `Sóng kích thước TO – NHỎ xen kẽ! Tiếp theo là bạn TO hay NHỎ?`,
+        quadPrompt: `Sóng kích thước TO – NHỎ xen kẽ! Bạn nào đứng tiếp theo? (đúng bạn, đúng kích thước)`,
+        quadSpeakPrompt: `Nhìn hàng bạn xếp xen kẽ to, nhỏ, to, nhỏ kìa! Bạn nào đứng ở ô dấu hỏi tiếp theo nhỉ? Nhớ chọn đúng bạn và đúng kích thước nhé!`,
         speakPrompt: `Nhìn hàng bạn xếp xen kẽ to, nhỏ, to, nhỏ kìa! Ô dấu hỏi tiếp theo là bạn to hay bạn nhỏ nhỉ?`,
         hint: `Nhớ đọc nhịp: ${nextBig ? 'To, nhỏ, to, nhỏ... rồi đến TO!' : 'Nhỏ, to, nhỏ, to... rồi đến NHỎ!'}`,
         correctExplain: `Chuẩn nhịp luôn! Tiếp theo đúng là bạn ${nextBig ? 'TO' : 'NHỎ'}!`,
@@ -649,7 +732,8 @@ function buildPatternSudoku(game) {
       // 2x2 Latin square: [a, b] / [b, ?] -> a
       const pair = buildTwoChoice(
         { visual: renderIconSvg(a, 78), label: ITEM_NAMES[a] || 'Siêu nhân này', speak: ITEM_NAMES[a] || 'bạn này' },
-        { visual: renderIconSvg(b, 78), label: ITEM_NAMES[b] || 'Siêu nhân kia', speak: ITEM_NAMES[b] || 'bạn kia' }
+        { visual: renderIconSvg(b, 78), label: ITEM_NAMES[b] || 'Siêu nhân kia', speak: ITEM_NAMES[b] || 'bạn kia' },
+        pickDistinctItems(heroPool, [a, b], 2).map((k) => ({ visual: renderIconSvg(k, 78), label: ITEM_NAMES[k] || 'Bạn nhỏ', speak: ITEM_NAMES[k] || 'bạn nhỏ' }))
       );
       rounds.push({
         prompt: `Sudoku 2×2 Siêu Nhân: mỗi hàng & mỗi cột phải có đủ 2 bạn khác nhau!`,
@@ -675,7 +759,8 @@ function buildPatternSudoku(game) {
       const wrong = askA ? nB : nA;
       const pair = buildTwoChoice(
         { visual: bigBadge(String(ans), '#7C3AED', '#F5F3FF', '#C4B5FD', '3.5rem'), label: `Mật mã ${ans}`, speak: `mật mã số ${numberToWordVN(ans)}` },
-        { visual: bigBadge(String(wrong), '#EA580C', '#FFF7ED', '#FDBA74', '3.5rem'), label: `Mật mã ${wrong}`, speak: `mật mã số ${numberToWordVN(wrong)}` }
+        { visual: bigBadge(String(wrong), '#EA580C', '#FFF7ED', '#FDBA74', '3.5rem'), label: `Mật mã ${wrong}`, speak: `mật mã số ${numberToWordVN(wrong)}` },
+        extraNumbers([nA, nB], 1, 9, ans, (v, k) => ({ visual: extraBadge(v, k, '3.5rem'), label: `Mật mã ${v}`, speak: `mật mã số ${numberToWordVN(v)}` }))
       );
       rounds.push({
         prompt: `Giải mật mã mở rương kho báu! Hình bên dưới ứng với số mấy?`,
@@ -778,7 +863,13 @@ function buildVietAbc(game) {
       const wrongCh = pickRandom(allChars.filter((c) => c !== item.ch));
       const pair = buildTwoChoice(
         { visual: bigBadge(item.ch, '#DB2777', '#FDF2F8', '#F9A8D4', '3.8rem'), label: `Chữ ${item.ch}`, speak: item.speak },
-        { visual: bigBadge(wrongCh, '#2563EB', '#EFF6FF', '#93C5FD', '3.8rem'), label: `Chữ ${wrongCh}`, speak: `chữ ${wrongCh}` }
+        { visual: bigBadge(wrongCh, '#2563EB', '#EFF6FF', '#93C5FD', '3.8rem'), label: `Chữ ${wrongCh}`, speak: `chữ ${wrongCh}` },
+        (() => {
+          const sameGroup = pickDistinctItems(allChars, [item.ch, wrongCh], 1);
+          const allVi = [...new Set(Object.values(VI_GROUPS).flat().map((x) => x.ch))];
+          const others = pickDistinctItems(allVi, [item.ch, wrongCh, ...sameGroup], 2 - sameGroup.length);
+          return [...sameGroup, ...others].map((ch, k) => ({ visual: extraBadge(ch, k, '3.8rem'), label: `Chữ ${ch}`, speak: `chữ ${ch}` }));
+        })()
       );
       return {
         prompt: `Bé nghiêng đầu chọn đúng chữ ${item.ch} (${item.word}) nhé!`,
@@ -803,7 +894,8 @@ function buildVietAbc(game) {
     return items.map((it) => {
       const pair = buildTwoChoice(
         { visual: bigBadge(it.first, '#059669', '#ECFDF5', '#6EE7B7', '3.7rem'), label: `Chữ ${it.first}`, speak: `chữ ${it.first}` },
-        { visual: bigBadge(it.wrong, '#EA580C', '#FFF7ED', '#FDBA74', '3.7rem'), label: `Chữ ${it.wrong}`, speak: `chữ ${it.wrong}` }
+        { visual: bigBadge(it.wrong, '#EA580C', '#FFF7ED', '#FDBA74', '3.7rem'), label: `Chữ ${it.wrong}`, speak: `chữ ${it.wrong}` },
+        pickDistinctItems(['B', 'C', 'D', 'G', 'H', 'L', 'M', 'N', 'T', 'V', 'X'], [it.first, it.wrong], 2).map((ch, k) => ({ visual: extraBadge(ch, k, '3.7rem'), label: `Chữ ${ch}`, speak: `chữ ${ch}` }))
       );
       return {
         prompt: `Tên của ${it.name} (${it.word}) bắt đầu bằng chữ cái nào?`,
@@ -828,7 +920,8 @@ function buildVietAbc(game) {
     return pairs.map((it) => {
       const pair = buildTwoChoice(
         { visual: bigBadge(it.l, '#7C3AED', '#F5F3FF', '#C4B5FD', '3.8rem'), label: `Chữ thường ${it.l}`, speak: `chữ ${it.l}` },
-        { visual: bigBadge(it.w, '#0284C7', '#E0F2FE', '#7DD3FC', '3.8rem'), label: `Chữ thường ${it.w}`, speak: `chữ ${it.w}` }
+        { visual: bigBadge(it.w, '#0284C7', '#E0F2FE', '#7DD3FC', '3.8rem'), label: `Chữ thường ${it.w}`, speak: `chữ ${it.w}` },
+        pickDistinctItems(['a', 'b', 'd', 'e', 'o', 'u', 'm', 'n', 'ơ', 'ư', 'c', 'h'], [it.l, it.w], 2).map((ch, k) => ({ visual: extraBadge(ch, k + 1, '3.8rem'), label: `Chữ thường ${ch}`, speak: `chữ ${ch}` }))
       );
       return {
         prompt: `Tìm chữ in thường cùng cặp với chữ in hoa "${it.u}"!`,
@@ -853,7 +946,8 @@ function buildVietAbc(game) {
     return items.map((it) => {
       const pair = buildTwoChoice(
         { visual: bigBadge(it.res, '#059669', '#ECFDF5', '#6EE7B7', '3rem'), label: it.res, speak: it.speak },
-        { visual: bigBadge(it.wrong, '#DB2777', '#FDF2F8', '#F9A8D4', '3rem'), label: it.wrong, speak: it.wrong.toLowerCase() }
+        { visual: bigBadge(it.wrong, '#DB2777', '#FDF2F8', '#F9A8D4', '3rem'), label: it.wrong, speak: it.wrong.toLowerCase() },
+        pickDistinctItems(['BA', 'CA', 'MA', 'MẸ', 'BÉ', 'CÔ', 'BỐ', 'BÀ', 'CÁ'], [it.res, it.wrong], 2).map((w, k) => ({ visual: extraBadge(w, k, '3rem'), label: w, speak: w.toLowerCase() }))
       );
       return {
         prompt: `Ghép "${it.a}" với "${it.b}" ta đọc thành tiếng gì nhỉ?`,
@@ -867,6 +961,13 @@ function buildVietAbc(game) {
   }
 
   if (mode === 'tones') {
+    const TONE_VARIANTS = {
+      'CÁ': ['CA', 'CẢ', 'CẠ', 'CÃ'],
+      'GÀ': ['GA', 'GẢ', 'GẠ', 'GÃ'],
+      'THỎ': ['THO', 'THÒ', 'THỌ', 'THÕ'],
+      'BÒ': ['BO', 'BỎ', 'BỌ', 'BÕ'],
+      'BÉ': ['BE', 'BẺ', 'BẸ', 'BẼ'],
+    };
     const items = shuffle([
       { ask: 'CÁ (dấu sắc)', right: 'CÁ', wrong: 'CÀ', icon: 'fish', speak: 'con cá, có dấu sắc' },
       { ask: 'GÀ (dấu huyền)', right: 'GÀ', wrong: 'GÁ', icon: 'chick', speak: 'con gà, có dấu huyền' },
@@ -877,7 +978,8 @@ function buildVietAbc(game) {
     return items.map((it) => {
       const pair = buildTwoChoice(
         { visual: bigBadge(it.right, '#0284C7', '#E0F2FE', '#7DD3FC', '3rem'), label: it.right, speak: it.right.toLowerCase() },
-        { visual: bigBadge(it.wrong, '#EA580C', '#FFF7ED', '#FDBA74', '3rem'), label: it.wrong, speak: it.wrong.toLowerCase() }
+        { visual: bigBadge(it.wrong, '#EA580C', '#FFF7ED', '#FDBA74', '3rem'), label: it.wrong, speak: it.wrong.toLowerCase() },
+        pickDistinctItems(TONE_VARIANTS[it.right] || [], [it.right, it.wrong], 2).map((w, k) => ({ visual: extraBadge(w, k + 1, '3rem'), label: w, speak: w.toLowerCase() }))
       );
       return {
         prompt: `Chọn đúng từ có dấu thanh: ${it.ask}!`,
@@ -902,7 +1004,8 @@ function buildVietAbc(game) {
   return items.map((it) => {
     const pair = buildTwoChoice(
       { visual: bigBadge(it.right, '#7C3AED', '#F5F3FF', '#C4B5FD', '2.8rem'), label: it.right, speak: it.right.toLowerCase() },
-      { visual: bigBadge(it.wrong, '#059669', '#ECFDF5', '#6EE7B7', '2.8rem'), label: it.wrong, speak: it.wrong.toLowerCase() }
+      { visual: bigBadge(it.wrong, '#059669', '#ECFDF5', '#6EE7B7', '2.8rem'), label: it.wrong, speak: it.wrong.toLowerCase() },
+      pickDistinctItems(['CÁ', 'CAM', 'MÈO', 'VỊT', 'HOA', 'SAO', 'BÒ', 'GÀ'], [it.right, it.wrong], 2).map((w, k) => ({ visual: extraBadge(w, k + 2, '2.8rem'), label: w, speak: w.toLowerCase() }))
     );
     return {
       prompt: `Bức tranh trên là gì? Bé chọn đúng thẻ từ nhé!`,
@@ -1002,20 +1105,39 @@ const EN_PACKS = {
   ],
 };
 
+// Từ tiếng Anh để đọc: bỏ "(1)", bỏ dấu "!" thừa, viết thường (ONE (1) -> one)
+function enWord(raw) {
+  return String(raw || '')
+    .replace(/\s*\(\s*\d+\s*\)/g, '')
+    .replace(/[!?.]+$/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+function viWord(raw) {
+  return String(raw || '').toLowerCase();
+}
+
 function buildBabilalaEn(game) {
   const pack = EN_PACKS[(game.params || {}).pack] || EN_PACKS.colors;
   const items = shuffle(pack).slice(0, 5);
   return items.map((it) => {
     const wrong = pickRandom(pack.filter((x) => x.en !== it.en));
+    const word = enWord(it.en);
     const pair = buildTwoChoice(
-      { visual: renderVisualToken(it.v, 82), label: `${it.en} (${it.vi})`, speak: it.vi },
-      { visual: renderVisualToken(wrong.v, 82), label: `${wrong.en} (${wrong.vi})`, speak: wrong.vi }
+      { visual: renderVisualToken(it.v, 82), label: `${it.en} (${it.vi})`, speak: `${enSay(word)}, ${viWord(it.vi)}` },
+      { visual: renderVisualToken(wrong.v, 82), label: `${wrong.en} (${wrong.vi})`, speak: `${enSay(enWord(wrong.en))}, ${viWord(wrong.vi)}` },
+      pickDistinctItems(pack, [it.en, wrong.en], 2, (x) => x.en).map((x) => ({
+        visual: renderVisualToken(x.v, 82),
+        label: `${x.en} (${x.vi})`,
+        speak: `${enSay(enWord(x.en))}, ${viWord(x.vi)}`,
+      }))
     );
     return {
       prompt: `🇬🇧 Babilala English: Chọn "${it.en}" (${it.vi}) nhé!`,
-      speakPrompt: `Học tiếng Anh cùng cô Trang nhé! ${it.vi} tiếng Anh là ${it.en.toLowerCase()}. Bé nghiêng đầu chọn đúng ${it.vi} nào!`,
-      hint: `"${it.en}" nghĩa là ${it.vi} đó bé yêu!`,
-      correctExplain: `Very good! "${it.en}" là ${it.vi}! Bé học tiếng Anh siêu quá!`,
+      speakPrompt: `Học tiếng Anh cùng cô Trang nhé! ${it.vi} tiếng Anh là ${enSay(word)}. Bé nói theo cô nào: ${enSay(word)}! Bé nghiêng đầu chọn đúng ${enSay(word)} nhé!`,
+      hint: `${enSay(word)} nghĩa là ${viWord(it.vi)} đó bé yêu!`,
+      correctExplain: `${enSay('Very good!')} ${enSay(word)} là ${viWord(it.vi)}! Bé học tiếng Anh siêu quá!`,
       questionHtml: `<div class="garden-arena" style="gap:12px;">
         <span style="font-size:2rem;">🇬🇧</span>
         <div style="font-family:var(--font-display);font-size:2rem;font-weight:800;color:#0284C7;background:#FFF;padding:6px 18px;border-radius:18px;border:3px solid #7DD3FC;">${it.en}</div>
@@ -1042,7 +1164,8 @@ function buildMemoryEq(game) {
     return scenarios.map((sc) => {
       const pair = buildTwoChoice(
         { visual: renderIconSvg(sc.right, 84), label: sc.rightLbl, speak: sc.rightLbl },
-        { visual: renderIconSvg(sc.wrong, 84), label: sc.wrongLbl, speak: sc.wrongLbl }
+        { visual: renderIconSvg(sc.wrong, 84), label: sc.wrongLbl, speak: sc.wrongLbl },
+        pickDistinctItems(Object.keys(EMOTION_LABELS), [sc.right, sc.wrong], 2).map((k) => ({ visual: renderIconSvg(k, 84), label: EMOTION_LABELS[k], speak: EMOTION_LABELS[k] }))
       );
       return {
         prompt: sc.q,
@@ -1102,11 +1225,15 @@ function buildMemoryEq(game) {
   const rounds = [];
   for (let i = 0; i < 5; i++) {
     if (mode === 'pair_memory') {
-      const [m1, m2, m3] = shuffle(mascots).slice(0, 3);
+      const [m1, m2, m3, m4] = shuffle(mascots).slice(0, 4);
       const pairHtml = (a, b) => `<div style="display:flex;gap:8px;align-items:center;justify-content:center;">${renderIconSvg(a, 58)}${renderIconSvg(b, 58)}</div>`;
       const pair = buildTwoChoice(
         { visual: pairHtml(m1, m2), label: `${ITEM_NAMES[m1]} & ${ITEM_NAMES[m2]}`, speak: 'cặp bạn giống vừa rồi' },
-        { visual: pairHtml(m1, m3), label: `${ITEM_NAMES[m1]} & ${ITEM_NAMES[m3]}`, speak: 'cặp bạn kia' }
+        { visual: pairHtml(m1, m3), label: `${ITEM_NAMES[m1]} & ${ITEM_NAMES[m3]}`, speak: 'cặp bạn kia' },
+        [
+          { visual: pairHtml(m2, m3), label: `${ITEM_NAMES[m2]} & ${ITEM_NAMES[m3]}`, speak: 'cặp bạn khác' },
+          { visual: pairHtml(m3, m4), label: `${ITEM_NAMES[m3]} & ${ITEM_NAMES[m4]}`, speak: 'cặp bạn khác' },
+        ]
       );
       rounds.push({
         prompt: `Ghi nhớ 2 siêu nhân vừa xuất hiện trong 3 giây nhé!`,
@@ -1145,7 +1272,8 @@ function buildMemoryEq(game) {
       const [target, wrong] = shuffle(mascots).slice(0, 2);
       const pair = buildTwoChoice(
         { visual: renderIconSvg(target, 80), label: ITEM_NAMES[target] || 'Bạn này', speak: ITEM_NAMES[target] || 'bạn này' },
-        { visual: renderIconSvg(wrong, 80), label: ITEM_NAMES[wrong] || 'Bạn kia', speak: ITEM_NAMES[wrong] || 'bạn kia' }
+        { visual: renderIconSvg(wrong, 80), label: ITEM_NAMES[wrong] || 'Bạn kia', speak: ITEM_NAMES[wrong] || 'bạn kia' },
+        pickDistinctItems(mascots, [target, wrong], 2).map((k) => ({ visual: renderIconSvg(k, 80), label: ITEM_NAMES[k] || 'Bạn nhỏ', speak: ITEM_NAMES[k] || 'bạn nhỏ' }))
       );
       rounds.push({
         prompt: `Trí nhớ siêu tốc! Bạn nào vừa trốn sau tấm rèm phép thuật nhỉ?`,
@@ -1415,15 +1543,226 @@ const QUIZ_PACKS = {
   ],
 };
 
+function quizTokenKey(v) {
+  if (!v) return '';
+  if (v.icon) return `icon:${v.icon}`;
+  if (v.shape) return `shape:${v.shape}`;
+  if (v.swatch) return `swatch:${String(v.swatch).toLowerCase()}`;
+  if (v.emoji) return `emoji:${v.emoji}`;
+  if (v.text) return `text:${v.text}`;
+  return JSON.stringify(v);
+}
+
+// Đáp án phụ theo gói: SAI với mọi câu hỏi trong gói
+const QUIZ_PACK_EXTRAS = {
+  basic_colors: [
+    { v: { swatch: '#FB923C' }, l: 'Màu Cam' },
+    { v: { swatch: '#EC4899' }, l: 'Màu Hồng' },
+    { v: { swatch: '#92400E' }, l: 'Màu Nâu' },
+  ],
+  fruits_veggies: [
+    { v: { icon: 'car' }, l: 'Xe Ô Tô' },
+    { v: { icon: 'drum' }, l: 'Cái Trống' },
+    { v: { icon: 'book' }, l: 'Quyển Sách' },
+  ],
+  vehicles: [
+    { v: { icon: 'bed' }, l: 'Chiếc Giường' },
+    { v: { icon: 'umbrella' }, l: 'Chiếc Ô' },
+    { v: { icon: 'piano' }, l: 'Đàn Piano' },
+  ],
+  home_objects: [
+    { v: { icon: 'piano' }, l: 'Đàn Piano' },
+    { v: { icon: 'guitar' }, l: 'Đàn Guitar' },
+    { v: { icon: 'balloon' }, l: 'Quả Bóng Bay' },
+  ],
+  weather: [
+    { v: { icon: 'leaf' }, l: 'Chiếc Lá' },
+    { v: { icon: 'balloon' }, l: 'Bóng Bay' },
+    { v: { icon: 'cupcake' }, l: 'Bánh Kem' },
+  ],
+  instruments: [
+    { v: { icon: 'book' }, l: 'Quyển Sách' },
+    { v: { icon: 'broom' }, l: 'Cái Chổi' },
+    { v: { icon: 'umbrella' }, l: 'Chiếc Ô' },
+  ],
+  jobs: [
+    { v: { emoji: '👩‍🍳' }, l: 'Cô Đầu Bếp' },
+    { v: { emoji: '🧑‍🏫' }, l: 'Cô Giáo' },
+    { v: { emoji: '🧑‍🎨' }, l: 'Chú Họa Sĩ' },
+  ],
+  animal_sounds: [
+    { v: { icon: 'lion' }, l: 'Sư Tử' },
+    { v: { icon: 'elephant' }, l: 'Chú Voi' },
+    { v: { icon: 'bee' }, l: 'Ong Vàng' },
+  ],
+  fly_swim: [
+    { v: { icon: 'cat' }, l: 'Mèo Cam' },
+    { v: { icon: 'cow' }, l: 'Bò Sữa' },
+    { v: { emoji: '🐌' }, l: 'Ốc Sên' },
+  ],
+  animal_legs: [
+    { v: { text: '1', color: '#0EA5E9', bg: '#F0F9FF', border: '#7DD3FC' }, l: '1 chân' },
+    { v: { text: '3', color: '#16A34A', bg: '#F0FDF4', border: '#86EFAC' }, l: '3 chân' },
+    { v: { text: '6', color: '#9333EA', bg: '#FAF5FF', border: '#D8B4FE' }, l: '6 chân' },
+  ],
+  animal_homes: [
+    { v: { icon: 'car' }, l: 'Trong Xe Ô Tô' },
+    { v: { icon: 'cupcake' }, l: 'Trong Bánh Kem' },
+    { v: { icon: 'drum' }, l: 'Trong Cái Trống' },
+  ],
+  healthy_food: [
+    { v: { emoji: '🍟' }, l: 'Khoai Tây Chiên' },
+    { v: { emoji: '🥤' }, l: 'Nước Ngọt Có Ga' },
+    { v: { emoji: '🍭' }, l: 'Kẹo Mút To' },
+  ],
+  hero_powers: [
+    { v: { icon: 'candy' }, l: 'Viên Kẹo' },
+    { v: { icon: 'bed' }, l: 'Chiếc Giường' },
+    { v: { icon: 'balloon' }, l: 'Quả Bóng Bay' },
+  ],
+  season_clothes: [
+    { v: { icon: 'drum' }, l: 'Cái Trống' },
+    { v: { icon: 'book' }, l: 'Quyển Sách' },
+    { v: { icon: 'piano' }, l: 'Đàn Piano' },
+  ],
+  real_shapes: [
+    { v: { shape: 'heart', color: 'red' }, l: 'Hình Trái Tim' },
+    { v: { shape: 'diamond', color: 'purple' }, l: 'Hình Thoi' },
+    { v: { shape: 'star', color: 'yellow' }, l: 'Hình Ngôi Sao' },
+  ],
+};
+
+// Đáp án phụ riêng cho từng câu (khi hai câu trong gói hỏi ngược nhau, ví dụ "dưới nước" và "trên cạn")
+const QUIZ_ITEM_EXTRAS = {
+  'Bạn nào sống dưới NƯỚC biển và bơi lội cực giỏi?': [
+    { v: { icon: 'cow' }, l: 'Bò Sữa' },
+    { v: { icon: 'bear' }, l: 'Gấu Nâu' },
+  ],
+  'Bạn nào sống trên CẠN và chạy nhảy trên đồng cỏ?': [
+    { v: { icon: 'whale' }, l: 'Cá Voi' },
+    { v: { emoji: '🐙' }, l: 'Bạch Tuộc' },
+  ],
+  'Trong hai bạn sau, bạn nào thở và bơi dưới NƯỚC?': [
+    { v: { icon: 'lion' }, l: 'Sư Tử' },
+    { v: { icon: 'cat' }, l: 'Mèo Cam' },
+  ],
+  'Bạn nào đi bằng 4 chân trên CẠN trong rừng xanh?': [
+    { v: { icon: 'fish' }, l: 'Chú Cá Vàng' },
+    { v: { icon: 'duck' }, l: 'Vịt Vàng (2 chân)' },
+  ],
+  'Bạn nào thích ngâm mình bơi lội dưới nước mát?': [
+    { v: { icon: 'lion' }, l: 'Sư Tử' },
+    { v: { icon: 'cow' }, l: 'Bò Sữa' },
+  ],
+  'Vật nào có mặt tròn trơn nên LĂN ĐƯỢC rất nhanh?': [
+    { v: { icon: 'book' }, l: 'Quyển Sách Phẳng' },
+    { v: { icon: 'bed' }, l: 'Chiếc Giường' },
+  ],
+  'Vật nào có mặt phẳng nên XẾP CHỒNG LÊN NHAU vững chắc?': [
+    { v: { icon: 'egg' }, l: 'Quả Trứng Tròn' },
+    { v: { emoji: '⚽' }, l: 'Quả Bóng Tròn' },
+  ],
+  'Hộp sữa hình khối chữ nhật đặt lên bàn có bị lăn đi không?': [
+    { v: { emoji: '🎈' }, l: 'Bay lên trời' },
+    { v: { emoji: '💧' }, l: 'Tan chảy thành nước' },
+  ],
+  'Quả trứng và quả bóng tròn giống nhau ở điểm nào?': [
+    { v: { emoji: '🍫' }, l: 'Đều ăn được' },
+    { v: { emoji: '🪽' }, l: 'Đều biết bay' },
+  ],
+};
+
+// Câu "Giữa A và B" -> chế độ 4 đáp án đổi thành câu "nhất" kèm 2 đáp án phụ phù hợp
+const QUIZ_QUAD_REWRITE = {
+  'Giữa Tên Lửa và Thuyền Buồm, phương tiện nào bay NHANH HƠN?': {
+    q4: 'Phương tiện nào đi NHANH NHẤT?',
+    x: [{ v: { emoji: '🚲' }, l: 'Xe Đạp' }, { v: { emoji: '🐢' }, l: 'Bạn Rùa' }],
+  },
+  'Giữa Máy Bay và Xe Đạp, phương tiện nào đi NHANH HƠN?': {
+    q4: 'Phương tiện nào đi NHANH NHẤT?',
+    x: [{ v: { emoji: '🐌' }, l: 'Ốc Sên' }, { v: { icon: 'boat' }, l: 'Thuyền Buồm' }],
+  },
+  'Giữa Thỏ và Rùa, bạn nào chạy NHANH HƠN?': {
+    q4: 'Bạn nào chạy NHANH NHẤT?',
+    x: [{ v: { emoji: '🐌' }, l: 'Ốc Sên' }, { v: { icon: 'duck' }, l: 'Vịt Vàng' }],
+  },
+  'Giữa Ốc Sên và Ô Tô, ai đi CHẬM HƠN nhỉ?': {
+    q4: 'Ai đi CHẬM NHẤT nhỉ?',
+    x: [{ v: { icon: 'bunny' }, l: 'Bạn Thỏ' }, { v: { icon: 'plane' }, l: 'Máy Bay' }],
+  },
+  'Giữa Chú Voi và Chuột Nhắt, bạn nào TO KHỔNG LỒ hơn?': {
+    q4: 'Bạn nào TO KHỔNG LỒ nhất?',
+    x: [{ v: { icon: 'cat' }, l: 'Mèo Cam' }, { v: { icon: 'duck' }, l: 'Vịt Vàng' }],
+  },
+  'Giữa Cá Voi và Cá Vàng, bạn nào NHỎ TÍ HON hơn?': {
+    q4: 'Bạn nào NHỎ TÍ HON nhất?',
+    x: [{ v: { icon: 'elephant' }, l: 'Chú Voi' }, { v: { icon: 'bear' }, l: 'Gấu Nâu' }],
+  },
+  'Giữa Chuột Nhắt và Gấu Nâu, bạn nào TÍ HON hơn?': {
+    q4: 'Bạn nào TÍ HON nhất?',
+    x: [{ v: { icon: 'lion' }, l: 'Sư Tử' }, { v: { icon: 'cow' }, l: 'Bò Sữa' }],
+  },
+  'Giữa Khủng Long và Ong Vàng, bạn nào TO LỚN hơn nhiều?': {
+    q4: 'Bạn nào TO LỚN nhất?',
+    x: [{ v: { icon: 'cat' }, l: 'Mèo Cam' }, { v: { icon: 'bunny' }, l: 'Bạn Thỏ' }],
+  },
+  'Giữa Sư Tử và Gà Con, bạn nào BÉ XÍU hơn?': {
+    q4: 'Bạn nào BÉ XÍU nhất?',
+    x: [{ v: { icon: 'elephant' }, l: 'Chú Voi' }, { v: { icon: 'cow' }, l: 'Bò Sữa' }],
+  },
+  'Giữa Hình Tròn và Hình Vuông, hình nào lăn lông lốc được?': {
+    q4: 'Hình nào lăn lông lốc được?',
+    x: [{ v: { shape: 'triangle', color: 'yellow' }, l: 'Hình Tam Giác' }, { v: { shape: 'star', color: 'purple' }, l: 'Hình Ngôi Sao' }],
+  },
+};
+
+function quizExtras(pack, it, packKey = '') {
+  // Câu "Giữa A và B..." chỉ đích danh 2 đáp án -> giữ 2 lựa chọn
+  const rw = QUIZ_QUAD_REWRITE[it.q];
+  if (/^\s*Giữa |hai bạn sau/i.test(it.q) && !QUIZ_ITEM_EXTRAS[it.q] && !rw) return [];
+  const rightKeys = new Set(pack.map((x) => quizTokenKey(x.r.v)));
+  const rightLabels = new Set(pack.map((x) => x.r.l.toLowerCase()));
+  const used = new Set([quizTokenKey(it.r.v), quizTokenKey(it.w.v)]);
+  const usedLabels = new Set([it.r.l.toLowerCase(), it.w.l.toLowerCase()]);
+  const out = [];
+  const take = (tok, checkRights) => {
+    if (out.length >= 2 || !tok) return;
+    const k = quizTokenKey(tok.v);
+    const l = tok.l.toLowerCase();
+    if (used.has(k) || usedLabels.has(l)) return;
+    if (checkRights && (rightKeys.has(k) || rightLabels.has(l))) return;
+    used.add(k);
+    usedLabels.add(l);
+    out.push({ visual: renderVisualToken(tok.v, 80), label: tok.l, speak: tok.l });
+  };
+  (rw?.x || QUIZ_ITEM_EXTRAS[it.q] || []).forEach((tok) => take(tok, false));
+  if (rw) return out;
+  for (const other of shuffle(pack)) {
+    if (other !== it) take(other.w, true);
+  }
+  shuffle(QUIZ_PACK_EXTRAS[packKey] || []).forEach((tok) => take(tok, true));
+  return out;
+}
+
 function buildVisualQuiz(game) {
   const packKey = (game.params || {}).pack || 'basic_colors';
-  const items = shuffle(QUIZ_PACKS[packKey] || QUIZ_PACKS.basic_colors).slice(0, 5);
+  const pack = QUIZ_PACKS[packKey] || QUIZ_PACKS.basic_colors;
+  const items = shuffle(pack).slice(0, 5);
   return items.map((it) => {
     const pair = buildTwoChoice(
       { visual: renderVisualToken(it.r.v, 80), label: it.r.l, speak: it.r.l },
-      { visual: renderVisualToken(it.w.v, 80), label: it.w.l, speak: it.w.l }
+      { visual: renderVisualToken(it.w.v, 80), label: it.w.l, speak: it.w.l },
+      quizExtras(pack, it, packKey)
     );
+    const q4 = QUIZ_QUAD_REWRITE[it.q]?.q4;
     return {
+      ...(q4
+        ? {
+            quadPrompt: q4,
+            quadSpeakPrompt: q4,
+            quadQuestionHtml: `<div class="garden-arena" style="gap:14px;">${renderVisualToken(it.show, 74)}<div style="font-weight:800;font-size:1.06rem;color:#1E293B;max-width:320px;text-align:left;">${q4}</div></div>`,
+          }
+        : {}),
       prompt: it.q,
       speakPrompt: it.q,
       hint: `Bé suy nghĩ một chút nha: đáp án đúng là "${it.r.l}" đó con!`,

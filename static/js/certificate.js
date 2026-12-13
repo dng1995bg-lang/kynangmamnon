@@ -77,6 +77,9 @@ export function openCertificateModal({
   onUpdated = null,
   onPlayAgain = null,
   onBackToTopic = null,
+  onPlayNext = null,
+  nextGameTitle = '',
+  autoNextSec = 0,
   showToast = () => {},
 }) {
   const modalRoot = document.getElementById('modal-root');
@@ -87,8 +90,25 @@ export function openCertificateModal({
   let saving = false;
   let closed = false;
 
+  // Đếm ngược tự chuyển sang trò tiếp theo (dừng ngay khi phụ huynh bấm bất kỳ nút nào trong phiếu)
+  let autoLeft = celebration && onPlayNext && autoNextSec > 0 ? Math.round(autoNextSec) : 0;
+  let autoTimer = null;
+  const stopAutoNext = () => {
+    if (autoTimer) {
+      clearInterval(autoTimer);
+      autoTimer = null;
+    }
+    autoLeft = 0;
+    const strip = modalRoot.querySelector('#cert-autonext-strip');
+    if (strip) strip.remove();
+  };
+
   const close = () => {
     closed = true;
+    if (autoTimer) {
+      clearInterval(autoTimer);
+      autoTimer = null;
+    }
     modalRoot.innerHTML = '';
   };
 
@@ -163,6 +183,14 @@ export function openCertificateModal({
               : ''
           }
 
+          ${
+            autoLeft > 0
+              ? `<div class="cert-autonext-strip" id="cert-autonext-strip">
+                  <span>⏭️ Tiếp theo: <strong>${escapeHtml(nextGameTitle || 'trò mới')}</strong> • tự mở sau <strong id="cert-autonext-sec">${autoLeft}</strong>s</span>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-autonext-stay">✋ Ở lại xem phiếu</button>
+                </div>`
+              : ''
+          }
           <div class="cert-actions-bar">
             <button type="button" class="btn btn-primary btn-sm" id="btn-download-cert">📥 Tải ảnh PNG</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-print-cert">🖨️ In phiếu</button>
@@ -174,6 +202,11 @@ export function openCertificateModal({
             ${
               celebration && onPlayAgain
                 ? `<button type="button" class="btn btn-sun btn-sm" id="btn-play-again">🔁 Chơi lại</button>`
+                : ''
+            }
+            ${
+              celebration && onPlayNext
+                ? `<button type="button" class="btn btn-primary btn-sm" id="btn-play-next">⏭️ Trò tiếp theo</button>`
                 : ''
             }
             ${
@@ -269,10 +302,49 @@ export function openCertificateModal({
         onBackToTopic();
       });
     }
+
+    const playNextBtn = modalRoot.querySelector('#btn-play-next');
+    if (playNextBtn) {
+      playNextBtn.addEventListener('click', () => {
+        close();
+        onPlayNext();
+      });
+    }
+
+    modalRoot.querySelector('#btn-autonext-stay')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      stopAutoNext();
+    });
+
+    // Bấm bất kỳ nút nào khác trong phiếu (tải ảnh, in, sửa lời khen...) cũng dừng tự chuyển
+    modalRoot.querySelectorAll('.cert-actions-bar button, #cert-close-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.id !== 'btn-play-next') stopAutoNext();
+      }, { capture: true });
+    });
   };
 
   if (celebration) {
     confetti.burst(100);
   }
   render();
+
+  if (autoLeft > 0) {
+    autoTimer = setInterval(() => {
+      if (closed) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        return;
+      }
+      autoLeft -= 1;
+      const secEl = modalRoot.querySelector('#cert-autonext-sec');
+      if (secEl) secEl.textContent = String(Math.max(0, autoLeft));
+      if (autoLeft <= 0) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        close();
+        onPlayNext();
+      }
+    }, 1000);
+  }
 }

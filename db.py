@@ -43,7 +43,17 @@ VALID_AVATARS = {
     "hero-flash", "hero-ice", "hero-astro", "hero-eco",
     "capybara", "cloud-bunny", "astro-cat", "dino", "unicorn", "robot",
 }
-VALID_CERT_THEMES = {"rose", "star", "crown", "garden"}
+VALID_CERT_THEMES = {
+    "rose",
+    "star",
+    "crown",
+    "garden",
+    "melon",
+    "twins",
+    "shark",
+    "panda",
+    "sprout",
+}
 
 CROCKFORD_ALPHA = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 ORDER_CODE_RE = re.compile(r"\bCTK[2-9A-HJ-NP-Z]{6}\b", re.IGNORECASE)
@@ -2073,13 +2083,17 @@ class Database:
         self,
         user_id: int,
         cert_id: int,
-        praise_note: Any,
+        praise_note: Any = None,
         issuer_name: Any = None,
+        theme: Any = None,
     ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
-        note_c = clean_str(praise_note, 240)
-        if not note_c:
+        note_c = clean_str(praise_note, 240) if praise_note is not None else None
+        if praise_note is not None and not note_c:
             return None, "Lời khen không được để trống."
         issuer_c = clean_str(issuer_name, 80) if issuer_name is not None else ""
+        theme_c = clean_str(theme, 32) if theme is not None else None
+        if theme_c is not None and theme_c not in VALID_CERT_THEMES:
+            return None, "Mẫu Phiếu Bé Ngoan không hợp lệ."
 
         conn = self.connect(immediate=True)
         try:
@@ -2093,16 +2107,13 @@ class Database:
             if not row:
                 conn.execute("ROLLBACK")
                 return None, "Không tìm thấy Phiếu Bé Ngoan."
-            if issuer_c:
-                conn.execute(
-                    "UPDATE certificates SET praise_note = ?, issuer_name = ? WHERE id = ?",
-                    (note_c, issuer_c, cert_id),
-                )
-            else:
-                conn.execute(
-                    "UPDATE certificates SET praise_note = ? WHERE id = ?",
-                    (note_c, cert_id),
-                )
+            final_note = note_c if note_c is not None else row["praise_note"]
+            final_issuer = issuer_c if issuer_c else row["issuer_name"]
+            final_theme = theme_c if theme_c is not None else row["theme"]
+            conn.execute(
+                "UPDATE certificates SET praise_note = ?, issuer_name = ?, theme = ? WHERE id = ?",
+                (final_note, final_issuer, final_theme, cert_id),
+            )
             updated = conn.execute("SELECT * FROM certificates WHERE id = ?", (cert_id,)).fetchone()
             conn.execute("COMMIT")
             return (dict(updated), None) if updated else (None, "Không tìm thấy Phiếu Bé Ngoan.")

@@ -21,6 +21,90 @@ const STORAGE_VOICE_NAME = 'vtbn_voice_name';
 const STORAGE_PERSONA = 'vtbn_voice_persona';
 const STORAGE_RATE_PREFIX = 'vtbn_rate_v5_';
 const STORAGE_RATE_LEGACY = 'vtbn_rate_v4_';
+const STORAGE_EN_ACCENT = 'vtbn_en_accent';
+
+/* Giọng đọc từ tiếng Anh (US / UK) — dùng cho đoạn [[en]]...[[/en]] */
+export const EN_ACCENTS = [
+  { id: 'us', flag: '🇺🇸', name: 'Anh - Mỹ (US)', lang: 'en-US' },
+  { id: 'gb', flag: '🇬🇧', name: 'Anh - Anh (UK)', lang: 'en-GB' },
+];
+
+const MAX_TTS_CHARS = 480;
+
+/** Tách câu thành các đoạn {lang:'vi'|'en', text} theo thẻ [[en]]...[[/en]]. */
+export function splitLangSegments(text) {
+  const s = String(text || '');
+  const out = [];
+  let pos = 0;
+  for (const m of s.matchAll(/\[\[en\]\]([\s\S]*?)\[\[\/en\]\]/gi)) {
+    if (m.index > pos) out.push({ lang: 'vi', text: s.slice(pos, m.index) });
+    out.push({ lang: 'en', text: m[1] });
+    pos = m.index + m[0].length;
+  }
+  if (pos < s.length) out.push({ lang: 'vi', text: s.slice(pos) });
+  // Dấu câu ngay sau từ tiếng Anh thuộc về đoạn tiếng Anh ('red. Bé...' -> 'red.' + 'Bé...')
+  for (let i = 0; i < out.length - 1; i++) {
+    if (out[i].lang === 'en' && out[i + 1].lang === 'vi') {
+      const mp = out[i + 1].text.match(/^\s*([.!?,;:…]+)/);
+      if (mp) {
+        out[i].text = out[i].text.trimEnd() + mp[1];
+        out[i + 1].text = out[i + 1].text.slice(mp[0].length);
+      }
+    }
+  }
+  return out
+    .map((seg) => ({
+      lang: seg.lang,
+      text: seg.text.replace(/\[\[\/?en\]\]/gi, ' ').replace(/\s+/g, ' ').trim(),
+    }))
+    .filter((seg) => /[0-9A-Za-zÀ-ỹ]/.test(seg.text));
+}
+
+/** Chuẩn hoá từ tiếng Anh cho giọng đọc trình duyệt (APPLE -> apple, ONE (1) -> one, A for -> A, for). */
+export function normalizeEnglishSpeech(text) {
+  return String(text || '')
+    .replace(/\s*\(\s*\d+\s*\)/g, '')
+    .replace(/\bABC\b/g, 'A, B, C')
+    .replace(/\b([A-Z])\s+for\b/g, '$1, for')
+    .replace(/\b([A-Z]{2,})\b/g, (w) => w.toLowerCase())
+    .replace(/[“”"()\[\]{}*_#@~^<>|–—…•]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Cắt văn bản không làm gãy thẻ [[en]]. */
+function safeSliceTagged(text, max = MAX_TTS_CHARS) {
+  const s = String(text || '');
+  if (s.length <= max) return s;
+  let cut = s.slice(0, max);
+  const open = cut.lastIndexOf('[[en]]');
+  const close = cut.lastIndexOf('[[/en]]');
+  if (open > close) cut = cut.slice(0, open);
+  cut = cut.replace(/\[(\[(\/?(e(n(\])?)?)?)?)?$/i, '');
+  return cut.trim();
+}
+
+const NOVELTY_VOICE_RE =
+  /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley)\b/i;
+
+function scoreEnglishVoice(v, accent) {
+  const lang = String(v.lang || '').toLowerCase().replace('_', '-');
+  if (!lang.startsWith('en')) return -1;
+  const name = v.name || '';
+  if (NOVELTY_VOICE_RE.test(name)) return -1;
+  const want = accent === 'gb' ? 'en-gb' : 'en-us';
+  let score = 10;
+  if (lang === want) score += 120;
+  else if (accent === 'gb' && /^en-(ie|au|nz)/.test(lang)) score += 25;
+  else if (accent === 'us' && /^en-ca/.test(lang)) score += 30;
+  if (/premium|enhanced|natural|neural|online/i.test(name)) score += 60;
+  const favRe = accent === 'gb'
+    ? /\b(kate|serena|martha|stephanie|libby|sonia|maisie|google uk english female)\b/i
+    : /\b(samantha|ava|allison|susan|zoe|aria|jenny|google us english)\b/i;
+  if (favRe.test(name)) score += 45;
+  if (/google/i.test(name)) score += 20;
+  return score;
+}
 
 const PENTATONIC = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0];
 
@@ -283,6 +367,8 @@ class SoundManager {
     this.preferredVoiceName = localStorage.getItem(STORAGE_VOICE_NAME) || '';
     const savedPersona = localStorage.getItem(STORAGE_PERSONA) || 'ngoc_huyen';
     this.personaId = getPersonaById(savedPersona).id;
+    this.enAccent = localStorage.getItem(STORAGE_EN_ACCENT) === 'gb' ? 'gb' : 'us';
+    this.enVoices = { us: null, gb: null };
 
     // Independent per-voice rates (13 steps, auto-migrated from v4)
     this.personaRates = {};
@@ -314,6 +400,8 @@ class SoundManager {
     this.vbeeStatus = { connected: false, local_neural_ready: false, engine: 'browser', can_configure: false, profiles: VOICE_PERSONAS };
     this._audioEl = null;
     this._abortCtrl = null;
+    this._abortCtrls = new Set();
+    this._ttsInflight = new Map();
     this._blobCache = new Map();
 
     this._initVoices();
@@ -329,6 +417,22 @@ class SoundManager {
     localStorage.setItem(STORAGE_PERSONA, this.personaId);
     this._refreshBestLocalVoice();
     return this.getPersona();
+  }
+
+  getEnAccent() {
+    return this.enAccent === 'gb' ? 'gb' : 'us';
+  }
+
+  setEnAccent(accent) {
+    this.enAccent = accent === 'gb' ? 'gb' : 'us';
+    try {
+      localStorage.setItem(STORAGE_EN_ACCENT, this.enAccent);
+    } catch {}
+    return this.enAccent;
+  }
+
+  getEnVoice(accent = this.getEnAccent()) {
+    return this.enVoices[accent] || this.enVoices[accent === 'gb' ? 'us' : 'gb'] || null;
   }
 
   getRateForPersona(id = this.personaId) {
@@ -469,6 +573,13 @@ class SoundManager {
         .sort((a, b) => b.score - a.score);
       this.viVoices = ranked.map((x) => x.voice);
       this._refreshBestLocalVoice();
+      for (const acc of ['us', 'gb']) {
+        const best = all
+          .map((v) => ({ v, s: scoreEnglishVoice(v, acc) }))
+          .filter((x) => x.s > 0)
+          .sort((a, b) => b.s - a.s)[0];
+        this.enVoices[acc] = best ? best.v : null;
+      }
     };
     refresh();
     if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
@@ -799,6 +910,13 @@ class SoundManager {
       } catch {}
       this._abortCtrl = null;
     }
+    this._abortCtrls.forEach((c) => {
+      try {
+        c.abort();
+      } catch {}
+    });
+    this._abortCtrls.clear();
+    this._ttsInflight.clear();
     if (this._audioEl) {
       try {
         this._audioEl.pause();
@@ -816,27 +934,32 @@ class SoundManager {
     }
   }
 
-  async _trySpeakViaVbee(fullText, rate, seq) {
+  /** Tải (hoặc lấy từ bộ nhớ đệm) âm thanh giọng cô đã chọn cho một đoạn văn bản. Trả về blob URL hoặc null. */
+  async _fetchTtsUrl(fullText, rate, seq) {
     const personaId = this.personaId;
     const snapped = snapToValidRate(rate);
-    const cacheKey = `${personaId}|${snapped.toFixed(2)}|${fullText}`;
-    let audioUrl = this._blobCache.get(cacheKey);
+    const accent = this.getEnAccent();
+    const cacheKey = `${personaId}|${snapped.toFixed(2)}|${accent}|${fullText}`;
+    const cached = this._blobCache.get(cacheKey);
+    if (cached) return cached;
+    const pending = this._ttsInflight.get(cacheKey);
+    if (pending) return pending;
 
-    if (!audioUrl) {
+    const job = (async () => {
       const ctrl = new AbortController();
-      this._abortCtrl = ctrl;
+      this._abortCtrls.add(ctrl);
       try {
         const res = await fetch('/api/tts', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: fullText.slice(0, 350), profile: personaId, speed: snapped }),
+          body: JSON.stringify({ text: safeSliceTagged(fullText), profile: personaId, speed: snapped, accent }),
           signal: ctrl.signal,
         });
-        if (!res.ok) return false;
+        if (!res.ok) return null;
         const blob = await res.blob();
-        if (seq !== this._speechSeq || !blob || blob.size < 256) return false;
-        audioUrl = URL.createObjectURL(blob);
+        if (seq !== this._speechSeq || !blob || blob.size < 256) return null;
+        const url = URL.createObjectURL(blob);
         if (this._blobCache.size >= 80) {
           const oldestKey = this._blobCache.keys().next().value;
           try {
@@ -844,13 +967,23 @@ class SoundManager {
           } catch {}
           this._blobCache.delete(oldestKey);
         }
-        this._blobCache.set(cacheKey, audioUrl);
+        this._blobCache.set(cacheKey, url);
+        return url;
       } catch {
-        return false;
+        return null;
       } finally {
-        if (this._abortCtrl === ctrl) this._abortCtrl = null;
+        this._abortCtrls.delete(ctrl);
+        this._ttsInflight.delete(cacheKey);
       }
-    }
+    })();
+    this._ttsInflight.set(cacheKey, job);
+    return job;
+  }
+
+  async _trySpeakViaVbee(fullText, rate, seq, preUrl = null) {
+    const snapped = snapToValidRate(rate);
+    const audioUrl = preUrl || (await this._fetchTtsUrl(fullText, rate, seq));
+    if (!audioUrl) return false;
 
     if (seq !== this._speechSeq) return true;
 
@@ -900,9 +1033,15 @@ class SoundManager {
     for (const item of rawList) {
       const cleaned = cleanForSpeech(item);
       if (!cleaned) continue;
-      const segs = cleaned
+      // Giữ nguyên đoạn [[en]]...[[/en]] khi tách câu để từ tiếng Anh không bị cắt đôi
+      const saved = [];
+      const masked = cleaned.replace(/\[\[en\]\][\s\S]*?\[\[\/en\]\]/gi, (m) => {
+        saved.push(m);
+        return `\uE010${saved.length - 1}\uE011`;
+      });
+      const segs = masked
         .split(/(?<=[.!?…])\s+|(?<=,)\s+(?=.{18,})/)
-        .map((s) => s.trim())
+        .map((s) => s.replace(/\uE010(\d+)\uE011/g, (_, i) => saved[Number(i)] || '').trim())
         .filter(Boolean);
       phrases.push(...segs);
     }
@@ -921,8 +1060,15 @@ class SoundManager {
         } catch {}
       }
       if (seq !== this._speechSeq) return;
+      const hasEn = phrases.some((ph) => /\[\[en\]\]/i.test(ph));
+      const serverSpeaksEn = !!this.vbeeStatus?.en_available;
+      if (this.vbeeStatus?.connected && typeof Audio !== 'undefined' && hasEn && !serverSpeaksEn && this.getEnVoice()) {
+        // Máy chủ chưa có giọng tiếng Anh: phần tiếng Việt vẫn đọc bằng ĐÚNG giọng cô đã chọn,
+        // chỉ riêng từ tiếng Anh đọc bằng giọng bản xứ (US/UK) của trình duyệt
+        return this._speakHybrid(phrases, rate, gentle, seq);
+      }
       if (this.vbeeStatus?.connected && typeof Audio !== 'undefined') {
-        const joined = phrases.join(' ').slice(0, 350);
+        const joined = safeSliceTagged(phrases.join(' '));
         const played = await this._trySpeakViaVbee(joined, rate, seq);
         if (played || seq !== this._speechSeq) return;
       }
@@ -931,11 +1077,48 @@ class SoundManager {
     return run();
   }
 
+  async _speakHybrid(phrases, rate, gentle, seq) {
+    // Gộp các đoạn tiếng Việt liền nhau để ít lần gọi máy chủ; đoạn tiếng Anh giữ thẻ [[en]]
+    const chunks = [];
+    for (const phrase of phrases) {
+      for (const seg of splitLangSegments(phrase)) {
+        const last = chunks[chunks.length - 1];
+        if (seg.lang === 'vi' && last && last.lang === 'vi') last.text = `${last.text} ${seg.text}`;
+        else chunks.push({ lang: seg.lang, text: seg.text });
+      }
+    }
+    // Tải trước toàn bộ phần tiếng Việt để không bị ngắt quãng giữa các từ
+    const pre = chunks.map((c) => (c.lang === 'vi' ? this._fetchTtsUrl(c.text, rate, seq) : null));
+    for (let i = 0; i < chunks.length; i++) {
+      if (seq !== this._speechSeq) return;
+      const c = chunks[i];
+      if (c.lang === 'en') {
+        await this._speakViaWebSpeech([`[[en]]${c.text}[[/en]]`], rate, gentle, seq);
+      } else {
+        const url = await pre[i];
+        if (seq !== this._speechSeq) return;
+        const ok = url ? await this._trySpeakViaVbee(c.text, rate, seq, url) : false;
+        if (!ok && seq === this._speechSeq) await this._speakViaWebSpeech([c.text], rate, gentle, seq);
+      }
+    }
+  }
+
   _speakViaWebSpeech(phrases, rate, gentle, seq) {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return Promise.resolve();
     const persona = this.getPersona();
     const basePitch = persona.localPitch;
     const pitch = gentle ? Math.max(0.78, basePitch - 0.02) : basePitch;
+
+    const accent = this.getEnAccent();
+    const enLang = accent === 'gb' ? 'en-GB' : 'en-US';
+    const items = [];
+    for (const phrase of phrases) {
+      const segs = splitLangSegments(phrase);
+      segs.forEach((seg, i) => {
+        const text = seg.lang === 'en' ? normalizeEnglishSpeech(seg.text) : seg.text;
+        if (text) items.push({ lang: seg.lang, text, last: i === segs.length - 1, phrase });
+      });
+    }
 
     return new Promise((resolveRaw) => {
       let idx = 0;
@@ -963,17 +1146,26 @@ class SoundManager {
 
       const speakNext = () => {
         if (done) return;
-        if (seq !== this._speechSeq || idx >= phrases.length) {
+        if (seq !== this._speechSeq || idx >= items.length) {
           resolve();
           return;
         }
-        const phrase = phrases[idx++];
+        const item = items[idx++];
+        const phrase = item.phrase;
         try {
-          const utter = new SpeechSynthesisUtterance(phrase);
-          utter.lang = 'vi-VN';
-          if (this.viVoice) utter.voice = this.viVoice;
-          utter.rate = Math.max(0.50, Math.min(1.20, rate));
-          utter.pitch = pitch;
+          const utter = new SpeechSynthesisUtterance(item.text);
+          if (item.lang === 'en') {
+            utter.lang = enLang;
+            const enVoice = this.getEnVoice(accent);
+            if (enVoice) utter.voice = enVoice;
+            utter.rate = Math.max(0.50, Math.min(1.10, rate * 0.95));
+            utter.pitch = 1.05;
+          } else {
+            utter.lang = 'vi-VN';
+            if (this.viVoice) utter.voice = this.viVoice;
+            utter.rate = Math.max(0.50, Math.min(1.20, rate));
+            utter.pitch = pitch;
+          }
 
           let settled = false;
           const finishPhrase = () => {
@@ -986,13 +1178,15 @@ class SoundManager {
               return;
             }
             const extraSlow = rate <= 0.7 ? 180 : 0;
-            const pauseMs = (/[!?]$/.test(phrase) ? 280 : /…$/.test(phrase) ? 340 : /,$/.test(phrase) ? 140 : 210) + extraSlow;
+            const pauseMs = !item.last
+              ? 70
+              : (/[!?]$/.test(phrase) ? 280 : /…$/.test(phrase) ? 340 : /,$/.test(phrase) ? 140 : 210) + extraSlow;
             this._later(speakNext, pauseMs);
           };
 
           utter.onend = finishPhrase;
           utter.onerror = finishPhrase;
-          const maxWait = Math.min(18000, Math.max(3000, phrase.length * 185));
+          const maxWait = Math.min(18000, Math.max(3000, item.text.length * 185));
           wd = this._later(finishPhrase, maxWait);
 
           const synth = window.speechSynthesis;
