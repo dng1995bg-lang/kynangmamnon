@@ -2449,10 +2449,10 @@ function renderAdminView(root) {
 
 /* ==================== 6-Voice Studio (13 Speeds) + 5 BGM Tracks + Volume Slider Modal ==================== */
 
-async function openVoiceSettingsModal() {
+function openVoiceSettingsModal() {
   const modalRoot = document.getElementById('modal-root');
   if (!modalRoot) return;
-  await sound.refreshVbeeStatus();
+  sound.refreshVbeeStatus();
   const voices = sound.listVietnameseVoices();
   const activeName = sound.preferredVoiceName || '';
   const activePersona = sound.getPersona();
@@ -2477,13 +2477,13 @@ async function openVoiceSettingsModal() {
               Mỗi giọng lưu tốc độ chậm riêng từ <strong>0.50× (cực chậm)</strong> đến <strong>1.20×</strong>, kèm 5 bản nhạc nền &amp; thanh chỉnh âm lượng riêng!
             </p>
           </div>
-          <span id="voice-live-status" class="pill" style="background:#EFF6FF;color:#0369A1;font-size:0.78rem;padding:4px 10px;white-space:nowrap;display:none;">🔊 Đang đọc…</span>
+          <span id="voice-live-status" role="status" class="pill" style="background:#EFF6FF;color:#0369A1;font-size:0.78rem;padding:4px 10px;display:none;"></span>
         </div>
 
         ${
           !sound.voiceEnabled
             ? `<div id="voice-muted-banner" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:14px;background:#FEF3C7;border:2px solid #F59E0B;margin-bottom:12px;flex-wrap:wrap;">
-                <strong style="font-size:0.86rem;color:#92400E;">🔇 Giọng đọc Cô Trang đang bị TẮT ở thanh trên!</strong>
+                <strong style="font-size:0.86rem;color:#92400E;">🔇 Giọng đọc Cô Trang đang tắt. Bé vẫn có thể nghe thử.</strong>
                 <button type="button" class="btn btn-sun btn-sm" id="btn-unmute-voice-modal">🔊 Bật lại giọng Cô Trang</button>
               </div>`
             : ''
@@ -2607,6 +2607,7 @@ async function openVoiceSettingsModal() {
 
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
           <button type="button" class="btn btn-sun btn-sm" id="btn-test-voice">🔊 Nghe thử giọng &amp; tốc độ này</button>
+          <button type="button" class="btn btn-sun btn-sm" id="btn-retry-browser-voice" style="display:none;">▶ Thử giọng trình duyệt</button>
           <button type="button" class="btn btn-success btn-sm" id="btn-save-voice">✅ Lưu &amp; Đóng</button>
         </div>
       </div>
@@ -2621,7 +2622,10 @@ async function openVoiceSettingsModal() {
   const bgmVolSlider = modalRoot.querySelector('#bgm-volume-slider');
   const bgmVolVal = modalRoot.querySelector('#bgm-vol-val');
   const liveStatusEl = modalRoot.querySelector('#voice-live-status');
+  const retryBrowserBtn = modalRoot.querySelector('#btn-retry-browser-voice');
   let activePreviewId = null;
+  let lastPreviewText = '';
+  let previewRequest = 0;
 
   const updatePreviewButtons = (st) => {
     if (liveStatusEl) {
@@ -2629,12 +2633,17 @@ async function openVoiceSettingsModal() {
         liveStatusEl.style.display = 'inline-flex';
         liveStatusEl.style.background = '#FEF3C7';
         liveStatusEl.style.color = '#92400E';
-        liveStatusEl.textContent = '⏳ Đang tạo giọng AI…';
+        liveStatusEl.textContent = '⏳ Đang tải giọng mẫu…';
       } else if (st === 'playing') {
         liveStatusEl.style.display = 'inline-flex';
         liveStatusEl.style.background = '#DCFCE7';
         liveStatusEl.style.color = '#15803D';
         liveStatusEl.textContent = '🔊 Đang đọc mẫu…';
+      } else if (st === 'error') {
+        liveStatusEl.style.display = 'inline-flex';
+        liveStatusEl.style.background = '#FEE2E2';
+        liveStatusEl.style.color = '#991B1B';
+        liveStatusEl.textContent = 'Không phát được giọng mẫu.';
       } else {
         liveStatusEl.style.display = 'none';
       }
@@ -2647,8 +2656,26 @@ async function openVoiceSettingsModal() {
   };
   sound.setSpeechStateListener(updatePreviewButtons);
 
-  modalRoot.querySelector('#btn-unmute-voice-modal')?.addEventListener('click', () => {
+  const playPreview = (text, personaId = null, browserOnly = false) => {
+    const request = ++previewRequest;
+    sound.stopSpeech();
     sound.unlockFromGesture();
+    activePreviewId = personaId;
+    lastPreviewText = text;
+    retryBrowserBtn.style.display = 'none';
+    const showError = () => {
+      if (request !== previewRequest || !liveStatusEl.isConnected) return;
+      updatePreviewButtons('error');
+      if (!browserOnly && typeof window.speechSynthesis?.speak === 'function'
+        && typeof SpeechSynthesisUtterance === 'function') retryBrowserBtn.style.display = '';
+    };
+    sound.speakScript(text, { force: true, interrupt: false, preview: true, browserOnly })
+      .then((played) => { if (played === false) showError(); }, showError);
+  };
+
+  retryBrowserBtn.addEventListener('click', () => playPreview(lastPreviewText, null, true));
+
+  modalRoot.querySelector('#btn-unmute-voice-modal')?.addEventListener('click', () => {
     if (!sound.voiceEnabled) sound.toggleVoice();
     modalRoot.querySelector('#voice-muted-banner')?.remove();
     const topBtn = document.querySelector('#toggle-voice-btn');
@@ -2657,8 +2684,7 @@ async function openVoiceSettingsModal() {
       topBtn.textContent = '🔊';
     }
     const p = sound.getPersona();
-    activePreviewId = p.id;
-    sound.speakScript(p.sampleLine, { force: true, gentle: false });
+    playPreview(p.sampleLine, p.id);
   });
 
   const syncSpeedUi = (pid) => {
@@ -2696,23 +2722,19 @@ async function openVoiceSettingsModal() {
   modalRoot.querySelectorAll('.voice-preview-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      sound.unlockFromGesture();
       const p = selectPersonaCard(btn.dataset.preview);
-      activePreviewId = p.id;
-      sound.speakScript(p.sampleLine, { force: true, gentle: false });
+      playPreview(p.sampleLine, p.id);
     });
   });
 
   modalRoot.querySelectorAll('.speed-step-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      sound.unlockFromGesture();
-      sound.playTap();
       const v = Number(btn.dataset.stepVal);
       sound.setRateForPersona(sound.personaId, v);
       syncSpeedUi(sound.personaId);
       const p = sound.getPersona();
-      activePreviewId = p.id;
-      sound.speakScript(p.sampleLine, { force: true, gentle: false });
+      playPreview(p.sampleLine, p.id);
+      sound.playTap();
     });
   });
 
@@ -2723,24 +2745,18 @@ async function openVoiceSettingsModal() {
   });
 
   rateInput.addEventListener('change', () => {
-    sound.unlockFromGesture();
     const r = Number(rateInput.value);
     sound.setRateForPersona(sound.personaId, r);
     syncSpeedUi(sound.personaId);
     const p = sound.getPersona();
-    activePreviewId = p.id;
-    sound.speakScript(p.sampleLine, { force: true, gentle: false });
+    playPreview(p.sampleLine, p.id);
   });
 
   modalRoot.querySelectorAll('[data-en-accent]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      sound.unlockFromGesture();
       const acc = sound.setEnAccent(btn.dataset.enAccent);
       modalRoot.querySelectorAll('[data-en-accent]').forEach((b) => b.classList.toggle('is-on', b.dataset.enAccent === acc));
-      sound.speakScript(
-        `Quả táo tiếng Anh là ${enSay('apple')}. Cầu vồng là ${enSay('rainbow')}. ${enSay('Hello! Thank you!')}`,
-        { force: true, gentle: false }
-      );
+      playPreview(`Quả táo tiếng Anh là ${enSay('apple')}. Cầu vồng là ${enSay('rainbow')}. ${enSay('Hello! Thank you!')}`);
     });
   });
 
@@ -2789,11 +2805,10 @@ async function openVoiceSettingsModal() {
   });
 
   modalRoot.querySelector('#btn-test-voice').addEventListener('click', () => {
-    sound.unlockFromGesture();
     if (voiceSelect) sound.setPreferredVoice(voiceSelect.value);
     sound.setRateForPersona(sound.personaId, Number(rateInput.value));
     const p = sound.getPersona();
-    sound.speakScript(p.sampleLine, { force: true, gentle: false });
+    playPreview(p.sampleLine, p.id);
   });
 
   modalRoot.querySelector('#btn-save-voice').addEventListener('click', () => {
