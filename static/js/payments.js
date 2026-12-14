@@ -5,6 +5,7 @@
 
 import { api } from './api.js';
 import { sound } from './audio.js';
+import { confetti } from './confetti.js';
 import { escapeHtml } from './curriculum.js';
 import { DEFAULT_PUBLIC_CONFIG, siteConfig } from './media.js';
 
@@ -140,13 +141,16 @@ export async function openPaymentCheckoutModal({
     selectedPlan = enabledPlans[0]?.id || 'monthly';
   }
   let order = initialOrder || null;
+  let appliedPromo = initialOrder?.promo_code ? { code: initialOrder.promo_code, description: `Đã áp dụng mã ${initialOrder.promo_code}` } : null;
+  let promoMsg = '';
+  let promoErr = '';
 
   let orderReqSeq = 0;
   let closed = false;
 
-  const ensureOrder = async (planId) => {
+  const ensureOrder = async (planId, promoCode = appliedPromo?.code || '') => {
     const mySeq = ++orderReqSeq;
-    const res = await api.createPaymentOrder(planId, checkoutToken);
+    const res = await api.createPaymentOrder(planId, checkoutToken, promoCode);
     if (mySeq !== orderReqSeq || closed) return null;
     selectedPlan = planId;
     order = res.order;
@@ -279,6 +283,17 @@ export async function openPaymentCheckoutModal({
               .join('')}
           </div>
 
+          <div class="promo-apply-box" style="margin:10px 0 12px;padding:10px 12px;border-radius:14px;background:#F8FAFC;border:1.5px dashed #93C5FD;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span style="font-size:0.86rem;font-weight:800;color:var(--ink-700);">🎟️ Có mã giảm giá / mã học miễn phí?</span>
+              <input id="pay-promo-input" class="form-control" type="text" maxlength="24" placeholder="Nhập mã (VD: TANG30, FREE...)" value="${escapeHtml(appliedPromo?.code || '')}" style="flex:1;min-width:150px;text-transform:uppercase;padding:8px 12px;font-weight:800;" />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-apply-pay-promo">✨ Áp dụng</button>
+              ${appliedPromo ? `<button type="button" class="btn btn-ghost btn-sm" id="btn-clear-pay-promo" title="Bỏ mã">✕</button>` : ''}
+            </div>
+            ${promoMsg ? `<div style="margin-top:6px;font-size:0.82rem;font-weight:800;color:#15803D;">✅ ${escapeHtml(promoMsg)}</div>` : ''}
+            ${promoErr ? `<div style="margin-top:6px;font-size:0.82rem;font-weight:800;color:#BE123C;">⚠️ ${escapeHtml(promoErr)}</div>` : ''}
+          </div>
+
           <div class="pay-checkout-grid">
             <div class="pay-qr-col">
               <div class="pay-qr-frame">
@@ -308,7 +323,11 @@ export async function openPaymentCheckoutModal({
               </div>
               <div class="pay-info-row">
                 <span>Số tiền</span>
-                <strong style="color:#E11D48;font-size:1.18rem;">${escapeHtml(amountFmt)}</strong>
+                <div>
+                  ${order?.original_price_label ? `<s style="opacity:0.55;font-size:0.88rem;margin-right:6px;">${escapeHtml(order.original_price_label)}</s>` : ''}
+                  <strong style="color:#E11D48;font-size:1.18rem;">${escapeHtml(amountFmt)}</strong>
+                  ${order?.promo_code ? `<span class="pill pill-mint" style="font-size:0.72rem;padding:2px 8px;margin-left:6px;">🎟️ ${escapeHtml(order.promo_code)}</span>` : ''}
+                </div>
               </div>
               <div class="pay-info-row is-highlight">
                 <span>Nội dung CK (Bắt buộc)</span>
@@ -384,6 +403,67 @@ export async function openPaymentCheckoutModal({
       if (typeof onLogout === 'function') await onLogout();
     });
 
+    modalRoot.querySelector('#btn-clear-pay-promo')?.addEventListener('click', async () => {
+      sound.playTap();
+      appliedPromo = null;
+      promoMsg = '';
+      promoErr = '';
+      try {
+        await ensureOrder(selectedPlan, '');
+        if (!closed) render();
+      } catch (err) {
+        if (showToast) showToast(err.message, 'error');
+      }
+    });
+
+    const applyPromoNow = async () => {
+      const inp = modalRoot.querySelector('#pay-promo-input');
+      const btn = modalRoot.querySelector('#btn-apply-pay-promo');
+      const rawCode = (inp?.value || '').trim().toUpperCase();
+      if (!rawCode) {
+        promoErr = 'Vui lòng nhập mã giảm giá hoặc mã miễn phí.';
+        promoMsg = '';
+        render();
+        return;
+      }
+      sound.playTap();
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Đang kiểm tra...';
+      }
+      try {
+        const val = await api.validatePromo(rawCode, checkoutToken);
+        const promo = val.promo;
+        if (promo.code_type === 'free_access') {
+          const redeemed = await api.redeemPromo(promo.code, checkoutToken);
+          sound.playVictory();
+          confetti.burst(110);
+          if (showToast) showToast(`🎉 Kích hoạt thành công: ${redeemed.result.description}!`, 'success');
+          close();
+          if (typeof onInstantGranted === 'function') onInstantGranted();
+          return;
+        }
+        appliedPromo = promo;
+        promoErr = '';
+        promoMsg = `Đã áp dụng mã ${promo.code}: ${promo.description}`;
+        await ensureOrder(selectedPlan, promo.code);
+        sound.playCorrect();
+        if (!closed) render();
+      } catch (err) {
+        sound.playRetry();
+        promoErr = err.message || 'Mã không hợp lệ.';
+        promoMsg = '';
+        if (!closed) render();
+      }
+    };
+    modalRoot.querySelector('#btn-apply-pay-promo')?.addEventListener('click', applyPromoNow);
+    modalRoot.querySelector('#pay-promo-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyPromoNow();
+      }
+    });
+
     modalRoot.querySelectorAll('[data-pay-plan]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const nextPlan = btn.dataset.payPlan;
@@ -391,7 +471,14 @@ export async function openPaymentCheckoutModal({
         sound.playTap();
         btn.disabled = true;
         try {
-          const o = await ensureOrder(nextPlan);
+          let o;
+          try {
+            o = await ensureOrder(nextPlan, appliedPromo?.code || '');
+          } catch {
+            appliedPromo = null;
+            promoMsg = '';
+            o = await ensureOrder(nextPlan, '');
+          }
           if (o && !closed) render();
         } catch (err) {
           if (closed) return;

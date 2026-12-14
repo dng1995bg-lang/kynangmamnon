@@ -16,7 +16,7 @@
 
 import { sound } from '../audio.js';
 import { COACH_LINES, enSay, speakVietLetter, stripLangTags } from '../coach-lines.js';
-import { confetti } from '../confetti.js';
+import { confetti, showAnswerFx } from '../confetti.js';
 import { escapeHtml } from '../curriculum.js';
 import { renderIconSvg, renderTeacherSvg } from '../svg-art.js';
 import { shuffle } from './engine.js';
@@ -812,6 +812,10 @@ export class InteractiveProRunner {
     }
     el.className = `feedback-banner visible ${kind}`;
     el.textContent = stripLangTags(msg);
+    if (kind === 'ok' || kind === 'retry') {
+      const arena = this.container.querySelector('#pro-arena') || el;
+      showAnswerFx(arena, kind === 'ok', kind === 'ok' ? '✅ Đúng rồi! ⭐' : '❌ Chưa đúng, thử lại nhé!');
+    }
   }
 
   start() {

@@ -74,36 +74,47 @@ function renderExpiryInfo(u) {
 }
 
 export async function renderAdminPortal(container, callbacks) {
-  let activeTab = 'users'; // users | pricing | bank | design | cert | events
+  let activeTab = 'users'; // users | messages | promos | pricing | bank | design | cert | events | system
   let filter = 'all';
+  let msgFilter = 'all';
   let query = '';
   let editingEventId = null;
   let userData = { stats: { total: 0, pending: 0, trial: 0, active: 0, expired: 0, suspended: 0 }, users: [] };
   let payData = { stats: { total: 0, reported: 0, pending: 0, paid: 0, revenue: 0 }, orders: [], payment_mode: 'strict', webhook_configured: false };
+  let msgData = { messages: [], stats: { total: 0, new: 0, read: 0, replied: 0, resolved: 0 }, unread: 0 };
+  let promosList = [];
   let fullConfig = siteConfig.data;
   let eventsList = [];
 
+  const syncAdminBadge = () => {
+    if (callbacks.onStatsUpdated) {
+      callbacks.onStatsUpdated({
+        ...userData.stats,
+        pending: (userData.stats?.pending || 0) + (payData.stats?.reported || 0) + (msgData.unread || 0),
+      });
+    }
+  };
+
   const loadAll = async () => {
-    container.innerHTML = `<div class="container"><div class="panel-card" style="text-align:center;padding:38px;">⏳ Đang mở Studio Quản Trị Chuyên Sâu Cô Trang Kids v7...</div></div>`;
+    container.innerHTML = `<div class="container"><div class="panel-card" style="text-align:center;padding:38px;">⏳ Đang mở Studio Quản Trị Chuyên Sâu Cô Trang Kids...</div></div>`;
     try {
-      const [uRes, pRes, cfgRes, evRes] = await Promise.all([
+      const [uRes, pRes, cfgRes, evRes, mRes, prRes] = await Promise.all([
         api.adminListUsers(),
         api.adminListPayments(),
         api.adminGetSiteConfig(),
         api.adminListEvents(),
+        api.adminListMessages().catch(() => ({ messages: [], stats: { total: 0, new: 0 }, unread: 0 })),
+        api.adminListPromos().catch(() => ({ promos: [] })),
         siteMedia.load(),
       ]);
       userData = uRes;
       payData = pRes;
+      msgData = mRes || { messages: [], stats: { total: 0, new: 0 }, unread: 0 };
+      promosList = prRes?.promos || [];
       fullConfig = cfgRes.config || fullConfig;
       if (cfgRes.public_config) siteConfig.setConfig(cfgRes.public_config, { broadcast: false });
       eventsList = evRes.events || [];
-      if (callbacks.onStatsUpdated) {
-        callbacks.onStatsUpdated({
-          ...userData.stats,
-          pending: (userData.stats?.pending || 0) + (payData.stats?.reported || 0),
-        });
-      }
+      syncAdminBadge();
       if (callbacks.onSiteUpdated) callbacks.onSiteUpdated();
       paint();
     } catch (err) {
@@ -209,10 +220,16 @@ export async function renderAdminPortal(container, callbacks) {
           </div>
         </div>
 
-        <!-- 7 Pro Self-Serve Admin Studio Tabs -->
+        <!-- 9 Pro Self-Serve Admin Studio Tabs -->
         <div class="admin-main-tabs">
           <button type="button" class="btn btn-sm ${activeTab === 'users' ? 'btn-primary' : 'btn-ghost'}" data-atab="users">
-            👥 Học Viên &amp; Điểm (${uStats.total}) ${uStats.pending > 0 ? `<span class="pending-count-badge" style="display:inline-flex;">${uStats.pending}</span>` : ''}
+            👥 Học Viên (${uStats.total}) ${uStats.pending > 0 ? `<span class="pending-count-badge" style="display:inline-flex;">${uStats.pending}</span>` : ''}
+          </button>
+          <button type="button" class="btn btn-sm ${activeTab === 'messages' ? 'btn-coral' : 'btn-ghost'}" data-atab="messages">
+            📩 Tin Nhắn Khách (${msgData.stats?.total || 0}) ${(msgData.unread || 0) > 0 ? `<span class="pending-count-badge" style="display:inline-flex;">${msgData.unread}</span>` : ''}
+          </button>
+          <button type="button" class="btn btn-sm ${activeTab === 'promos' ? 'btn-sun' : 'btn-ghost'}" data-atab="promos">
+            🎟️ Mã Giảm Giá (${promosList.length})
           </button>
           <button type="button" class="btn btn-sm ${activeTab === 'pricing' ? 'btn-coral' : 'btn-ghost'}" data-atab="pricing">
             💳 Đơn &amp; Bảng Giá ${pStats.reported > 0 ? `<span class="pending-count-badge" style="display:inline-flex;">${pStats.reported}</span>` : ''}
@@ -260,12 +277,397 @@ export async function renderAdminPortal(container, callbacks) {
 
     const body = container.querySelector('#admin-tab-body');
     if (activeTab === 'users') paintUsersTab(body);
+    else if (activeTab === 'messages') paintMessagesTab(body);
+    else if (activeTab === 'promos') paintPromosTab(body);
     else if (activeTab === 'pricing') paintPricingAndOrdersTab(body);
     else if (activeTab === 'bank') paintBankTab(body);
     else if (activeTab === 'design') paintDesignAndCoverTab(body);
     else if (activeTab === 'cert') paintCertAndPointsTab(body);
     else if (activeTab === 'system') paintSystemSafetyTab(body);
     else paintEventsAndWorldsTab(body);
+  };
+
+  /* -------------------- TAB: CUSTOMER MESSAGES INBOX (THÔNG BÁO YÊU CẦU KHÁCH) -------------------- */
+  const paintMessagesTab = (body) => {
+    const TOPIC_LABELS = {
+      question: '❓ Hỏi chương trình',
+      payment: '💳 Thanh toán / Gói học',
+      support: '🛠️ Hỗ trợ kỹ thuật',
+      suggest: '💡 Góp ý trò chơi',
+      other: '💬 Tin nhắn khác',
+    };
+    const STATUS_BADGE = {
+      new: '<span class="pill" style="background:#FFE4E6;color:#BE123C;border:1.5px solid #FDA4AF;">🔵 Tin mới</span>',
+      read: '<span class="pill pill-sky">👀 Đã xem</span>',
+      replied: '<span class="pill pill-mint">💬 Đã trả lời</span>',
+      resolved: '<span class="pill" style="background:#F1F5F9;color:#475569;">✅ Hoàn tất</span>',
+    };
+    const all = msgData.messages || [];
+    const stats = msgData.stats || { total: 0, new: 0, read: 0, replied: 0, resolved: 0 };
+    const shown = msgFilter === 'all' ? all : all.filter((m) => m.status === msgFilter);
+
+    body.innerHTML = `
+      <div class="panel-card" style="margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <div>
+            <h2 style="font-size:1.25rem;">📩 Hộp Thư Thông Báo Tin Nhắn Từ Khách Hàng</h2>
+            <p style="font-size:0.86rem;color:var(--ink-500);margin-top:2px;">
+              Mọi câu hỏi, yêu cầu hỗ trợ hoặc góp ý phụ huynh gửi từ Trang Bìa &amp; bên trong ứng dụng đều báo ngay tại đây!
+            </p>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm ${msgFilter === 'all' ? 'btn-primary' : 'btn-ghost'}" data-mfilter="all">Tất cả (${stats.total || all.length})</button>
+            <button type="button" class="btn btn-sm ${msgFilter === 'new' ? 'btn-coral' : 'btn-ghost'}" data-mfilter="new">🔵 Mới (${stats.new || 0})</button>
+            <button type="button" class="btn btn-sm ${msgFilter === 'replied' ? 'btn-success' : 'btn-ghost'}" data-mfilter="replied">💬 Đã trả lời (${stats.replied || 0})</button>
+            <button type="button" class="btn btn-sm ${msgFilter === 'resolved' ? 'btn-sun' : 'btn-ghost'}" data-mfilter="resolved">✅ Xong (${stats.resolved || 0})</button>
+          </div>
+        </div>
+
+        ${
+          shown.length === 0
+            ? `<div style="padding:36px;text-align:center;color:var(--ink-500);font-weight:800;">📭 Chưa có tin nhắn nào trong mục này.</div>`
+            : `<div style="display:flex;flex-direction:column;gap:12px;">
+                ${shown
+                  .map((m) => {
+                    const digits = String(m.sender_contact || '').replace(/\D+/g, '');
+                    const zaloLink = digits.length >= 9 && digits.length <= 12 ? `https://zalo.me/${digits}` : '';
+                    return `
+                  <article class="panel-card" style="padding:14px 16px;border:2px solid ${m.status === 'new' ? '#FB7185' : 'var(--border-soft)'};background:${m.status === 'new' ? '#FFF1F2' : '#FFFFFF'};">
+                    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                      <div>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                          ${STATUS_BADGE[m.status] || ''}
+                          <span class="pill pill-sky" style="font-size:0.75rem;">${TOPIC_LABELS[m.topic] || '💬 Tin nhắn'}</span>
+                          <strong style="font-size:1.02rem;color:var(--ink-900);">${escapeHtml(m.sender_name)}</strong>
+                          <span style="font-size:0.8rem;color:var(--ink-500);font-weight:700;">🕒 ${formatDateVN(m.created_at)}</span>
+                        </div>
+                        <div style="margin-top:4px;font-size:0.85rem;color:var(--ink-700);font-weight:700;">
+                          📞 Liên hệ: <strong>${escapeHtml(m.sender_contact || m.user_email || 'Chưa cung cấp')}</strong>
+                          ${m.user_email && m.user_email !== m.sender_contact ? ` • 📧 ${escapeHtml(m.user_email)}` : ''}
+                          ${zaloLink ? ` <a href="${zaloLink}" target="_blank" rel="noopener" class="btn btn-sky btn-sm" style="padding:2px 8px;font-size:0.74rem;margin-left:6px;text-decoration:none;">💬 Mở Zalo</a>` : ''}
+                        </div>
+                      </div>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        ${m.status === 'new' ? `<button type="button" class="btn btn-ghost btn-sm" data-msg-act="read" data-mid="${m.id}">👀 Đã đọc</button>` : ''}
+                        ${m.status !== 'resolved' ? `<button type="button" class="btn btn-success btn-sm" data-msg-act="resolve" data-mid="${m.id}">✅ Xong</button>` : ''}
+                        <button type="button" class="btn btn-ghost btn-sm" data-msg-del="${m.id}" style="color:#BE123C;">🗑️ Xóa</button>
+                      </div>
+                    </div>
+
+                    <div style="margin-top:10px;padding:12px 14px;border-radius:12px;background:#FFFFFF;border:1.5px solid #E2E8F0;font-size:0.94rem;color:var(--ink-900);white-space:pre-wrap;line-height:1.5;">${escapeHtml(m.message)}</div>
+
+                    ${
+                      m.admin_reply
+                        ? `<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#ECFDF5;border:1.5px solid #86EFAC;font-size:0.88rem;color:#065F46;">
+                            <strong>🌸 Cô Trang đã trả lời (${formatDateVN(m.replied_at)}):</strong> ${escapeHtml(m.admin_reply)}
+                          </div>`
+                        : ''
+                    }
+
+                    <form class="admin-msg-reply-form" data-mid="${m.id}" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                      <input type="text" class="form-control" name="reply" maxlength="1000" placeholder="Nhập câu trả lời lưu lại (phụ huynh đăng nhập cũng sẽ đọc được)..." value="${escapeHtml(m.admin_reply || '')}" style="flex:1;min-width:220px;" />
+                      <button type="submit" class="btn btn-primary btn-sm">💬 Gửi Trả Lời</button>
+                    </form>
+                  </article>`;
+                  })
+                  .join('')}
+              </div>`
+        }
+      </div>
+    `;
+
+    body.querySelectorAll('[data-mfilter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sound.playTap();
+        msgFilter = btn.dataset.mfilter;
+        paintMessagesTab(body);
+      });
+    });
+
+    body.querySelectorAll('[data-msg-act]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          msgData = await api.adminUpdateMessage(Number(btn.dataset.mid), btn.dataset.msgAct);
+          syncAdminBadge();
+          sound.playTap();
+          paint();
+        } catch (err) {
+          callbacks.showToast(err.message, 'error');
+        }
+      });
+    });
+
+    body.querySelectorAll('[data-msg-del]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!window.confirm('Xóa tin nhắn này khỏi hộp thư?')) return;
+        try {
+          msgData = await api.adminDeleteMessage(Number(btn.dataset.msgDel));
+          syncAdminBadge();
+          callbacks.showToast('🗑️ Đã xóa tin nhắn.', 'info');
+          paint();
+        } catch (err) {
+          callbacks.showToast(err.message, 'error');
+        }
+      });
+    });
+
+    body.querySelectorAll('.admin-msg-reply-form').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const mid = Number(form.dataset.mid);
+        const replyTxt = form.querySelector('[name="reply"]')?.value.trim() || '';
+        if (replyTxt.length < 2) {
+          callbacks.showToast('Vui lòng nhập nội dung trả lời.', 'error');
+          return;
+        }
+        try {
+          msgData = await api.adminUpdateMessage(mid, 'reply', replyTxt);
+          syncAdminBadge();
+          sound.playCorrect();
+          callbacks.showToast('💬 Đã lưu câu trả lời cho khách hàng!', 'success');
+          paint();
+        } catch (err) {
+          callbacks.showToast(err.message, 'error');
+        }
+      });
+    });
+  };
+
+  /* -------------------- TAB: PROMO / VOUCHER CODES (MÃ GIẢM GIÁ & MIỄN PHÍ THEO THỜI GIAN) -------------------- */
+  const paintPromosTab = (body) => {
+    const DURATION_PRESETS = [
+      { label: '3 ngày', days: 3 },
+      { label: '7 ngày', days: 7 },
+      { label: '14 ngày', days: 14 },
+      { label: '1 tháng (30n)', days: 30 },
+      { label: '3 tháng (90n)', days: 90 },
+      { label: '6 tháng (180n)', days: 180 },
+      { label: '1 năm (365n)', days: 365 },
+      { label: '∞ Vĩnh viễn', days: 0 },
+    ];
+
+    body.innerHTML = `
+      <div class="panel-card" style="margin-bottom:16px;background:linear-gradient(135deg,#FFFBEB,#F0F9FF);border:2px solid #FDE68A;">
+        <h2 style="font-size:1.25rem;margin-bottom:4px;">🎟️ Tạo Mã Giảm Giá &amp; Mã Học Miễn Phí Tùy Thời Gian</h2>
+        <p style="font-size:0.86rem;color:var(--ink-600);margin-bottom:14px;">
+          Tạo mã gửi cho phụ huynh / học sinh nhập vào mục <strong>Đăng ký</strong>, <strong>Thanh toán</strong> hoặc <strong>Cài đặt → Nhập mã</strong>. Có thể tặng <strong>miễn phí 3 ngày, 7 ngày, 1 tháng, 3 tháng, 1 năm, số ngày bất kỳ hoặc vĩnh viễn</strong>, hoặc giảm % / giảm tiền VNĐ!
+        </p>
+
+        <form id="admin-create-promo-form">
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="promo-type">Loại mã ưu đãi</label>
+              <select id="promo-type" class="form-control">
+                <option value="free_access">🎁 Miễn phí học theo thời gian (vào học ngay)</option>
+                <option value="percent">💸 Giảm theo phần trăm (%) khi mua gói</option>
+                <option value="amount">💰 Giảm số tiền (VNĐ) khi mua gói</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="promo-code">Tên mã (để trống = tự tạo ngẫu nhiên)</label>
+              <input id="promo-code" class="form-control" type="text" maxlength="24" placeholder="VD: TANG1THANG, COTRANG2026..." style="text-transform:uppercase;font-weight:800;" />
+            </div>
+          </div>
+
+          <div id="promo-free-wrap" class="form-group" style="padding:12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #BFDBFE;">
+            <label style="margin-bottom:8px;display:block;">⏱️ Chọn thời gian miễn phí:</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+              ${DURATION_PRESETS.map(
+                (d, idx) =>
+                  `<button type="button" class="btn btn-sm ${idx === 3 ? 'btn-primary' : 'btn-ghost'} promo-dur-chip" data-days="${d.days}">${d.label}</button>`
+              ).join('')}
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <label for="promo-free-days" style="margin:0;font-size:0.86rem;">Hoặc nhập số ngày tùy chọn (0 = Vĩnh viễn):</label>
+              <input id="promo-free-days" class="form-control" type="number" min="0" max="3650" value="30" style="width:130px;" />
+              <span id="promo-days-hint" style="font-size:0.82rem;font-weight:800;color:#0369A1;">✨ Miễn phí 1 tháng (30 ngày)</span>
+            </div>
+          </div>
+
+          <div id="promo-pct-wrap" class="form-group" style="display:none;padding:12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #FBCFE8;">
+            <label for="promo-pct">Giảm bao nhiêu phần trăm? (1% – 99%)</label>
+            <input id="promo-pct" class="form-control" type="number" min="1" max="99" value="30" style="max-width:180px;" />
+          </div>
+
+          <div id="promo-amt-wrap" class="form-group" style="display:none;padding:12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #BBF7D0;">
+            <label for="promo-amt">Giảm bao nhiêu tiền (VNĐ)?</label>
+            <input id="promo-amt" class="form-control" type="number" min="1000" step="1000" value="50000" style="max-width:220px;" />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="promo-max-uses">Số lượt dùng tối đa (0 = Không giới hạn)</label>
+              <input id="promo-max-uses" class="form-control" type="number" min="0" max="100000" value="10" />
+            </div>
+            <div class="form-group">
+              <label for="promo-expires">Ngày hết hạn mã (để trống = không hết hạn)</label>
+              <input id="promo-expires" class="form-control" type="date" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="promo-note">Ghi chú (VD: Tặng phụ huynh lớp Chồi A, Khai giảng...)</label>
+            <input id="promo-note" class="form-control" type="text" maxlength="160" placeholder="Ghi chú nội bộ để Cô Trang dễ nhớ..." />
+          </div>
+
+          <button type="submit" class="btn btn-coral">✨ Tạo Mã Ngay</button>
+        </form>
+      </div>
+
+      <div class="panel-card">
+        <h3 style="font-size:1.1rem;margin-bottom:12px;">📋 Danh Sách Mã Đã Tạo (${promosList.length})</h3>
+        ${
+          promosList.length === 0
+            ? `<div style="padding:28px;text-align:center;color:var(--ink-500);font-weight:800;">Chưa có mã nào. Hãy tạo mã đầu tiên ở khung phía trên!</div>`
+            : `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;">
+                ${promosList
+                  .map((p) => {
+                    const active = Boolean(p.is_active) && !p.is_expired && !p.is_exhausted;
+                    const usageTxt = p.max_uses > 0 ? `${p.used_count}/${p.max_uses} lượt` : `${p.used_count} lượt (∞)`;
+                    return `
+                  <article style="padding:14px;border-radius:16px;border:2px solid ${active ? '#86EFAC' : '#E2E8F0'};background:${active ? '#F0FDF4' : '#F8FAFC'};display:flex;flex-direction:column;gap:8px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                      <strong style="font-family:monospace;font-size:1.22rem;color:#7C3AED;letter-spacing:0.05em;">${escapeHtml(p.code)}</strong>
+                      <button type="button" class="btn btn-ghost btn-sm" data-copy-promo="${escapeHtml(p.code)}" style="padding:4px 10px;">📋 Copy</button>
+                    </div>
+                    <div style="font-weight:900;color:#047857;font-size:0.95rem;">🎁 ${escapeHtml(p.description)}</div>
+                    <div style="font-size:0.82rem;color:var(--ink-600);font-weight:700;">
+                      📊 Đã dùng: <strong>${usageTxt}</strong>
+                      ${p.expires_at ? ` • ⏳ Hết hạn: ${formatDateVN(p.expires_at)}` : ' • ∞ Không giới hạn ngày'}
+                    </div>
+                    ${p.note ? `<div style="font-size:0.8rem;color:var(--ink-500);">📝 ${escapeHtml(p.note)}</div>` : ''}
+                    ${
+                      p.recent_redemptions?.length
+                        ? `<div style="font-size:0.76rem;color:var(--ink-500);background:#FFFFFF;padding:6px 8px;border-radius:10px;border:1px solid #E2E8F0;">
+                            <strong>Gần đây:</strong> ${p.recent_redemptions
+                              .slice(0, 3)
+                              .map((r) => `${escapeHtml(r.email || 'Khách')} (${formatDateVN(r.redeemed_at)})`)
+                              .join(', ')}
+                          </div>`
+                        : ''
+                    }
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto;padding-top:4px;">
+                      <span class="pill ${active ? 'pill-mint' : ''}" style="${active ? '' : 'background:#E2E8F0;color:#475569;'}font-size:0.74rem;">
+                        ${!p.is_active ? '⏸️ Đang tắt' : p.is_expired ? '⌛ Hết hạn' : p.is_exhausted ? '🔒 Hết lượt' : '✅ Đang hoạt động'}
+                      </span>
+                      <div style="display:flex;gap:6px;">
+                        <button type="button" class="btn btn-ghost btn-sm" data-toggle-promo="${p.id}" data-next="${p.is_active ? '0' : '1'}">${p.is_active ? '⏸️ Tắt' : '▶️ Bật'}</button>
+                        <button type="button" class="btn btn-ghost btn-sm" data-del-promo="${p.id}" style="color:#BE123C;">🗑️</button>
+                      </div>
+                    </div>
+                  </article>`;
+                  })
+                  .join('')}
+              </div>`
+        }
+      </div>
+    `;
+
+    const typeSel = body.querySelector('#promo-type');
+    const freeWrap = body.querySelector('#promo-free-wrap');
+    const pctWrap = body.querySelector('#promo-pct-wrap');
+    const amtWrap = body.querySelector('#promo-amt-wrap');
+    const daysInput = body.querySelector('#promo-free-days');
+    const daysHint = body.querySelector('#promo-days-hint');
+
+    const syncType = () => {
+      const t = typeSel.value;
+      freeWrap.style.display = t === 'free_access' ? '' : 'none';
+      pctWrap.style.display = t === 'percent' ? '' : 'none';
+      amtWrap.style.display = t === 'amount' ? '' : 'none';
+    };
+    const syncDaysHint = () => {
+      const d = Number(daysInput.value || 0);
+      if (d <= 0) daysHint.textContent = '👑 Miễn phí VĨNH VIỄN!';
+      else if (d % 365 === 0) daysHint.textContent = `✨ Miễn phí ${d / 365} năm (${d} ngày)`;
+      else if (d % 30 === 0) daysHint.textContent = `✨ Miễn phí ${d / 30} tháng (${d} ngày)`;
+      else daysHint.textContent = `✨ Miễn phí ${d} ngày`;
+    };
+    typeSel.addEventListener('change', syncType);
+    daysInput.addEventListener('input', () => {
+      syncDaysHint();
+      body.querySelectorAll('.promo-dur-chip').forEach((b) => {
+        b.classList.toggle('btn-primary', Number(b.dataset.days) === Number(daysInput.value));
+        b.classList.toggle('btn-ghost', Number(b.dataset.days) !== Number(daysInput.value));
+      });
+    });
+    body.querySelectorAll('.promo-dur-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sound.playTap();
+        daysInput.value = btn.dataset.days;
+        syncDaysHint();
+        body.querySelectorAll('.promo-dur-chip').forEach((b) => {
+          b.classList.toggle('btn-primary', b === btn);
+          b.classList.toggle('btn-ghost', b !== btn);
+        });
+      });
+    });
+
+    body.querySelector('#admin-create-promo-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const codeType = typeSel.value;
+      const daysVal = Number(daysInput.value || 0);
+      const payload = {
+        code_type: codeType,
+        code: body.querySelector('#promo-code').value.trim().toUpperCase(),
+        free_days: codeType === 'free_access' && daysVal > 0 ? daysVal : undefined,
+        lifetime: codeType === 'free_access' && daysVal === 0,
+        discount_percent: codeType === 'percent' ? Number(body.querySelector('#promo-pct').value || 0) : 0,
+        discount_amount: codeType === 'amount' ? Number(body.querySelector('#promo-amt').value || 0) : 0,
+        max_uses: Number(body.querySelector('#promo-max-uses').value || 0),
+        expires_at: body.querySelector('#promo-expires').value || '',
+        note: body.querySelector('#promo-note').value.trim(),
+      };
+      try {
+        const res = await api.adminCreatePromo(payload);
+        promosList = res.promos || promosList;
+        sound.playCorrect();
+        callbacks.showToast(`🎉 Đã tạo mã ${res.promo.code} (${res.promo.description})!`, 'success');
+        paint();
+      } catch (err) {
+        sound.playRetry();
+        callbacks.showToast(err.message, 'error');
+      }
+    });
+
+    body.querySelectorAll('[data-copy-promo]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const code = btn.dataset.copyPromo;
+        try {
+          await navigator.clipboard?.writeText(code);
+          callbacks.showToast(`📋 Đã copy mã ${code} để gửi cho phụ huynh!`, 'success');
+        } catch {
+          callbacks.showToast(`Mã: ${code}`, 'info');
+        }
+      });
+    });
+
+    body.querySelectorAll('[data-toggle-promo]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          const res = await api.adminTogglePromo(Number(btn.dataset.togglePromo), btn.dataset.next === '1');
+          promosList = res.promos || promosList;
+          sound.playTap();
+          paint();
+        } catch (err) {
+          callbacks.showToast(err.message, 'error');
+        }
+      });
+    });
+
+    body.querySelectorAll('[data-del-promo]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!window.confirm('Xóa vĩnh viễn mã giảm giá này?')) return;
+        try {
+          const res = await api.adminDeletePromo(Number(btn.dataset.delPromo));
+          promosList = res.promos || promosList;
+          callbacks.showToast('🗑️ Đã xóa mã giảm giá.', 'info');
+          paint();
+        } catch (err) {
+          callbacks.showToast(err.message, 'error');
+        }
+      });
+    });
   };
 
   /* -------------------- TAB 1: USERS, TRIALS, PER-ACCOUNT MEDIA & CHILD POINTS -------------------- */

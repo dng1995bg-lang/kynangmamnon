@@ -2232,3 +2232,83 @@
   .quad-card { min-height: 148px; }
   .quad-card-label { font-size: 0.98rem; }
 }
+
+/* Đèn trạng thái camera: biểu tượng to, ít chữ */
+.camera-status-pill { font-size: 1.25rem; letter-spacing: 0.04em; }
+
+/* ====== Hiệu ứng ĐÚNG / SAI tức thì (0ms) + chạm cảm ứng nhạy ====== */
+.quad-card, .tilt-card, .sh-world, .st-game, .pro-phonics-card, .pro-story-choice-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.quad-card-say {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  border: 2px solid #BAE6FD;
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  box-shadow: 0 3px 8px rgba(14, 165, 233, 0.18);
+  cursor: pointer;
+  z-index: 3;
+  transition: transform 0.12s ease;
+}
+.quad-card-say:active { transform: scale(0.9); }
+
+@keyframes fxCorrectPop {
+  0%   { transform: scale(1); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.65); }
+  35%  { transform: scale(1.07); box-shadow: 0 0 0 18px rgba(34, 197, 94, 0); }
+  100% { transform: scale(1.02); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+}
+@keyframes fxWrongShake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-10px) rotate(-1.5deg); }
+  36% { transform: translateX(10px) rotate(1.5deg); }
+  54% { transform: translateX(-8px) rotate(-1deg); }
+  72% { transform: translateX(8px) rotate(1deg); }
+  88% { transform: translateX(-4px); }
+}
+@keyframes fxBadgeRise {
+  0%   { opacity: 0; transform: translate(-50%, 6px) scale(0.72); }
+  22%  { opacity: 1; transform: translate(-50%, -18px) scale(1.08); }
+  78%  { opacity: 1; transform: translate(-50%, -34px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -56px) scale(0.92); }
+}
+.fx-correct-pop {
+  animation: fxCorrectPop 0.58s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  border-color: #16A34A !important;
+  background: #DCFCE7 !important;
+}
+.fx-wrong-shake {
+  animation: fxWrongShake 0.46s ease !important;
+  border-color: #EF4444 !important;
+  box-shadow: 0 0 0 5px rgba(239, 68, 68, 0.28) !important;
+}
+.fx-pop-badge {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.18rem;
+  white-space: nowrap;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22);
+  animation: fxBadgeRise 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fx-pop-badge.is-ok {
+  background: linear-gradient(135deg, #22C55E, #16A34A);
+  color: #FFFFFF;
+  border: 3px solid #BBF7D0;
+}
+.fx-pop-badge.is-no {
+  background: linear-gradient(135deg, #FB7185, #EF4444);
+  color: #FFFFFF;
+  border: 3px solid #FECDD3;
+}

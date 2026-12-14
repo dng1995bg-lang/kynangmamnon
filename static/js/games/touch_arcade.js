@@ -15,7 +15,7 @@
 
 import { sound } from '../audio.js';
 import { COACH_LINES, TEACHER_NAME, enSay, numberToWordVN, pickCoachLine, speakVietLetter, stripLangTags } from '../coach-lines.js';
-import { confetti } from '../confetti.js';
+import { confetti, showAnswerFx } from '../confetti.js';
 import { escapeHtml } from '../curriculum.js';
 import { renderIconSvg, renderTeacherSvg } from '../svg-art.js';
 import { pickRandom, shuffle } from './engine.js';
@@ -148,6 +148,10 @@ export class TouchArcadeRunner {
     }
     el.className = `feedback-banner visible ${kind}`;
     el.textContent = stripLangTags(msg);
+    if (kind === 'ok' || kind === 'retry') {
+      const arena = this.container.querySelector('#touch-arena') || el;
+      showAnswerFx(arena, kind === 'ok', kind === 'ok' ? '✅ Đúng rồi! ⭐' : '❌ Chưa đúng, thử lại nhé!');
+    }
   }
 
   start() {

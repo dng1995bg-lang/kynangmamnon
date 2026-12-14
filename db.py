@@ -2709,10 +2709,18 @@ class Database:
         out = dict(row_dict)
         out["plan_name"] = plan_meta["name"]
         out["price_label"] = format_vnd(out.get("amount", plan_meta["amount"]))
+        if out.get("original_amount") and int(out["original_amount"]) > int(out.get("amount") or 0):
+            out["original_price_label"] = format_vnd(out["original_amount"])
         out["vietqr_url"] = build_vietqr_url(out["amount"], out["code"], cfg["bank"])
         return out
 
-    def create_payment_order(self, user_id: int, plan_key: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    def create_payment_order(
+        self, user_id: int, plan_key: str, promo_code: str = ""
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+        import support_store
+
+        support_store.ensure_tables(self)
+        promo_code = (promo_code or "").strip()
         cfg = self.get_site_config()
         if plan_key not in cfg["plans"]:
             return None, "Gói học không hợp lệ (chọn 1 tháng, 1 năm hoặc vĩnh viễn)."
@@ -2732,6 +2740,16 @@ class Database:
             if u["approval_status"] in ("suspended", "rejected"):
                 conn.execute("ROLLBACK")
                 return None, "Tài khoản đang bị tạm khóa. Vui lòng liên hệ Zalo Cô Trang Kids."
+            original_amount = live_amount
+            applied_code = None
+            if promo_code:
+                final_amt, applied_code, perr = support_store.apply_discount_in_tx(
+                    conn, promo_code, user_id, plan_key, live_amount
+                )
+                if perr or final_amt is None:
+                    conn.execute("ROLLBACK")
+                    return None, perr or "Mã giảm giá không hợp lệ."
+                live_amount = int(final_amt)
             # Reuse existing open reported order or pending order with matching live price/days
             existing = conn.execute(
                 """SELECT * FROM payment_orders
@@ -2740,8 +2758,12 @@ class Database:
                 (user_id, plan_key),
             ).fetchone()
             if existing and (
-                existing["status"] == "reported"
-                or (int(existing["amount"]) == live_amount and existing["plan_days"] == live_days)
+                (existing["status"] == "reported" and not promo_code)
+                or (
+                    int(existing["amount"]) == live_amount
+                    and existing["plan_days"] == live_days
+                    and (existing["promo_code"] or None) == applied_code
+                )
             ):
                 conn.execute("COMMIT")
                 return self._enrich_order_dict(dict(existing)), None
@@ -2758,9 +2780,9 @@ class Database:
                 return None, "Không thể tạo mã đơn hàng lúc này. Vui lòng thử lại."
 
             cur = conn.execute(
-                """INSERT INTO payment_orders (user_id, plan, amount, plan_days, code, status, created_at)
-                   VALUES (?, ?, ?, ?, ?, 'pending', ?)""",
-                (user_id, plan_key, live_amount, live_days, code, now),
+                """INSERT INTO payment_orders (user_id, plan, amount, plan_days, code, status, created_at, promo_code, original_amount)
+                   VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)""",
+                (user_id, plan_key, live_amount, live_days, code, now, applied_code, original_amount),
             )
             row = conn.execute("SELECT * FROM payment_orders WHERE id = ?", (cur.lastrowid,)).fetchone()
             conn.execute("COMMIT")
@@ -2985,6 +3007,8 @@ class Database:
                     f"Đã thanh toán {plan_name} ({order['code']})",
                     plan_days_snapshot=order["plan_days"],
                 )
+                import support_store
+                support_store.finalize_order_promo_in_tx(conn, order)
             else:
                 conn.execute(
                     """UPDATE payment_orders
@@ -3068,6 +3092,8 @@ class Database:
                 f"Tự động kích hoạt {plan_name} ({code})",
                 plan_days_snapshot=order["plan_days"],
             )
+            import support_store
+            support_store.finalize_order_promo_in_tx(conn, order)
             updated = conn.execute("SELECT * FROM payment_orders WHERE id = ?", (order["id"],)).fetchone()
             conn.execute("COMMIT")
             return self._enrich_order_dict(dict(updated)), "paid"

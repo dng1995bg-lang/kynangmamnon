@@ -63,6 +63,7 @@ import {
 import { siteConfig, siteMedia } from './media.js';
 import { openPaymentCheckoutModal, renderPricingSectionHtml } from './payments.js';
 import { screenTime } from './screentime.js';
+import { confetti } from './confetti.js';
 
 const ACTIVE_CHILD_KEY = 'vtbn_active_child_id';
 
@@ -88,6 +89,7 @@ const state = {
   selectedDevice: 'all', // 'all' | 'tablet' | 'phone' | 'pc'
   selectedGoal: 'all', // 'all' | 'vi' | 'en' | 'math' | 'art' | 'mouse' | 'skill'
   selectedDifficulty: 'all',
+  simpleGroup: 'all', // 'all' | 'math' | 'lang' | 'play' | 'think'
   topicDiffFilter: 'all',
   coverDevice: detectDeviceProfile(),
   coverGoal: 'all',
@@ -129,8 +131,13 @@ async function refreshAdminPendingCount() {
     return;
   }
   try {
-    const [uRes, pRes] = await Promise.all([api.adminListUsers(), api.adminListPayments()]);
-    state.adminPendingCount = (uRes?.stats?.pending || 0) + (pRes?.stats?.reported || 0);
+    const [uRes, pRes, mRes] = await Promise.all([
+      api.adminListUsers(),
+      api.adminListPayments(),
+      api.adminInboxCount().catch(() => ({ unread_messages: 0 })),
+    ]);
+    state.adminPendingCount =
+      (uRes?.stats?.pending || 0) + (pRes?.stats?.reported || 0) + (mRes?.unread_messages || 0);
     const badge = document.querySelector('#admin-pending-badge');
     if (badge) {
       badge.textContent = state.adminPendingCount > 0 ? String(state.adminPendingCount) : '';
@@ -189,6 +196,7 @@ function startEventsPolling() {
     if (!state.user || document.hidden) return;
     if (!(await verifyAccessOrLock())) return;
     refreshEventsData();
+    if (state.user?.role === 'admin') refreshAdminPendingCount();
   }, 60000);
 }
 
@@ -629,8 +637,9 @@ function renderTopbar() {
                         .join('')
                 }
               </div>
-              <div style="padding:8px 12px;text-align:center;border-top:1.5px solid var(--border-soft);">
+              <div style="padding:8px 12px;text-align:center;border-top:1.5px solid var(--border-soft);display:flex;flex-direction:column;gap:6px;">
                 <button type="button" class="btn btn-primary btn-sm" id="bell-view-all-btn" style="width:100%;">📅 Xem Tất Cả Sự Kiện</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="bell-send-msg-btn" style="width:100%;">💬 Nhắn Tin Cho Cô Trang</button>
               </div>
             </div>
           </div>
@@ -646,7 +655,7 @@ function renderTopbar() {
           <div class="settings-wrap">
             <button type="button" class="icon-btn-big" id="open-settings-menu" aria-haspopup="true" aria-expanded="false" title="Cài đặt">⚙️</button>
             <div class="settings-menu" id="settings-menu" hidden>
-              <button type="button" class="settings-item" id="open-voice-settings-btn"><span>🎙️</span>Giọng đọc</button>
+              <button type="button" class="settings-item" id="open-voice-settings-btn"><span>🎙️</span>6 Giọng đọc AI</button>
               <button type="button" class="settings-item ${sound.bgmEnabled ? 'is-on' : ''}" id="toggle-bgm-btn"><span>${sound.bgmEnabled ? '🎶' : '🔕'}</span>${sound.bgmEnabled ? 'Nhạc: Bật' : 'Nhạc: Tắt'}</button>
               ${child ? `<button type="button" class="settings-item ${isAutoNextOn() ? 'is-on' : ''}" id="toggle-auto-next-btn"><span>🔁</span>${isAutoNextOn() ? 'Tự chuyển trò: Bật' : 'Tự chuyển trò: Tắt'}</button>` : ''}
               ${
@@ -655,7 +664,9 @@ function renderTopbar() {
                   : ''
               }
               ${canCustomMedia && state.user ? `<button type="button" class="settings-item hide-in-kid-lock" id="open-profile-media-btn"><span>🎨</span>Đổi ảnh</button>` : ''}
+              ${!isAdmin && state.user ? `<button type="button" class="settings-item hide-in-kid-lock" id="open-redeem-promo-btn"><span>🎟️</span>Nhập mã miễn phí</button>` : ''}
               ${!isAdmin && state.user ? `<button type="button" class="settings-item hide-in-kid-lock" id="open-upgrade-btn"><span>💎</span>Gói học</button>` : ''}
+              ${state.user ? `<button type="button" class="settings-item hide-in-kid-lock" id="open-customer-msg-btn"><span>💬</span>Nhắn Cô Trang</button>` : ''}
               <button type="button" class="settings-item hide-in-kid-lock" id="logout-btn"><span>🚪</span>Thoát</button>
             </div>
           </div>
@@ -837,6 +848,19 @@ function bindTopbarEvents(root) {
     });
   });
 
+  root.querySelector('#open-redeem-promo-btn')?.addEventListener('click', () => {
+    sound.playTap();
+    openRedeemPromoModal();
+  });
+
+  const openMsg = () => {
+    sound.playTap();
+    state.bellOpen = false;
+    openCustomerMessageModal();
+  };
+  root.querySelector('#open-customer-msg-btn')?.addEventListener('click', openMsg);
+  root.querySelector('#bell-send-msg-btn')?.addEventListener('click', openMsg);
+
   root.querySelector('#switch-profile-btn')?.addEventListener('click', () => {
     sound.playTap();
     state.bellOpen = false;
@@ -901,7 +925,11 @@ function renderLanding(root) {
                 🔑 Đăng nhập
               </button>
             </div>
-            <button type="button" class="landing-price-link" id="hero-scroll-pricing-btn">💳 Xem bảng giá</button>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:6px;">
+              <button type="button" class="landing-price-link" id="hero-scroll-pricing-btn">💳 Xem bảng giá</button>
+              <button type="button" class="landing-price-link" id="hero-open-voice-preview-btn">🎙️ Nghe thử 6 giọng Cô Trang</button>
+              <button type="button" class="landing-price-link" id="hero-scroll-contact-btn">💬 Nhắn tin cho Cô Trang</button>
+            </div>
           </div>
 
           <div class="co-trang-photo-collage" aria-label="Hình ảnh Cô Trang và lớp học thực tế">
@@ -1049,6 +1077,10 @@ function renderLanding(root) {
                           .join('')}
                       </select>
                     </div>
+                    <div class="form-group">
+                      <label for="reg-promo">🎟️ Mã giảm giá / quà tặng miễn phí (nếu có)</label>
+                      <input id="reg-promo" class="form-control" type="text" maxlength="24" placeholder="Nhập mã Cô Trang tặng (VD: TANG30, FREE...)" style="text-transform:uppercase;font-weight:800;" />
+                    </div>
                     <button type="submit" class="btn btn-success btn-lg" style="width:100%;margin-top:4px;">
                       ${trialEnabled && !state.selectedRegPlan ? `🎁 Bắt Đầu Dùng Thử ${trialDays} Ngày Miễn Phí` : '✨ Đăng Ký & Mở Học / VietQR'}
                     </button>
@@ -1133,6 +1165,55 @@ function renderLanding(root) {
         ${renderPricingSectionHtml(siteConfig.data, { compact: true, recommendedPlanId: state.coverBudget !== 'trial' ? state.coverBudget : '' })}
       </div>
 
+      <!-- Hộp Tin Nhắn Của Khách -> Gửi Thẳng Tới Thông Báo Quản Trị Cô Trang -->
+      <section class="container" id="contact-section" style="padding-top:10px;padding-bottom:24px;">
+        <div class="panel-card contact-guest-card">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
+            <div style="width:52px;height:52px;border-radius:50%;overflow:hidden;border:3px solid #FBCFE8;flex-shrink:0;">
+              <img src="${escapeHtml(siteMedia.getTeacherAvatar())}" alt="Cô Trang" style="width:100%;height:100%;object-fit:cover;object-position:center top;" />
+            </div>
+            <div>
+              <h2 style="font-size:1.3rem;">💬 Để Lại Tin Nhắn / Yêu Cầu Cho Cô Trang</h2>
+              <p style="font-size:0.86rem;color:var(--ink-500);margin-top:2px;">
+                Phụ huynh cần tư vấn lộ trình, xin mã học thử, góp ý trò chơi hoặc hỗ trợ kỹ thuật cứ để lại lời nhắn — Cô Trang sẽ nhận thông báo ngay!
+              </p>
+            </div>
+          </div>
+          <div id="guest-msg-feedback"></div>
+          <form id="guest-contact-form">
+            <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;" aria-hidden="true" />
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="guest-msg-name">Tên phụ huynh / khách hàng *</label>
+                <input id="guest-msg-name" class="form-control" type="text" required minlength="2" maxlength="80" placeholder="Ví dụ: Mẹ Bé Bông, Chị Lan..." />
+              </div>
+              <div class="form-group">
+                <label for="guest-msg-contact">Số điện thoại / Zalo hoặc Email *</label>
+                <input id="guest-msg-contact" class="form-control" type="text" required minlength="6" maxlength="120" placeholder="Để Cô Trang phản hồi lại cho bạn..." />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="guest-msg-topic">Bạn cần Cô Trang hỗ trợ việc gì?</label>
+              <select id="guest-msg-topic" class="form-control">
+                <option value="question">❓ Hỏi về chương trình học cho bé 2–5 tuổi</option>
+                <option value="payment">💳 Hỏi về gói học / Mã giảm giá / Thanh toán</option>
+                <option value="support">🛠️ Hỗ trợ âm thanh, camera hoặc tài khoản</option>
+                <option value="suggest">💡 Góp ý thêm trò chơi cho bé</option>
+                <option value="other">💬 Yêu cầu khác</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="guest-msg-text">Nội dung tin nhắn *</label>
+              <textarea id="guest-msg-text" class="form-control" rows="3" required minlength="5" maxlength="1500" placeholder="Nhập câu hỏi hoặc yêu cầu của phụ huynh tại đây..."></textarea>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <button type="submit" class="btn btn-coral" id="guest-msg-submit">📩 Gửi Tin Nhắn Cho Cô Trang</button>
+              ${bank.zalo_phone ? `<a href="${escapeHtml(bank.zalo_url || `https://zalo.me/${bank.zalo_phone}`)}" target="_blank" rel="noopener" class="btn btn-sky btn-sm" style="text-decoration:none;">💬 Hoặc nhắn Zalo ${escapeHtml(bank.zalo_phone)}</a>` : ''}
+            </div>
+          </form>
+        </div>
+      </section>
+
       <footer class="landing-footer">
         🌸 <strong>${escapeHtml(br.site_title || 'Cô Trang Kids')}</strong>
         ${bank.support_facebook ? ` • <a href="${escapeHtml(bank.support_facebook)}" target="_blank" rel="noopener" style="color:var(--sky-600);font-weight:900;">Facebook Lớp Học</a>` : ''}
@@ -1165,6 +1246,53 @@ function renderLanding(root) {
     sound.playTap();
     document.getElementById('pricing-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
+  root.querySelector('#hero-scroll-contact-btn')?.addEventListener('click', () => {
+    sound.playTap();
+    document.getElementById('contact-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  root.querySelector('#hero-open-voice-preview-btn')?.addEventListener('click', () => {
+    sound.unlockFromGesture();
+    sound.playTap();
+    openVoiceSettingsModal();
+  });
+
+  const guestForm = root.querySelector('#guest-contact-form');
+  if (guestForm) {
+    guestForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = root.querySelector('#guest-msg-submit');
+      const fb = root.querySelector('#guest-msg-feedback');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Đang gửi...';
+      }
+      try {
+        await api.sendMessage({
+          name: root.querySelector('#guest-msg-name').value.trim(),
+          contact: root.querySelector('#guest-msg-contact').value.trim(),
+          topic: root.querySelector('#guest-msg-topic').value,
+          message: root.querySelector('#guest-msg-text').value.trim(),
+          website: guestForm.querySelector('[name="website"]')?.value || '',
+        });
+        sound.playCorrect();
+        guestForm.reset();
+        if (fb) {
+          fb.innerHTML = `<div class="pending-success-box" style="margin-bottom:12px;padding:12px;">
+            <strong style="color:#047857;">✅ Đã gửi tin nhắn thành công! Cô Trang đã nhận được thông báo và sẽ phản hồi sớm nhất cho bạn nhé!</strong>
+          </div>`;
+        }
+        showToast('📩 Đã gửi tin nhắn tới Cô Trang!', 'success');
+      } catch (err) {
+        sound.playRetry();
+        if (fb) fb.innerHTML = `<div class="form-error" style="margin-bottom:10px;">⚠️ ${escapeHtml(err.message)}</div>`;
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '📩 Gửi Tin Nhắn Cho Cô Trang';
+        }
+      }
+    });
+  }
 
   root.querySelectorAll('[data-auth-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1303,6 +1431,7 @@ function renderLanding(root) {
       e.preventDefault();
       sound.unlockFromGesture();
       const chosenPlan = root.querySelector('#reg-plan')?.value || '';
+      const regPromo = (root.querySelector('#reg-promo')?.value || '').trim().toUpperCase();
       try {
         const res = await api.register({
           full_name: root.querySelector('#reg-name').value.trim(),
@@ -1315,6 +1444,20 @@ function renderLanding(root) {
           child_avatar: AVATARS[Math.floor(Math.random() * 8)].id,
           plan: chosenPlan || undefined,
         });
+        if (regPromo) {
+          try {
+            const val = await api.validatePromo(regPromo, res.checkout_token || '');
+            if (val?.promo?.code_type === 'free_access') {
+              const red = await api.redeemPromo(val.promo.code, res.checkout_token || '');
+              confetti.burst(90);
+              showToast(`🎟️ Đã áp dụng mã ${val.promo.code}: ${red.result.description}!`, 'success');
+              await boot();
+              return;
+            }
+          } catch (perr) {
+            showToast(`⚠️ Mã ${regPromo}: ${perr.message}`, 'info');
+          }
+        }
         if (res.trial_started && res.user) {
           await handleAuthSuccess(res, res.message || `🎁 Chào mừng! Bé được dùng thử miễn phí ${res.trial_days || 3} ngày!`);
           if (chosenPlan && res.order) {
@@ -1438,6 +1581,14 @@ function starRow(done, total) {
   return `${'★'.repeat(n)}${'☆'.repeat(3 - n)}`;
 }
 
+const SIMPLE_GROUPS = [
+  { id: 'all', icon: '🌈', label: 'Tất cả', color: '#38BDF8', ids: null },
+  { id: 'math', icon: '🔢', label: 'Số & Toán', color: '#F59E0B', ids: ['numbers', 'split_merge', 'measurement', 'time_daily'] },
+  { id: 'lang', icon: '🔤', label: 'Chữ & Anh', color: '#EC4899', ids: ['vietnamese_abc', 'english_babilala', 'story_habits'] },
+  { id: 'play', icon: '🎨', label: 'Vẽ & Xe', color: '#10B981', ids: ['touch_arcade', 'superheroes', 'colors_world', 'animals_nature'] },
+  { id: 'think', icon: '🧩', label: 'Tư Duy', color: '#8B5CF6', ids: ['touch_puzzle_memory', 'thinking', 'patterns', 'eq_memory', 'mouse_typing'] },
+];
+
 function renderSimpleHub(root) {
   const child = getActiveChild();
   screenTime.setChild(child?.id);
@@ -1446,10 +1597,11 @@ function renderSimpleHub(root) {
   const np = getNowPlaying(child?.id);
   const npInfo = np ? getPlaylistInfo(np.gameId) : null;
   const age = Number(child?.age) || 4;
-  // Thế giới hợp tuổi bé lên trước
-  const worlds = TOPICS.map((t, i) => ({ t, i })).sort(
-    (a, b) => Number(topicMinAge(a.t) > age) - Number(topicMinAge(b.t) > age) || a.i - b.i
-  );
+  const activeGrp = SIMPLE_GROUPS.find((g) => g.id === state.simpleGroup) || SIMPLE_GROUPS[0];
+  // Thế giới hợp tuổi bé lên trước, lọc gọn theo 5 nhóm biểu tượng lớn
+  const worlds = TOPICS.map((t, i) => ({ t, i }))
+    .filter(({ t }) => !activeGrp.ids || activeGrp.ids.includes(t.id))
+    .sort((a, b) => Number(topicMinAge(a.t) > age) - Number(topicMinAge(b.t) > age) || a.i - b.i);
 
   root.innerHTML = `
     ${renderTopbar()}
@@ -1461,8 +1613,10 @@ function renderSimpleHub(root) {
           <div class="sh-stats">
             <span class="sh-stat" title="Sao">⭐ ${child.stars || 0}</span>
             <button type="button" class="sh-stat" id="sh-open-rewards" title="Phiếu bé ngoan">🏅 ${certs.length}</button>
+            <button type="button" class="sh-stat sh-stat-voice" id="sh-open-voice" title="Đổi 6 giọng đọc Cô Trang">🎙️ Giọng cô</button>
           </div>
         </div>
+        <div class="sh-mascot-buddy anim-float" aria-hidden="true">${renderAnimatedMascot(age <= 2 ? 'melon' : age === 3 ? 'shark' : age === 4 ? 'twins' : 'panda', 64)}</div>
       </section>
 
       ${
@@ -1477,6 +1631,16 @@ function renderSimpleHub(root) {
             </button>`
           : ''
       }
+
+      <div class="sh-groups" role="tablist" aria-label="Nhóm trò chơi">
+        ${SIMPLE_GROUPS.map(
+          (g) => `
+          <button type="button" class="sh-group-btn ${activeGrp.id === g.id ? 'active' : ''}" data-sgroup="${g.id}" style="--g-color:${g.color};">
+            <span class="sh-group-ico">${g.icon}</span>
+            <span>${escapeHtml(g.label)}</span>
+          </button>`
+        ).join('')}
+      </div>
 
       <section class="sh-worlds" aria-label="Chọn trò chơi">
         ${worlds
@@ -1499,11 +1663,32 @@ function renderSimpleHub(root) {
 
   bindTopbarEvents(root);
 
-  root.querySelectorAll('[data-open-topic]').forEach((btn) => {
+  // Tải trước tên 6 thế giới đầu trong nền để bé chạm vào đọc ngay 0ms
+  worlds.slice(0, 6).forEach(({ t }) => sound.prefetch(simpleWorldName(t), { gentle: true }));
+
+  root.querySelectorAll('[data-sgroup]').forEach((btn) => {
     btn.addEventListener('click', () => {
       sound.unlockFromGesture();
       sound.playTap();
-      // Bé chưa biết đọc: cô đọc tên thế giới
+      state.simpleGroup = btn.dataset.sgroup;
+      renderSimpleHub(root);
+    });
+  });
+
+  root.querySelector('#sh-open-voice')?.addEventListener('click', () => {
+    sound.unlockFromGesture();
+    sound.playTap();
+    openVoiceSettingsModal();
+  });
+
+  root.querySelectorAll('[data-open-topic]').forEach((btn) => {
+    btn.addEventListener('pointerenter', () => {
+      if (btn.dataset.say) sound.prefetch(btn.dataset.say, { gentle: true });
+    });
+    btn.addEventListener('click', () => {
+      sound.unlockFromGesture();
+      sound.playTap();
+      // Bé chưa biết đọc: cô đọc ngay tên thế giới (đã tải trước -> 0ms!)
       if (btn.dataset.say) sound.speakScript(btn.dataset.say, { gentle: true });
       navigate('topic', { topicId: btn.dataset.openTopic });
     });
@@ -2304,14 +2489,13 @@ function renderRewardsView(root) {
           : `<div class="sticker-grid">
               ${STICKERS.map((s, idx) => {
                 const unlocked = ownedStickers.has(s.id);
-                const needStars = idx * 12;
                 return `
                   <div class="sticker-tile ${unlocked ? 'unlocked' : 'locked'}">
                     <div style="width:74px;height:74px;border-radius:50%;background:${s.color};display:grid;place-items:center;">
                       ${renderIconSvg(s.art, 52)}
                     </div>
                     <div style="font-size:1rem;font-weight:900;color:${unlocked ? '#138750' : 'var(--ink-500)'};" title="${escapeHtml(s.name)}">
-                      ${unlocked ? '✓' : `🔒 ${needStars}⭐`}
+                      ${unlocked ? '✓' : '🔒'}
                     </div>
                   </div>`;
               }).join('')}
@@ -2606,8 +2790,11 @@ function openVoiceSettingsModal() {
         </details>
 
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sun btn-sm" id="btn-test-voice">🔊 Nghe thử giọng &amp; tốc độ này</button>
-          <button type="button" class="btn btn-sun btn-sm" id="btn-retry-browser-voice" style="display:none;">▶ Thử giọng trình duyệt</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sun btn-sm" id="btn-test-voice">🔊 Nghe thử giọng này</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-test-all-6">🎧 Nghe thử cả 6 giọng</button>
+            <button type="button" class="btn btn-sun btn-sm" id="btn-retry-browser-voice" style="display:none;">▶ Thử giọng trình duyệt</button>
+          </div>
           <button type="button" class="btn btn-success btn-sm" id="btn-save-voice">✅ Lưu &amp; Đóng</button>
         </div>
       </div>
@@ -2658,6 +2845,16 @@ function openVoiceSettingsModal() {
 
   const playPreview = (text, personaId = null, browserOnly = false) => {
     const request = ++previewRequest;
+    // Khi phụ huynh bấm Nghe thử mà nút loa tổng đang tắt -> tự bật lại loa để vào trò chơi bé nghe được luôn!
+    if (!sound.voiceEnabled) {
+      sound.toggleVoice();
+      modalRoot.querySelector('#voice-muted-banner')?.remove();
+      const topBtn = document.querySelector('#toggle-voice-btn');
+      if (topBtn) {
+        topBtn.classList.add('is-on');
+        topBtn.textContent = '🔊';
+      }
+    }
     sound.stopSpeech();
     sound.unlockFromGesture();
     activePreviewId = personaId;
@@ -2669,9 +2866,26 @@ function openVoiceSettingsModal() {
       if (!browserOnly && typeof window.speechSynthesis?.speak === 'function'
         && typeof SpeechSynthesisUtterance === 'function') retryBrowserBtn.style.display = '';
     };
-    sound.speakScript(text, { force: true, interrupt: false, preview: true, browserOnly })
-      .then((played) => { if (played === false) showError(); }, showError);
+    return sound
+      .speakScript(text, { force: true, interrupt: false, preview: true, browserOnly })
+      .then((played) => {
+        if (played === false) showError();
+        return played;
+      }, () => {
+        showError();
+        return false;
+      });
   };
+
+  // Tải trước (prefetch) giọng đang chọn & 5 giọng còn lại trong nền để bấm Nghe thử phát ngay 0ms!
+  sound.prefetch(activePersona.sampleLine, { personaId: activePersona.id, preview: true });
+  modalRoot.querySelectorAll('.voice-persona-card').forEach((card) => {
+    const pObj = VOICE_PERSONAS.find((x) => x.id === card.dataset.persona);
+    if (!pObj) return;
+    card.addEventListener('pointerenter', () => {
+      sound.prefetch(pObj.sampleLine, { personaId: pObj.id, preview: true });
+    });
+  });
 
   retryBrowserBtn.addEventListener('click', () => playPreview(lastPreviewText, null, true));
 
@@ -2811,6 +3025,20 @@ function openVoiceSettingsModal() {
     playPreview(p.sampleLine, p.id);
   });
 
+  modalRoot.querySelector('#btn-test-all-6')?.addEventListener('click', async () => {
+    const originalId = sound.personaId;
+    const runToken = ++previewRequest;
+    sound.unlockFromGesture();
+    for (const p of VOICE_PERSONAS) {
+      if (!liveStatusEl.isConnected || previewRequest > runToken + 6) break;
+      selectPersonaCard(p.id);
+      const shortDemo = `Xin chào bé yêu! Đây là giọng ${p.name}.`;
+      const ok = await playPreview(shortDemo, p.id);
+      if (!liveStatusEl.isConnected || ok === undefined) return;
+    }
+    if (liveStatusEl.isConnected) selectPersonaCard(originalId);
+  });
+
   modalRoot.querySelector('#btn-save-voice').addEventListener('click', () => {
     if (voiceSelect) sound.setPreferredVoice(voiceSelect.value);
     const saved = sound.setRateForPersona(sound.personaId, Number(rateInput.value));
@@ -2829,6 +3057,211 @@ function openVoiceSettingsModal() {
     if (e.target === bgEl && downOnBackdrop) close();
     downOnBackdrop = false;
   });
+}
+
+/* ==================== Modal: Nhập Mã Miễn Phí / Mã Giảm Giá ==================== */
+
+function openRedeemPromoModal() {
+  const modalRoot = document.getElementById('modal-root');
+  if (!modalRoot) return;
+  const close = () => {
+    modalRoot.innerHTML = '';
+  };
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" id="redeem-promo-bg">
+      <div class="modal-box" style="max-width:480px;" role="dialog" aria-modal="true" aria-label="Nhập mã miễn phí hoặc mã giảm giá">
+        <button type="button" class="modal-close" id="redeem-promo-close">×</button>
+        <div style="text-align:center;margin-bottom:14px;">
+          <div style="font-size:2.4rem;">🎟️</div>
+          <h2 style="font-size:1.35rem;margin-top:4px;">Nhập Mã Quà Tặng / Giảm Giá</h2>
+          <p style="font-size:0.86rem;color:var(--ink-500);margin-top:4px;">
+            Nhập mã Cô Trang tặng để nhận miễn phí ngày học (7 ngày, 1 tháng, 1 năm hoặc vĩnh viễn) hoặc áp dụng giảm giá gói học!
+          </p>
+        </div>
+        <div id="redeem-promo-msg"></div>
+        <form id="redeem-promo-form">
+          <div class="form-group">
+            <label for="redeem-promo-input">Mã của bạn</label>
+            <input id="redeem-promo-input" class="form-control" type="text" required maxlength="24" placeholder="VD: TANG30, FREE..., GIAM50" style="text-transform:uppercase;font-size:1.15rem;font-weight:900;text-align:center;letter-spacing:0.08em;" />
+          </div>
+          <button type="submit" class="btn btn-coral btn-lg" id="redeem-promo-submit" style="width:100%;">✨ Kích Hoạt Mã Ngay</button>
+        </form>
+      </div>
+    </div>
+  `;
+  modalRoot.querySelector('#redeem-promo-close')?.addEventListener('click', close);
+  modalRoot.querySelector('#redeem-promo-bg')?.addEventListener('click', (e) => {
+    if (e.target.id === 'redeem-promo-bg') close();
+  });
+  modalRoot.querySelector('#redeem-promo-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = (modalRoot.querySelector('#redeem-promo-input')?.value || '').trim().toUpperCase();
+    const box = modalRoot.querySelector('#redeem-promo-msg');
+    const btn = modalRoot.querySelector('#redeem-promo-submit');
+    if (!code) return;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Đang kiểm tra...';
+    }
+    try {
+      const val = await api.validatePromo(code);
+      if (val.promo.code_type === 'free_access') {
+        const res = await api.redeemPromo(val.promo.code);
+        sound.playVictory();
+        confetti.burst(110);
+        showToast(`🎉 Kích hoạt thành công: ${res.result.description}!`, 'success');
+        close();
+        await boot();
+        return;
+      }
+      // Discount code -> open payment checkout with that code ready
+      sound.playCorrect();
+      close();
+      openPaymentCheckoutModal({
+        initialPlan: 'yearly',
+        userEmail: state.user?.email || '',
+        userName: state.user?.full_name || '',
+        showToast,
+        onInstantGranted: () => boot(),
+      });
+      showToast(`🎟️ Mã ${val.promo.code} (${val.promo.description}) sẵn sàng — hãy nhập vào ô mã giảm giá ở màn hình VietQR!`, 'success');
+    } catch (err) {
+      sound.playRetry();
+      if (box) box.innerHTML = `<div class="form-error" style="margin-bottom:10px;">⚠️ ${escapeHtml(err.message)}</div>`;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '✨ Kích Hoạt Mã Ngay';
+      }
+    }
+  });
+}
+
+/* ==================== Modal: Nhắn Tin Cho Cô Trang & Xem Phản Hồi ==================== */
+
+async function openCustomerMessageModal() {
+  const modalRoot = document.getElementById('modal-root');
+  if (!modalRoot) return;
+  const close = () => {
+    modalRoot.innerHTML = '';
+  };
+  let myMsgs = [];
+  if (state.user) {
+    try {
+      const res = await api.myMessages();
+      myMsgs = res.messages || [];
+    } catch {}
+  }
+  const paintModal = () => {
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" id="cmsg-modal-bg">
+        <div class="modal-box" style="max-width:600px;max-height:90vh;overflow:auto;" role="dialog" aria-modal="true" aria-label="Nhắn tin cho Cô Trang">
+          <button type="button" class="modal-close" id="cmsg-modal-close">×</button>
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+            <div style="width:48px;height:48px;border-radius:50%;overflow:hidden;border:2px solid #FBCFE8;flex-shrink:0;">
+              <img src="${escapeHtml(siteMedia.getTeacherAvatar())}" alt="Cô Trang" style="width:100%;height:100%;object-fit:cover;object-position:center top;" />
+            </div>
+            <div>
+              <h2 style="font-size:1.25rem;">💬 Gửi Tin Nhắn / Yêu Cầu Cho Cô Trang</h2>
+              <p style="font-size:0.84rem;color:var(--ink-500);">Tin nhắn của phụ huynh sẽ báo ngay vào mục Quản trị của Cô Trang.</p>
+            </div>
+          </div>
+          <div id="cmsg-feedback"></div>
+          <form id="cmsg-modal-form">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="cmsg-name">Tên của bạn</label>
+                <input id="cmsg-name" class="form-control" type="text" required value="${escapeHtml(state.user?.full_name || '')}" />
+              </div>
+              <div class="form-group">
+                <label for="cmsg-contact">SĐT / Zalo hoặc Email</label>
+                <input id="cmsg-contact" class="form-control" type="text" value="${escapeHtml(state.user?.phone || state.user?.email || '')}" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="cmsg-topic">Chủ đề</label>
+              <select id="cmsg-topic" class="form-control">
+                <option value="question">❓ Hỏi về chương trình học</option>
+                <option value="payment">💳 Gói học / Mã giảm giá</option>
+                <option value="support">🛠️ Hỗ trợ kỹ thuật / Âm thanh</option>
+                <option value="suggest">💡 Góp ý thêm trò chơi</option>
+                <option value="other">💬 Yêu cầu khác</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="cmsg-body">Nội dung tin nhắn</label>
+              <textarea id="cmsg-body" class="form-control" rows="3" required minlength="5" maxlength="1500" placeholder="Nhập yêu cầu hoặc câu hỏi gửi Cô Trang..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-coral" id="cmsg-submit-btn" style="width:100%;">📩 Gửi Cho Cô Trang</button>
+          </form>
+
+          ${
+            myMsgs.length
+              ? `<div style="margin-top:16px;padding-top:12px;border-top:1.5px solid var(--border-soft);">
+                  <h3 style="font-size:0.98rem;margin-bottom:8px;">📬 Tin nhắn bạn đã gửi (${myMsgs.length})</h3>
+                  <div style="display:flex;flex-direction:column;gap:8px;">
+                    ${myMsgs
+                      .slice(0, 6)
+                      .map(
+                        (m) => `
+                      <div style="padding:10px 12px;border-radius:12px;background:#F8FAFC;border:1.5px solid #E2E8F0;font-size:0.86rem;">
+                        <div style="color:var(--ink-500);font-size:0.76rem;font-weight:700;">🕒 ${formatDateVN(m.created_at)}</div>
+                        <div style="color:var(--ink-900);margin-top:3px;">${escapeHtml(m.message)}</div>
+                        ${
+                          m.admin_reply
+                            ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:#ECFDF5;color:#065F46;font-weight:700;">🌸 Cô Trang trả lời: ${escapeHtml(m.admin_reply)}</div>`
+                            : `<div style="margin-top:4px;font-size:0.78rem;color:#0369A1;font-weight:700;">⏳ Đã chuyển tới Cô Trang</div>`
+                        }
+                      </div>`
+                      )
+                      .join('')}
+                  </div>
+                </div>`
+              : ''
+          }
+        </div>
+      </div>
+    `;
+    modalRoot.querySelector('#cmsg-modal-close')?.addEventListener('click', close);
+    modalRoot.querySelector('#cmsg-modal-bg')?.addEventListener('click', (e) => {
+      if (e.target.id === 'cmsg-modal-bg') close();
+    });
+    modalRoot.querySelector('#cmsg-modal-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = modalRoot.querySelector('#cmsg-submit-btn');
+      const fb = modalRoot.querySelector('#cmsg-feedback');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Đang gửi...';
+      }
+      try {
+        await api.sendMessage({
+          name: modalRoot.querySelector('#cmsg-name').value.trim(),
+          contact: modalRoot.querySelector('#cmsg-contact').value.trim(),
+          topic: modalRoot.querySelector('#cmsg-topic').value,
+          message: modalRoot.querySelector('#cmsg-body').value.trim(),
+        });
+        sound.playCorrect();
+        showToast('📩 Đã gửi tin nhắn tới Cô Trang!', 'success');
+        if (state.user) {
+          const res = await api.myMessages().catch(() => ({ messages: myMsgs }));
+          myMsgs = res.messages || myMsgs;
+        }
+        paintModal();
+        const fb2 = modalRoot.querySelector('#cmsg-feedback');
+        if (fb2) {
+          fb2.innerHTML = `<div class="pending-success-box" style="margin-bottom:10px;padding:10px;"><strong style="color:#047857;">✅ Cô Trang đã nhận được tin nhắn của bạn rồi nhé!</strong></div>`;
+        }
+      } catch (err) {
+        sound.playRetry();
+        if (fb) fb.innerHTML = `<div class="form-error" style="margin-bottom:10px;">⚠️ ${escapeHtml(err.message)}</div>`;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '📩 Gửi Cho Cô Trang';
+        }
+      }
+    });
+  };
+  paintModal();
 }
 
 /* ==================== Main Render & Boot ==================== */

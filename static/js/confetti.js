@@ -51,6 +51,27 @@ class ConfettiEngine {
     if (!this.rafId) this._loop();
   }
 
+  burstAt(x, y, count = 26) {
+    if (!this._bind()) return;
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+      const spd = 4 + Math.random() * 8;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 3.5,
+        size: 6 + Math.random() * 7,
+        color: COLORS[i % COLORS.length],
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.28,
+        shape: i % 3 === 0 ? 'circle' : 'rect',
+        life: 1,
+      });
+    }
+    if (!this.rafId) this._loop();
+  }
+
   sparkle() {
     this.burst(28);
   }
@@ -100,3 +121,40 @@ class ConfettiEngine {
 }
 
 export const confetti = new ConfettiEngine();
+
+/**
+ * Hiệu ứng ĐÚNG / SAI tức thì (0ms) ngay tại thẻ bé vừa chạm!
+ * - Đúng: pháo hoa bung từ điểm chạm + nhãn nổi ✅ Đúng rồi! ⭐ + ánh sáng xanh
+ * - Sai : rung lắc nhẹ + viền cam đỏ + nhãn nổi ❌ Chưa đúng!
+ */
+export function showAnswerFx(targetEl, isCorrect, label = '') {
+  if (typeof document === 'undefined') return;
+  try {
+    let cx = window.innerWidth * 0.5;
+    let cy = window.innerHeight * 0.42;
+    if (targetEl && typeof targetEl.getBoundingClientRect === 'function') {
+      const r = targetEl.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        cx = r.left + r.width * 0.5;
+        cy = r.top + Math.min(r.height * 0.38, 60);
+      }
+      const cls = isCorrect ? 'fx-correct-pop' : 'fx-wrong-shake';
+      targetEl.classList.remove('fx-correct-pop', 'fx-wrong-shake');
+      void targetEl.offsetWidth;
+      targetEl.classList.add(cls);
+      setTimeout(() => targetEl.classList.remove(cls), 750);
+    }
+
+    if (isCorrect) {
+      confetti.burstAt(cx, cy, 26);
+    }
+
+    const badge = document.createElement('div');
+    badge.className = `fx-pop-badge ${isCorrect ? 'is-ok' : 'is-no'}`;
+    badge.textContent = label || (isCorrect ? '✅ Đúng rồi! ⭐' : '❌ Chưa đúng, thử lại nhé!');
+    badge.style.left = `${Math.max(80, Math.min(window.innerWidth - 80, cx))}px`;
+    badge.style.top = `${Math.max(64, Math.min(window.innerHeight - 64, cy))}px`;
+    document.body.appendChild(badge);
+    setTimeout(() => badge.remove(), 950);
+  } catch {}
+}

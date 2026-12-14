@@ -3248,3 +3248,49 @@ button.sh-stat { cursor: pointer; }
 .rewards-tabs-big { margin: 16px 0; gap: 12px; }
 .rewards-tabs-big .btn { min-height: 60px; font-size: 1.25rem; padding: 10px 22px; border-radius: 20px; }
 .rt-count { display: inline-grid; place-items: center; min-width: 34px; height: 30px; padding: 0 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); color: var(--ink-900); font-size: 0.95rem; margin-left: 6px; }
+
+/* Giao diện bé đơn giản: 5 nút nhóm lớn, biểu tượng to, chạm mượt không trễ */
+.sh-mascot-buddy { margin-left: auto; flex-shrink: 0; }
+.sh-stat-voice { background: #FFF1F2 !important; color: #BE123C !important; border-color: #FDA4AF !important; }
+.sh-groups {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 14px 0 18px;
+}
+.sh-group-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 3px solid color-mix(in srgb, var(--g-color) 32%, #E2E8F0);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--g-color) 20%, #E2E8F0);
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--ink-900);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.sh-group-btn:active { transform: translateY(3px); }
+.sh-group-btn.active {
+  background: var(--g-color);
+  border-color: var(--g-color);
+  color: #FFFFFF;
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--g-color) 70%, #0F172A);
+}
+.sh-group-ico { font-size: 1.35rem; line-height: 1; }
+.contact-guest-card {
+  max-width: 780px;
+  margin: 0 auto;
+  border: 2.5px solid #FBCFE8;
+  background: linear-gradient(135deg, #FFFFFF 0%, #FFF7FB 60%, #F0F9FF 100%);
+}
+@media (max-width: 640px) {
+  .sh-mascot-buddy { display: none; }
+  .sh-groups { gap: 8px; }
+  .sh-group-btn { padding: 9px 14px; font-size: 0.96rem; flex: 1 1 auto; justify-content: center; }
+}

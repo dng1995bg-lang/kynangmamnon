@@ -416,9 +416,28 @@ class SoundManager {
     this._abortCtrls = new Set();
     this._ttsInflight = new Map();
     this._blobCache = new Map();
+    this._prefetchQueue = [];
+    this._prefetchActive = 0;
 
     this._initVoices();
     this.refreshVbeeStatus();
+    this._bindGlobalTouchUnlock();
+  }
+
+  _bindGlobalTouchUnlock() {
+    if (typeof window === 'undefined' || window.__ctkAudioUnlockBound) return;
+    window.__ctkAudioUnlockBound = true;
+    const unlock = () => {
+      this.unlockFromGesture();
+      if (this.ctx && this.ctx.state === 'running' && this._sharedAudioUnlocked) {
+        window.removeEventListener('pointerdown', unlock, true);
+        window.removeEventListener('touchstart', unlock, true);
+        window.removeEventListener('keydown', unlock, true);
+      }
+    };
+    window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+    window.addEventListener('touchstart', unlock, { capture: true, passive: true });
+    window.addEventListener('keydown', unlock, { capture: true, passive: true });
   }
 
   getPersona() {
@@ -912,16 +931,24 @@ class SoundManager {
   }
 
   playCorrect() {
-    this._tone(523.25, 0, 0.14, 'triangle', 0.18);
-    this._tone(659.25, 0.1, 0.14, 'triangle', 0.18);
-    this._tone(783.99, 0.2, 0.22, 'sine', 0.2);
-    this._tone(1046.5, 0.3, 0.28, 'sine', 0.18);
-    this.playApplause(1.35, 30);
+    this._ensureCtx(true);
+    this._tone(523.25, 0, 0.12, 'triangle', 0.22);
+    this._tone(659.25, 0.08, 0.13, 'triangle', 0.22);
+    this._tone(783.99, 0.16, 0.18, 'sine', 0.24);
+    this._tone(1046.5, 0.24, 0.26, 'sine', 0.22);
+    this.playApplause(1.25, 28);
   }
 
   playRetry() {
-    this._tone(330, 0, 0.15, 'sine', 0.11);
-    this._tone(277, 0.12, 0.2, 'sine', 0.1);
+    this._ensureCtx(true);
+    // Âm báo sai thân thiện, rõ ràng (khác hẳn âm thanh đúng) ngay 0ms khi chạm
+    this._tone(310, 0, 0.14, 'triangle', 0.24);
+    this._tone(235, 0.11, 0.22, 'triangle', 0.24);
+    this._tone(185, 0.12, 0.2, 'sine', 0.14);
+  }
+
+  playWrong() {
+    this.playRetry();
   }
 
   playVictory() {
@@ -981,7 +1008,10 @@ class SoundManager {
       } catch {}
     });
     this._abortCtrls.clear();
-    this._ttsInflight.clear();
+    // Giữ lại các luồng prefetch nền đang chạy để bé chạm là dùng chung kết quả ngay (tránh tải trùng)
+    for (const [k, item] of this._ttsInflight.entries()) {
+      if (!item?.background) this._ttsInflight.delete(k);
+    }
     const pending = this._pendingResolves;
     this._pendingResolves = new Set();
     pending.forEach((r) => r());
@@ -996,18 +1026,17 @@ class SoundManager {
     this._emitSpeechState('idle');
   }
 
-  /** Tải hoặc lấy âm thanh giọng cô đã chọn từ bộ nhớ đệm. */
-  async _fetchTtsUrl(fullText, rate, seq) {
-    const personaId = this.personaId;
+  /** Tải hoặc lấy âm thanh giọng cô đã chọn từ bộ nhớ đệm (kèm cache AudioBuffer đã giải mã cho độ trễ 0ms). */
+  async _fetchTtsUrl(fullText, rate, seq, { personaId = this.personaId, preview = false, background = false } = {}) {
     const snapped = snapToValidRate(rate);
     const accent = this.getEnAccent();
     const cacheKey = `${personaId}|${snapped.toFixed(2)}|${accent}|${fullText}`;
     const cached = this._blobCache.get(cacheKey);
     if (cached) return cached;
     const pending = this._ttsInflight.get(cacheKey);
-    if (pending) return pending;
+    if (pending) return pending.request;
 
-    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const ctrl = !background && typeof AbortController === 'function' ? new AbortController() : null;
     if (ctrl) this._abortCtrls.add(ctrl);
     let timedOut = false;
     const job = (async () => {
@@ -1016,7 +1045,13 @@ class SoundManager {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: safeSliceTagged(fullText), profile: personaId, speed: snapped, accent }),
+          body: JSON.stringify({
+            text: safeSliceTagged(fullText),
+            profile: personaId,
+            speed: snapped,
+            accent,
+            preview: Boolean(preview),
+          }),
           signal: ctrl?.signal,
         });
         if (!res.ok) return null;
@@ -1026,25 +1061,25 @@ class SoundManager {
         if (!ctype.toLowerCase().startsWith('audio/')) return null;
         if (typeof res.arrayBuffer === 'function') {
           buf = await res.arrayBuffer();
-          if (seq !== this._speechSeq || !buf || buf.byteLength < 256) return null;
+          if ((!background && seq !== this._speechSeq) || !buf || buf.byteLength < 256) return null;
           try {
             if (typeof Blob === 'function') blob = new Blob([buf], { type: ctype });
           } catch {}
         } else {
           blob = await res.blob();
-          if (seq !== this._speechSeq || !blob || blob.size < 256) return null;
+          if ((!background && seq !== this._speechSeq) || !blob || blob.size < 256) return null;
           try {
             buf = await blob.arrayBuffer?.();
           } catch {}
         }
-        if (seq !== this._speechSeq || timedOut) return null;
+        if ((!background && seq !== this._speechSeq) || timedOut) return null;
         let url = null;
         try {
           if (blob && typeof URL !== 'undefined') url = URL.createObjectURL?.(blob) || null;
         } catch {}
         if (!buf && !url) return null;
-        const entry = { buf, url };
-        if (this._blobCache.size >= 60) {
+        const entry = { buf, url, decoded: null, decodedRate: 0 };
+        if (this._blobCache.size >= 120) {
           const oldestKey = this._blobCache.keys().next().value;
           try {
             const old = this._blobCache.get(oldestKey);
@@ -1053,11 +1088,25 @@ class SoundManager {
           this._blobCache.delete(oldestKey);
         }
         this._blobCache.set(cacheKey, entry);
+        // Giải mã sẵn trong nền nếu AudioContext đã sẵn sàng -> phát cảm ứng gần như 0ms!
+        if (buf && this.ctx && this.ctx.state !== 'closed' && typeof this.ctx.decodeAudioData === 'function') {
+          try {
+            const c = this.ctx;
+            const d = await new Promise((resolve, reject) => {
+              const r = c.decodeAudioData(buf.slice(0), resolve, reject);
+              r?.then(resolve, reject);
+            });
+            if (d && d.duration > 0.02) {
+              entry.decoded = d;
+              entry.decodedRate = c.sampleRate;
+            }
+          } catch {}
+        }
         return entry;
       } catch {
         return null;
       } finally {
-        this._abortCtrls.delete(ctrl);
+        if (ctrl) this._abortCtrls.delete(ctrl);
       }
     })();
     // Vbee can submit, poll, and download sequentially. Local synthesis needs less time.
@@ -1069,14 +1118,58 @@ class SoundManager {
       }
       return entry || null;
     }).finally(() => {
-      if (this._ttsInflight.get(cacheKey) === request) this._ttsInflight.delete(cacheKey);
+      if (this._ttsInflight.get(cacheKey)?.request === request) this._ttsInflight.delete(cacheKey);
     });
-    this._ttsInflight.set(cacheKey, request);
+    this._ttsInflight.set(cacheKey, { request, background });
     return request;
   }
 
-  async _playViaWebAudio(arrayBuf, seq) {
-    if (!arrayBuf || typeof arrayBuf.slice !== 'function') return false;
+  /** Tải trước & giải mã sẵn câu đọc trong nền (tối đa 2 luồng song song) để bé chạm là đọc ngay 0ms! */
+  prefetch(textOrParts, { gentle = false, personaId = null, preview = false } = {}) {
+    if (!this.voiceEnabled && !preview) return;
+    if (!this.vbeeStatus?.connected && !preview) return;
+    const rawList = Array.isArray(textOrParts) ? textOrParts : [textOrParts];
+    const joined = safeSliceTagged(
+      rawList
+        .map((item) => cleanForSpeech(item))
+        .filter(Boolean)
+        .join(' ')
+    );
+    if (!joined) return;
+    const pid = personaId ? getPersonaById(personaId).id : this.personaId;
+    const baseRate = this.getRateForPersona(pid);
+    const rate = gentle ? snapToValidRate(Math.max(0.50, baseRate - 0.05)) : baseRate;
+    const cacheKey = `${pid}|${rate.toFixed(2)}|${this.getEnAccent()}|${joined}`;
+    if (this._blobCache.has(cacheKey) || this._ttsInflight.has(cacheKey)) return;
+    if (this._prefetchQueue.some((q) => q.cacheKey === cacheKey)) return;
+    if (this._prefetchQueue.length >= 16) this._prefetchQueue.shift();
+    this._prefetchQueue.push({ cacheKey, joined, rate, pid, preview });
+    this._drainPrefetch();
+  }
+
+  _drainPrefetch() {
+    while (this._prefetchActive < 2 && this._prefetchQueue.length > 0) {
+      const task = this._prefetchQueue.shift();
+      if (!task || this._blobCache.has(task.cacheKey)) continue;
+      this._prefetchActive += 1;
+      this._fetchTtsUrl(task.joined, task.rate, this._speechSeq, {
+        personaId: task.pid,
+        preview: task.preview,
+        background: true,
+      })
+        .catch(() => {})
+        .finally(() => {
+          this._prefetchActive = Math.max(0, this._prefetchActive - 1);
+          this._drainPrefetch();
+        });
+    }
+  }
+
+  async _playViaWebAudio(entryOrBuf, seq) {
+    const isEntry = entryOrBuf && typeof entryOrBuf === 'object' && ('buf' in entryOrBuf || 'decoded' in entryOrBuf);
+    const arrayBuf = isEntry ? entryOrBuf.buf : entryOrBuf;
+    const preDecoded = isEntry ? entryOrBuf.decoded : null;
+    if (!preDecoded && (!arrayBuf || typeof arrayBuf.slice !== 'function')) return false;
     const ctx = this._ensureCtx(true, false);
     if (!ctx || typeof ctx.decodeAudioData !== 'function') return false;
     try {
@@ -1085,10 +1178,21 @@ class SoundManager {
       }
       if (seq !== this._speechSeq) return true;
       if (ctx.state !== 'running') return false;
-      const decoded = await withTimeout(new Promise((resolve, reject) => {
-        const result = ctx.decodeAudioData(arrayBuf.slice(0), resolve, reject);
-        result?.then(resolve, reject);
-      }), 3000);
+      try {
+        if (this.masterGain) this.masterGain.gain.value = 1.0;
+        if (this.voiceBus) this.voiceBus.gain.value = 1.0;
+      } catch {}
+      let decoded = preDecoded && entryOrBuf.decodedRate === ctx.sampleRate ? preDecoded : null;
+      if (!decoded) {
+        decoded = await withTimeout(new Promise((resolve, reject) => {
+          const result = ctx.decodeAudioData(arrayBuf.slice(0), resolve, reject);
+          result?.then(resolve, reject);
+        }), 3000);
+        if (isEntry && decoded && decoded.duration > 0.02) {
+          entryOrBuf.decoded = decoded;
+          entryOrBuf.decodedRate = ctx.sampleRate;
+        }
+      }
       if (seq !== this._speechSeq) return true;
       if (ctx.state !== 'running' || !decoded || decoded.duration <= 0.02) return false;
 
@@ -1116,7 +1220,7 @@ class SoundManager {
           const endTime = ctx.currentTime + decoded.duration;
           src.start(0);
           this._duckBgm(true);
-          guardTimer = this._later(() => done(ctx.currentTime >= endTime), Math.ceil(decoded.duration * 1000) + 1200);
+          guardTimer = this._later(() => done(ctx.currentTime >= endTime - 0.05), Math.ceil(decoded.duration * 1000) + 1200);
           this._emitSpeechState('playing');
         } catch {
           done(false);
@@ -1127,22 +1231,24 @@ class SoundManager {
     }
   }
 
-  async _trySpeakViaVbee(fullText, rate, seq, preEntry = null) {
+  async _trySpeakViaVbee(fullText, rate, seq, preEntry = null, preview = false) {
     if (seq !== this._speechSeq) return false;
-    this._emitSpeechState('loading');
-    const entry = preEntry || (await this._fetchTtsUrl(fullText, rate, seq));
+    const snapped = snapToValidRate(rate);
+    const cacheKey = `${this.personaId}|${snapped.toFixed(2)}|${this.getEnAccent()}|${fullText}`;
+    const instantHit = preEntry || this._blobCache.get(cacheKey);
+    if (!instantHit) this._emitSpeechState('loading');
+    const entry = instantHit || (await this._fetchTtsUrl(fullText, rate, seq, { preview }));
     if (!entry || seq !== this._speechSeq) return false;
 
-    // Play server audio through the context resumed by the user's gesture.
-    if (entry.buf) {
-      const playedWebAudio = await this._playViaWebAudio(entry.buf, seq);
+    // Play server audio through the context resumed by the user's gesture (0ms if pre-decoded).
+    if (entry.decoded || entry.buf) {
+      const playedWebAudio = await this._playViaWebAudio(entry, seq);
       if (playedWebAudio || seq !== this._speechSeq) return playedWebAudio;
     }
 
     // Reuse the media element unlocked by the gesture when Web Audio fails.
     const audioUrl = typeof entry === 'string' ? entry : entry.url;
     if (!audioUrl || typeof Audio === 'undefined') return false;
-    const snapped = snapToValidRate(rate);
 
     return new Promise((resolve) => {
       const audio = this._sharedAudioEl || new Audio();
@@ -1240,7 +1346,7 @@ class SoundManager {
       }
       if (canPlayAudio && tryServer) {
         const joined = safeSliceTagged(phrases.join(' '));
-        const played = await this._trySpeakViaVbee(joined, rate, seq);
+        const played = await this._trySpeakViaVbee(joined, rate, seq, null, preview);
         if (played || seq !== this._speechSeq) return played;
       }
       return this._speakViaWebSpeech(phrases, rate, gentle, seq);

@@ -10,12 +10,12 @@
 import { GameSessionRunner, shuffle } from './engine.js';
 import { sound, randomPraise } from '../audio.js';
 import { COACH_LINES, TEACHER_NAME, pickCoachLine, stripLangTags } from '../coach-lines.js';
-import { confetti } from '../confetti.js';
+import { confetti, showAnswerFx } from '../confetti.js';
 import { renderTeacherSvg } from '../svg-art.js';
 
 const OPTION_BADGES = ['A', 'B', 'C', 'D'];
 const OPTION_COLORS = ['#2E9BFF', '#FF5DA2', '#22B573', '#F59E0B'];
-const QUAD_UNLOCK_MS = 600;
+const QUAD_UNLOCK_MS = 180;
 const QUAD_IDLE_FIRST_MS = 18000;
 const QUAD_IDLE_SECOND_MS = 32000;
 
@@ -168,7 +168,26 @@ export class QuadChoiceRunner extends GameSessionRunner {
       const on = sound.toggleBgm();
       e.currentTarget.textContent = on ? '🎵' : '🔇';
     });
+    this.container.querySelector('#quad-grid').addEventListener('pointerdown', (e) => {
+      const spk = e.target.closest('.quad-card-say');
+      if (spk) {
+        e.stopPropagation();
+        e.preventDefault();
+        sound.unlockFromGesture();
+        sound.playTap();
+        const opt = this.quad[this.currentIdx]?.options[Number(spk.dataset.sayOpt)];
+        const sayText = opt?.speak || stripLangTags(opt?.label || '');
+        if (sayText) sound.speakScript(sayText, { force: true, gentle: false, interrupt: true });
+        return;
+      }
+      const card = e.target.closest('.quad-card');
+      if (!card || card.disabled || this.phase !== 'listening') return;
+      e.preventDefault();
+      sound.unlockFromGesture();
+      this._submitChoice(Number(card.dataset.opt));
+    });
     this.container.querySelector('#quad-grid').addEventListener('click', (e) => {
+      if (e.detail !== 0) return; // Pointer taps already handled at 0ms on pointerdown; keep keyboard click
       const card = e.target.closest('.quad-card');
       if (!card || card.disabled || this.phase !== 'listening') return;
       sound.unlockFromGesture();
@@ -232,6 +251,7 @@ export class QuadChoiceRunner extends GameSessionRunner {
         (opt, i) => `
         <button type="button" class="quad-card" data-opt="${i}" style="--opt-color:${OPTION_COLORS[i]};" aria-label="Đáp án ${OPTION_BADGES[i]}" disabled>
           <span class="quad-badge">${OPTION_BADGES[i]}</span>
+          ${opt.speak || opt.label ? `<span class="quad-card-say" data-say-opt="${i}" role="button" title="Nghe đáp án này" aria-label="Nghe đáp án">🔊</span>` : ''}
           <div class="quad-card-visual">${opt.visual || ''}</div>
           ${opt.label ? `<div class="quad-card-label"></div>` : ''}
         </button>`
@@ -243,6 +263,17 @@ export class QuadChoiceRunner extends GameSessionRunner {
     });
 
     this._speakRoundPrompt(round, false);
+    // Tải trước (prefetch) câu khen + câu tiếp theo + nhãn các đáp án để chạm là đọc ngay 0ms!
+    if (round.correctExplain) sound.prefetch(round.correctExplain, { gentle: false });
+    sound.prefetch(QUAD_LINES.retry[0], { gentle: true });
+    const nextRound = this.rounds[this.currentIdx + 1];
+    if (nextRound) {
+      sound.prefetch(toTapWording(nextRound.quadSpeakPrompt || nextRound.speakPrompt || nextRound.prompt), { gentle: false });
+    }
+    options.forEach((opt) => {
+      const sayText = opt?.speak || stripLangTags(opt?.label || '');
+      if (sayText && sayText.length <= 60) sound.prefetch(sayText, { gentle: false });
+    });
 
     const unlockDelay = Number(round.unlockDelayMs) > QUAD_UNLOCK_MS ? Number(round.unlockDelayMs) : QUAD_UNLOCK_MS;
     this._later(() => {
@@ -297,7 +328,7 @@ export class QuadChoiceRunner extends GameSessionRunner {
       });
       card.classList.add('is-correct');
       sound.playCorrect();
-      confetti.sparkle();
+      showAnswerFx(card, true, '✅ Đúng rồi! ⭐');
       const praise = round.correctExplain || randomPraise();
       this._setFeedback(`🌟 ${praise}`, 'ok');
       await sound.speakScript(praise, { gentle: false });
@@ -305,7 +336,7 @@ export class QuadChoiceRunner extends GameSessionRunner {
       this._later(() => {
         this.currentIdx += 1;
         this._startRound();
-      }, 650);
+      }, 450);
       return;
     }
 
@@ -314,6 +345,7 @@ export class QuadChoiceRunner extends GameSessionRunner {
     card.classList.add('is-wrong');
     card.disabled = true;
     sound.playRetry();
+    showAnswerFx(card, false, '❌ Chưa đúng, thử lại nhé!');
 
     if (this.missesThisRound >= 2) {
       this.phase = 'cooldown';

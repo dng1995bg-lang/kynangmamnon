@@ -20,7 +20,7 @@ COPY huggingface/prepare_models.py /app/prepare_models.py
 RUN python3 /app/prepare_models.py && rm -f /app/prepare_models.py
 
 # Copy application source
-COPY db.py vbee_tts.py server.py /app/
+COPY db.py support_store.py vbee_tts.py server.py /app/
 COPY static /app/static
 
 RUN mkdir -p /app/data/tts_cache && chown -R user:user /app

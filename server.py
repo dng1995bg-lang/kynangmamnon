@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 from db import Database, MAX_SQLITE_INT, PAYMENT_PLANS, VALID_AGES
+import support_store
 from vbee_tts import VbeeTTSService
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -108,7 +109,7 @@ class AppHTTPServer(http.server.ThreadingHTTPServer):
         self.db = db
         self.tts = VbeeTTSService(data_dir=BASE_DIR / "data")
         self.auth_limiter = SlidingWindowRateLimiter(max_hits=30, window_sec=60.0)
-        self.tts_limiter = SlidingWindowRateLimiter(max_hits=45, window_sec=60.0)
+        self.tts_limiter = SlidingWindowRateLimiter(max_hits=120, window_sec=60.0)
         self.req_semaphore = threading.BoundedSemaphore(MAX_CONCURRENT_REQUESTS)
         super().__init__(server_address, RequestHandlerClass)
 
@@ -366,7 +367,12 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-cache")
+        # HTML/JS/CSS must never be served stale: ES sub-modules (./audio.js...) have no version query,
+        # so a cached old audio.js silently broke the voice studio in some browsers / WebViews.
+        if target.suffix.lower() in (".html", ".js", ".mjs", ".css", ".json"):
+            self.send_header("Cache-Control", "no-store, max-age=0")
+        else:
+            self.send_header("Cache-Control", "public, max-age=3600")
         self._send_security_headers()
         self.end_headers()
         if not head_only:
@@ -581,6 +587,30 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json({"error": "Không tìm thấy hồ sơ bé."}, status=404)
                 return
             self._send_json(data)
+            return
+
+        if path == "/api/messages/mine":
+            user = self._current_user()
+            if not user:
+                self._send_json({"messages": []})
+                return
+            self._send_json({"messages": support_store.list_my_messages(self.server.db, user["id"])})
+            return
+
+        if path in ("/api/admin/messages", "/api/admin/promos", "/api/admin/inbox-count"):
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if user.get("role") != "admin":
+                self._send_json({"error": "Chỉ Quản trị viên mới xem được mục này."}, status=403)
+                return
+            if path == "/api/admin/messages":
+                self._send_json(support_store.admin_list_messages(self.server.db))
+            elif path == "/api/admin/promos":
+                self._send_json({"promos": support_store.admin_list_promos(self.server.db)})
+            else:
+                self._send_json({"unread_messages": support_store.count_unread_messages(self.server.db)})
             return
 
         if path.startswith("/api/"):
@@ -865,19 +895,40 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
 
         if path == "/api/tts":
             user = self._current_user()
-            if not user:
-                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
-                return
-            if not self._require_active(user):
-                return
-            if not self.server.tts_limiter.allow(f"tts:{client_ip}"):
-                self._send_json({"error": "Quá nhiều yêu cầu giọng nói."}, status=429)
-                return
             body, err = self._read_json()
             if err:
                 self._send_json({"error": err[1]}, status=err[0])
                 return
+            is_preview = bool(body.get("preview"))
             text = (body.get("text") or "")[:1600] if isinstance(body.get("text"), str) else ""
+            # Strict fixed preview allowlist so anonymous/inactive callers can preview the 6 voices
+            # without exposing arbitrary TTS synthesis or burning paid quota.
+            _PREVIEW_SAMPLES = {
+                "Chào bé yêu! Cô Trang đây, hôm nay hai cô trò mình cùng khám phá thế giới Cô Trang Kids thật vui nhé!",
+                "Xin chào bé ngoan! Chú Quang Huy sẽ đồng hành cùng con giải những câu đố siêu nhân thật thú vị hôm nay.",
+                "Chào con nha! Cô Yến Nhi trò chuyện cùng con qua trò chơi nhỏ xinh này, con nghiêng đầu chọn đáp án nhé!",
+                "Chào bé cưng! Cô Minh Anh sẽ đọc từng câu thật chậm rãi và rõ ràng để con chọn đúng ngay nhé!",
+                "Bé yêu ơi, cô Thu Hà thương con lắm! Con nhìn kỹ hai bức tranh rồi nghiêng đầu về phía đáp án đúng nha!",
+                "Ngày xửa ngày xưa trong khu vườn Cô Trang Kids xanh mát, các bạn siêu nhân đang chờ bé khám phá đấy!",
+                "Xin chào bé yêu! Đây là giọng HN - Ngọc Lan.",
+                "Xin chào bé yêu! Đây là giọng HN - Quang Huy.",
+                "Xin chào bé yêu! Đây là giọng SG - Yến Nhi.",
+                "Xin chào bé yêu! Đây là giọng HN - Minh Anh.",
+                "Xin chào bé yêu! Đây là giọng HN - Thu Hà.",
+                "Xin chào bé yêu! Đây là giọng VN - Thảo Vy.",
+                "Quả táo tiếng Anh là [[en]]apple[[/en]]. Cầu vồng là [[en]]rainbow[[/en]]. [[en]]Hello! Thank you![[/en]]",
+            }
+            norm_text = " ".join(text.strip().split())
+            is_allowed_preview = is_preview and norm_text in _PREVIEW_SAMPLES
+            if not user:
+                if not is_allowed_preview:
+                    self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                    return
+            elif not is_allowed_preview and not self._require_active(user):
+                return
+            if not self.server.tts_limiter.allow(f"tts:{client_ip}"):
+                self._send_json({"error": "Quá nhiều yêu cầu giọng nói."}, status=429)
+                return
             profile = body.get("profile") if isinstance(body.get("profile"), str) else "ngoc_huyen"
             accent = body.get("accent") if isinstance(body.get("accent"), str) else "gb"
             try:
@@ -942,7 +993,11 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json({"error": "Vui lòng đăng nhập hoặc đăng ký tài khoản trước khi thanh toán."}, status=401)
                 return
             plan_key = str(body.get("plan") or "monthly").strip().lower()
-            order, oerr = self.server.db.create_payment_order(puser["id"], plan_key)
+            promo = body.get("promo_code") if isinstance(body.get("promo_code"), str) else ""
+            if promo and not self.server.auth_limiter.allow(f"promo:{client_ip}"):
+                self._send_json({"error": "Thử mã quá nhiều lần. Vui lòng đợi 1 phút."}, status=429)
+                return
+            order, oerr = self.server.db.create_payment_order(puser["id"], plan_key, promo_code=promo)
             if oerr or not order:
                 self._send_json({"error": oerr or "Không tạo được đơn thanh toán."}, status=400)
                 return
@@ -1241,6 +1296,102 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json({"config": saved, "public_config": self.server.db.get_public_site_config()})
             return
 
+        # ---------- Customer messages (public) -> Admin inbox ----------
+        if path == "/api/messages":
+            if not self.server.auth_limiter.allow(f"msg:{client_ip}"):
+                self._send_json({"error": "Gửi quá nhanh. Vui lòng thử lại sau 1 phút."}, status=429)
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            if str(body.get("website") or "").strip():  # honeypot field for bots
+                self._send_json({"ok": True}, status=201)
+                return
+            msg, merr = support_store.create_message(self.server.db, self._current_user(), body, client_ip)
+            if merr or not msg:
+                self._send_json({"error": merr or "Không gửi được tin nhắn."}, status=400)
+                return
+            self._send_json({"ok": True, "message": msg}, status=201)
+            return
+
+        # ---------- Promo codes (user side) ----------
+        if path in ("/api/promos/validate", "/api/promos/redeem"):
+            if not self.server.auth_limiter.allow(f"promo:{client_ip}"):
+                self._send_json({"error": "Thử mã quá nhiều lần. Vui lòng đợi 1 phút."}, status=429)
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            puser = self._resolve_payment_user(body)
+            code = body.get("code") if isinstance(body.get("code"), str) else ""
+            if path == "/api/promos/validate":
+                plans_cfg = self.server.db.get_site_config().get("plans", {})
+                info, verr = support_store.validate_promo(self.server.db, code, puser["id"] if puser else None, plans_cfg)
+                if verr or not info:
+                    self._send_json({"error": verr or "Mã không hợp lệ."}, status=400)
+                    return
+                self._send_json({"promo": info})
+                return
+            if not puser:
+                self._send_json({"error": "Vui lòng đăng nhập hoặc đăng ký trước khi nhập mã."}, status=401)
+                return
+            res, rerr = support_store.redeem_free_access(self.server.db, code, puser["id"])
+            if rerr or not res:
+                self._send_json({"error": rerr or "Không áp dụng được mã."}, status=400)
+                return
+            set_tok = None
+            if not self._current_user():
+                set_tok = self.server.db.create_session(puser["id"])
+            self._send_json(
+                {"ok": True, "result": res, "children": self.server.db.list_children(puser["id"])},
+                status=200,
+                set_cookie=set_tok,
+            )
+            return
+
+        # ---------- Admin: messages & promos ----------
+        m_adm_msg = re.fullmatch(r"/api/admin/messages/(\d+)", path)
+        if m_adm_msg or path == "/api/admin/promos" or re.fullmatch(r"/api/admin/promos/(\d+)/toggle", path):
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if user.get("role") != "admin":
+                self._send_json({"error": "Chỉ Quản trị viên mới có quyền này."}, status=403)
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            if m_adm_msg:
+                mid = _valid_id(m_adm_msg.group(1))
+                if mid is None:
+                    self._send_json({"error": "Mã tin nhắn không hợp lệ."}, status=400)
+                    return
+                ok, uerr = support_store.admin_update_message(
+                    self.server.db, mid, str(body.get("action") or ""), body.get("reply", "")
+                )
+                if not ok:
+                    self._send_json({"error": uerr or "Không cập nhật được."}, status=400)
+                    return
+                self._send_json(support_store.admin_list_messages(self.server.db))
+                return
+            if path == "/api/admin/promos":
+                promo, perr = support_store.admin_create_promo(self.server.db, user["id"], body)
+                if perr or not promo:
+                    self._send_json({"error": perr or "Không tạo được mã."}, status=400)
+                    return
+                self._send_json({"promo": promo, "promos": support_store.admin_list_promos(self.server.db)}, status=201)
+                return
+            pid = _valid_id(re.fullmatch(r"/api/admin/promos/(\d+)/toggle", path).group(1))
+            if pid is None or not support_store.admin_toggle_promo(self.server.db, pid, bool(body.get("active"))):
+                self._send_json({"error": "Không tìm thấy mã."}, status=404)
+                return
+            self._send_json({"promos": support_store.admin_list_promos(self.server.db)})
+            return
+
         if path == "/api/admin/events":
             user = self._current_user()
             if not user:
@@ -1430,6 +1581,28 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
         user = self._current_user()
         if not user:
             self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+            return
+
+        m_del_msg = re.fullmatch(r"/api/admin/messages/(\d+)", path)
+        m_del_promo = re.fullmatch(r"/api/admin/promos/(\d+)", path)
+        if m_del_msg or m_del_promo:
+            if user.get("role") != "admin":
+                self._send_json({"error": "Chỉ Quản trị viên mới có quyền xóa."}, status=403)
+                return
+            rid = _valid_id((m_del_msg or m_del_promo).group(1))
+            if rid is None:
+                self._send_json({"error": "Mã không hợp lệ."}, status=400)
+                return
+            if m_del_msg:
+                if not support_store.admin_delete_message(self.server.db, rid):
+                    self._send_json({"error": "Không tìm thấy tin nhắn."}, status=404)
+                    return
+                self._send_json(support_store.admin_list_messages(self.server.db))
+                return
+            if not support_store.admin_delete_promo(self.server.db, rid):
+                self._send_json({"error": "Không tìm thấy mã."}, status=404)
+                return
+            self._send_json({"promos": support_store.admin_list_promos(self.server.db)})
             return
 
         m_child = re.fullmatch(r"/api/children/(\d+)", path)

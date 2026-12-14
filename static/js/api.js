@@ -82,11 +82,29 @@ export const api = {
 
   // Payments (VietQR BIDV + Zalo + SePay/Casso Webhook)
   getPaymentConfig: () => request('/api/payments/config', { method: 'GET' }),
-  createPaymentOrder: (plan, checkoutToken = '') =>
+  createPaymentOrder: (plan, checkoutToken = '', promoCode = '') =>
     request('/api/payments/orders', {
       method: 'POST',
       headers: checkoutToken ? { 'X-Checkout-Token': checkoutToken } : {},
-      body: { plan, checkout_token: checkoutToken || undefined },
+      body: { plan, checkout_token: checkoutToken || undefined, promo_code: promoCode || undefined },
+    }),
+
+  // Customer messages -> Admin inbox
+  sendMessage: (payload) => request('/api/messages', { method: 'POST', body: payload }),
+  myMessages: () => request('/api/messages/mine', { method: 'GET' }),
+
+  // Promo / voucher codes
+  validatePromo: (code, checkoutToken = '') =>
+    request('/api/promos/validate', {
+      method: 'POST',
+      headers: checkoutToken ? { 'X-Checkout-Token': checkoutToken } : {},
+      body: { code, checkout_token: checkoutToken || undefined },
+    }),
+  redeemPromo: (code, checkoutToken = '') =>
+    request('/api/promos/redeem', {
+      method: 'POST',
+      headers: checkoutToken ? { 'X-Checkout-Token': checkoutToken } : {},
+      body: { code, checkout_token: checkoutToken || undefined },
     }),
   reportPaymentOrder: (code, note = '', checkoutToken = '') =>
     request(`/api/payments/orders/${encodeURIComponent(code)}/report`, {
@@ -125,6 +143,16 @@ export const api = {
   adminCreateEvent: (payload) => request('/api/admin/events', { method: 'POST', body: payload }),
   adminUpdateEvent: (eventId, payload) => request(`/api/admin/events/${eventId}`, { method: 'PUT', body: payload }),
   adminDeleteEvent: (eventId) => request(`/api/admin/events/${eventId}`, { method: 'DELETE' }),
+
+  adminListMessages: () => request('/api/admin/messages', { method: 'GET' }),
+  adminInboxCount: () => request('/api/admin/inbox-count', { method: 'GET' }),
+  adminUpdateMessage: (id, action, reply = '') =>
+    request(`/api/admin/messages/${id}`, { method: 'POST', body: { action, reply } }),
+  adminDeleteMessage: (id) => request(`/api/admin/messages/${id}`, { method: 'DELETE' }),
+  adminListPromos: () => request('/api/admin/promos', { method: 'GET' }),
+  adminCreatePromo: (payload) => request('/api/admin/promos', { method: 'POST', body: payload }),
+  adminTogglePromo: (id, active) => request(`/api/admin/promos/${id}/toggle`, { method: 'POST', body: { active } }),
+  adminDeletePromo: (id) => request(`/api/admin/promos/${id}`, { method: 'DELETE' }),
 
   getSiteMedia: () => request('/api/site-media', { method: 'GET' }),
   adminUploadMedia: (slot, blob) => uploadBinary(`/api/admin/media/${encodeURIComponent(slot)}`, blob),
