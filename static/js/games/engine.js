@@ -606,7 +606,7 @@ export class GameSessionRunner {
       sound.playVictory();
       confetti.burst(115);
       const flowersEst = this.firstTryCorrect / this.rounds.length >= 0.8 ? 3 : 2;
-      sound.speakScript(COACH_LINES.victory(this.child.name, flowersEst), { gentle: false });
+      sound.speakPraise(COACH_LINES.victory(this.child.name, flowersEst));
       cameraTilt.stop();
       this.onComplete({
         playId: this.playId,
@@ -661,8 +661,6 @@ export class GameSessionRunner {
 
     // Cô Trang speaks asynchronously — DO NOT block head movement for 8 seconds while narrating!
     this._speakRoundPrompt(round, false);
-    // Tải trước câu khen & câu tiếp theo cho độ trễ 0ms
-    if (round.correctExplain) sound.prefetch(round.correctExplain, { gentle: false });
     const nextRound = this.rounds[this.currentIdx + 1];
     if (nextRound) {
       const nextParts = [nextRound.speakPrompt || nextRound.prompt];
@@ -912,7 +910,7 @@ export class GameSessionRunner {
 
       const praise = round.correctExplain || randomPraise();
       this._setFeedback(`🌟 ${praise}`, 'ok');
-      await sound.speakScript(praise, { gentle: false });
+      await sound.speakPraise(praise);
       if (this.destroyed) return;
 
       this._waitCenterThen(() => {

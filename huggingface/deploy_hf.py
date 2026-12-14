@@ -102,7 +102,7 @@ def push_space_repo(token: str, username: str, repo_id: str) -> None:
         shutil.copy2(HF_DIR / "SPACE_README.md", stage_dir / "README.md")
         (stage_dir / "huggingface").mkdir(exist_ok=True)
         shutil.copy2(HF_DIR / "prepare_models.py", stage_dir / "huggingface" / "prepare_models.py")
-        for fname in ("db.py", "support_store.py", "vbee_tts.py", "server.py"):
+        for fname in ("db.py", "support_store.py", "vbee_tts.py", "server.py", "prewarm_tts.py"):
             shutil.copy2(BASE_DIR / fname, stage_dir / fname)
         shutil.copytree(BASE_DIR / "static", stage_dir / "static")
 

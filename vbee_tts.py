@@ -38,7 +38,8 @@ MAX_TEXT_CHARS = 500
 MAX_EN_SEGMENTS = 12
 MAX_TOTAL_SEGMENTS = 28
 MAX_AUDIO_BYTES = 3 * 1024 * 1024
-MAX_CACHE_FILES = 600
+MAX_CACHE_FILES = 2500
+VALID_MOODS = ("normal", "excited", "gentle")
 ALLOWED_AUDIO_HOST_SUFFIXES = (".vbee.vn", ".vbee.ai", ".amazonaws.com", ".googleapis.com")
 
 VALID_EN_ACCENTS = ("us", "gb")
@@ -89,7 +90,7 @@ VOICE_PROFILES: Dict[str, Dict[str, Any]] = {
         "region": "north",
         "local_model": "multi5",
         "local_sid": 2,
-        "local_speed_mult": 0.86,
+        "local_speed_mult": 0.96,
         "default_code": "hn_male_minhquan_news_48k-fhg",
         "match_keywords": ("minhquan", "minh quân", "minh quan"),
     },
@@ -117,7 +118,7 @@ VOICE_PROFILES: Dict[str, Dict[str, Any]] = {
         "region": "north",
         "local_model": "multi5",
         "local_sid": 1,
-        "local_speed_mult": 0.85,
+        "local_speed_mult": 0.96,
         "default_code": "hn_female_ngochuyen_full_48k-fhg",
         "match_keywords": ("minhanh", "minh anh", "thuylinh", "thùy linh"),
     },
@@ -131,7 +132,7 @@ VOICE_PROFILES: Dict[str, Dict[str, Any]] = {
         "region": "north",
         "local_model": "multi5",
         "local_sid": 3,
-        "local_speed_mult": 0.86,
+        "local_speed_mult": 0.96,
         "default_code": "hn_female_ngochuyen_full_48k-fhg",
         "match_keywords": ("thuha", "thu hà", "kimphuong", "kim phượng"),
     },
@@ -145,7 +146,7 @@ VOICE_PROFILES: Dict[str, Dict[str, Any]] = {
         "region": "north",
         "local_model": "vais1000",
         "local_sid": 0,
-        "local_speed_mult": 0.96,
+        "local_speed_mult": 0.98,
         "default_code": "hn_female_ngochuyen_full_48k-fhg",
         "match_keywords": ("thaovy", "thảo vy"),
     },
@@ -245,7 +246,9 @@ def normalize_vietnamese_for_tts(text: str) -> str:
     s = re.sub(r"\[\[/?en\]\]", " ", s, flags=re.IGNORECASE)
     # Remove emoji / pictograph ranges and decorative arrows
     s = re.sub(r"[\U00010000-\U0010ffff\u2600-\u27bf\ufe0f]", " ", s)
-    s = s.replace("…", ", ").replace("—", ", ").replace("–", " đến ").replace("•", ", ")
+    s = s.replace("…", ", ").replace("—", ", ").replace("•", ", ").replace("&", " và ")
+    s = re.sub(r"(\d+)\s*–\s*(\d+)", r"\1 đến \2", s)
+    s = s.replace("–", ", ")
     # Domain & measurement terms that VITS stumbles on
     s = re.sub(r"\bz[ií]c[\s-]*z[aăắ]c\b", "dích dắc", s, flags=re.IGNORECASE)
     s = re.sub(r"\bsudoku\b", "su đô ku", s, flags=re.IGNORECASE)
@@ -475,12 +478,12 @@ def _taper_edges(samples: List[float], fade_samples: int = 88) -> List[float]:
     return out
 
 
-def _samples_to_wav_bytes(samples: List[float], sample_rate: int) -> bytes:
+def _samples_to_wav_bytes(samples: List[float], sample_rate: int, peak_target: float = 0.88) -> bytes:
     """Peak-normalize float PCM samples to clean broadcast loudness and encode 16-bit mono WAV."""
     if not samples:
         return b""
     peak = max(abs(x) for x in samples)
-    gain = (0.86 / peak) if peak > 0.01 else 1.0
+    gain = (peak_target / peak) if peak > 0.01 else 1.0
     gain = min(gain, 4.0)
     pcm = array.array("h")
     for s in samples:
@@ -526,6 +529,7 @@ class LocalNeuralVietnameseTTS:
         self.espeak_dir = self.models_dir / "espeak-ng-data"
         self._lock = threading.RLock()
         self._engines: Dict[str, Any] = {}
+        self._busy_count = 0
         self._init_error: Optional[str] = None
         self.low_mem = os.environ.get("LOW_MEM_TTS", "0") == "1"
         try:
@@ -543,16 +547,26 @@ class LocalNeuralVietnameseTTS:
         except Exception:
             return False
 
+    def is_busy(self) -> bool:
+        return self._busy_count > 0
+
     def _ensure_loaded(self, model_key: str = "multi5"):
         key = model_key if model_key in self.model_specs and self.is_available(model_key) else "multi5"
         if key in self._engines:
-            return self._engines[key]
+            # Refresh LRU recency
+            eng = self._engines.pop(key)
+            self._engines[key] = eng
+            return eng
         with self._lock:
             if key in self._engines:
-                return self._engines[key]
-            # On 512MB free cloud containers (Render), keep only 1 neural model resident in RAM at a time
-            if self.low_mem and self._engines:
-                self._engines.clear()
+                eng = self._engines.pop(key)
+                self._engines[key] = eng
+                return eng
+            # On 512MB containers (Render), keep up to 2 models (e.g. multi5 + en_gb) to avoid bilingual reload thrashing
+            max_keep = 2 if self.low_mem else 4
+            while len(self._engines) >= max_keep:
+                oldest = next(iter(self._engines))
+                del self._engines[oldest]
                 gc.collect()
             import sherpa_onnx
 
@@ -594,11 +608,15 @@ class LocalNeuralVietnameseTTS:
                 max_sid = max(0, getattr(tts, "num_speakers", 1) - 1)
                 clamped_sid = max(0, min(max_sid, int(sid)))
                 clamped_speed = max(0.38, min(1.35, float(speed)))
-                # For slow toddler reading (<= 0.72), add gentle breath pauses after commas
+                # Only insert extra double-comma pauses at ultra-slow toddler setting (<= 0.65)
                 spoken_text = norm
-                if clamped_speed <= 0.72:
+                if clamped_speed <= 0.65:
                     spoken_text = re.sub(r",\s*", ", , ", spoken_text)
-                audio = tts.generate(spoken_text, sid=clamped_sid, speed=clamped_speed)
+                self._busy_count += 1
+                try:
+                    audio = tts.generate(spoken_text, sid=clamped_sid, speed=clamped_speed)
+                finally:
+                    self._busy_count = max(0, self._busy_count - 1)
                 del tts
             if not audio.samples:
                 return None, 22050, "Không tạo được sóng âm."
@@ -607,10 +625,16 @@ class LocalNeuralVietnameseTTS:
             self._init_error = str(e)
             return None, 22050, f"Lỗi tạo giọng AI cục bộ: {e}"
 
-    def synthesize_wav(self, text: str, sid: int = 0, speed: float = 1.0, model_key: str = "multi5") -> Tuple[Optional[bytes], Optional[str]]:
+    def synthesize_wav(
+        self, text: str, sid: int = 0, speed: float = 1.0, model_key: str = "multi5", mood: str = "normal"
+    ) -> Tuple[Optional[bytes], Optional[str]]:
         samples, sr, err = self.synthesize_samples(text, sid=sid, speed=speed, model_key=model_key)
         if err or not samples:
             return None, err or "Không tạo được sóng âm."
+        if mood == "excited":
+            # Subtle +3.5% lively brightness & energetic lift keeping 100% the exact chosen speaker timbre
+            samples = _resample_linear(samples, int(round(sr * 1.035)), sr)
+            return _samples_to_wav_bytes(samples, sr, peak_target=0.94), None
         return _samples_to_wav_bytes(samples, sr), None
 
     def synthesize_bilingual_wav(
@@ -621,6 +645,7 @@ class LocalNeuralVietnameseTTS:
         vi_speed: float = 1.0,
         en_accent: str = DEFAULT_EN_ACCENT,
         en_speed: float = 0.96,
+        mood: str = "normal",
     ) -> Tuple[Optional[bytes], Optional[str]]:
         """Batch-synthesize VI and EN segments atomically under lock (<=1 model swap for LOW_MEM_TTS), match RMS, and stitch."""
         if not segments:
@@ -629,7 +654,7 @@ class LocalNeuralVietnameseTTS:
 
         # Fast path: single Vietnamese segment
         if len(segments) == 1 and segments[0][0] == "vi":
-            return self.synthesize_wav(segments[0][1], sid=vi_sid, speed=vi_speed, model_key=vi_model)
+            return self.synthesize_wav(segments[0][1], sid=vi_sid, speed=vi_speed, model_key=vi_model, mood=mood)
 
         rendered: Dict[int, Tuple[str, List[float], int]] = {}
         # Hold _lock across BOTH VI and EN segment batches so concurrent requests never thrash LOW_MEM_TTS
@@ -682,6 +707,9 @@ class LocalNeuralVietnameseTTS:
             stitched.extend(sam)
             prev_lang = lang
 
+        if mood == "excited":
+            stitched = _resample_linear(stitched, int(round(target_sr * 1.035)), target_sr)
+            return _samples_to_wav_bytes(stitched, target_sr, peak_target=0.94), None
         return _samples_to_wav_bytes(stitched, target_sr), None
 
 
@@ -864,18 +892,23 @@ class VbeeTTSService:
         except Exception:
             pass
 
+    def is_busy(self) -> bool:
+        return self.local_engine.is_busy()
+
     def synthesize(
         self,
         text: str,
         profile_id: str = "ngoc_huyen",
         speed_rate: float = 0.95,
         en_accent: str = DEFAULT_EN_ACCENT,
+        mood: str = "normal",
     ) -> Tuple[Optional[bytes], str, Optional[str]]:
         """Returns (audio_bytes, content_type, error_message)."""
         cfg = self._load_config()
         pid = profile_id if profile_id in VOICE_PROFILES else "ngoc_huyen"
         meta = VOICE_PROFILES[pid]
         speed = max(0.45, min(1.25, round(float(speed_rate), 2)))
+        eff_mood = mood if mood in VALID_MOODS else "normal"
         accent = FORCE_EN_ACCENT if FORCE_EN_ACCENT in VALID_EN_ACCENTS else (en_accent if en_accent in VALID_EN_ACCENTS else DEFAULT_EN_ACCENT)
 
         # 1. Optional Vbee cloud API if configured.
@@ -900,13 +933,19 @@ class VbeeTTSService:
             segments = parse_bilingual_segments(bounded_text, en_available=local_en_ready)
             if not segments:
                 return None, "audio/wav", "Văn bản đọc không được để trống."
-            eff_speed = round(max(0.38, min(1.32, speed * meta["local_speed_mult"])), 2)
-            en_speed = round(max(0.55, min(1.05, speed * 0.88)), 2)
+            base_eff = speed * meta["local_speed_mult"]
+            if eff_mood == "excited":
+                eff_speed = round(max(1.04, min(1.22, base_eff * 1.12)), 2)
+            elif eff_mood == "gentle":
+                eff_speed = round(max(0.42, min(1.18, base_eff * 0.96)), 2)
+            else:
+                eff_speed = round(max(0.42, min(1.30, base_eff)), 2)
+            en_speed = round(max(0.60, min(1.08, speed * 0.92)), 2)
             has_en = any(lang == "en" for lang, _ in segments)
             seg_sig = "|".join(f"{lg}:{txt}" for lg, txt in segments)
             resolved_en_key = effective_en_model if (has_en and effective_en_model) else "vi"
             cache_key = hashlib.sha256(
-                f"local_v73|{effective_model}|{meta['local_sid']}|{eff_speed:.2f}|{resolved_en_key}|{en_speed:.2f}|{seg_sig}".encode("utf-8")
+                f"local_v81|{effective_model}|{meta['local_sid']}|{eff_speed:.2f}|{eff_mood}|{resolved_en_key}|{en_speed:.2f}|{seg_sig}".encode("utf-8")
             ).hexdigest()
             cache_file = self.cache_dir / f"{cache_key}.wav"
             if cache_file.exists() and cache_file.stat().st_size > 256:
@@ -919,6 +958,7 @@ class VbeeTTSService:
                 vi_speed=eff_speed,
                 en_accent=accent,
                 en_speed=en_speed,
+                mood=eff_mood,
             )
             if err or not wav_bytes:
                 return None, "audio/wav", err or "Không tạo được âm thanh AI."

@@ -242,6 +242,28 @@ class SixVoicesTests(unittest.TestCase):
             digests.add(hash(frames))
         self.assertEqual(len(digests), 6)
 
+    def test_excited_praise_mood_is_livelier_and_keeps_distinct_voices(self):
+        import vbee_tts
+
+        svc = vbee_tts.VbeeTTSService(Path(__file__).resolve().parent.parent / "data")
+        if not svc.get_status().get("local_neural_ready"):
+            self.skipTest("Local neural models not installed")
+        line = "Hoan hô! Đúng rồi bé ơi! Quá tuyệt vời luôn!"
+        excited_digests = set()
+        for vid in vbee_tts.VOICE_PROFILES:
+            d_norm, _, e1 = svc.synthesize(line, profile_id=vid, speed_rate=0.95, mood="normal")
+            d_exc, _, e2 = svc.synthesize(line, profile_id=vid, speed_rate=0.95, mood="excited")
+            self.assertIsNone(e1, vid)
+            self.assertIsNone(e2, vid)
+            with wave.open(io.BytesIO(d_norm), "rb") as w1, wave.open(io.BytesIO(d_exc), "rb") as w2:
+                dur_norm = w1.getnframes() / w1.getframerate()
+                dur_exc = w2.getnframes() / w2.getframerate()
+                self.assertLess(dur_exc, dur_norm, f"{vid}: excited mood should be livelier/faster than normal")
+                f_exc = w2.readframes(w2.getnframes())
+                excited_digests.add(hash(f_exc))
+        # All 6 voices keep 6 distinct speakers even in excited praise mood
+        self.assertEqual(len(excited_digests), 6)
+
 
 if __name__ == "__main__":
     unittest.main()

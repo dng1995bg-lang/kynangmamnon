@@ -21,10 +21,11 @@ COPY huggingface/prepare_models.py /app/prepare_models.py
 RUN python3 /app/prepare_models.py && rm -f /app/prepare_models.py
 
 # Copy application source
-COPY db.py support_store.py vbee_tts.py server.py /app/
+COPY db.py support_store.py vbee_tts.py server.py prewarm_tts.py /app/
 COPY static /app/static
 
-RUN mkdir -p /app/data/tts_cache && chown -R user:user /app
+# Pre-bake core WAV cache for all 6 AI voices (voice previews, enthusiastic praise, retries, worlds)
+RUN mkdir -p /app/data/tts_cache && LOW_MEM_TTS=0 TTS_THREADS=4 python3 /app/prewarm_tts.py && chown -R user:user /app
 
 USER user
 EXPOSE 10000

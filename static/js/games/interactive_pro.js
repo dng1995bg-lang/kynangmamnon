@@ -14,7 +14,7 @@
  * Lifecycle contract matches TouchArcadeRunner & GameSessionRunner: { start(), destroy() }
  */
 
-import { sound } from '../audio.js';
+import { sound, randomPraise } from '../audio.js';
 import { COACH_LINES, enSay, speakVietLetter, stripLangTags } from '../coach-lines.js';
 import { confetti, showAnswerFx } from '../confetti.js';
 import { escapeHtml } from '../curriculum.js';
@@ -740,7 +740,7 @@ export class InteractiveProRunner {
     sound.playVictory();
     confetti.burst(110);
     const flowersEst = firstTryCorrect / Math.max(1, total) >= 0.8 ? 3 : 2;
-    sound.speakScript(COACH_LINES.victory(this.child.name, flowersEst), { gentle: false });
+    sound.speakPraise(COACH_LINES.victory(this.child.name, flowersEst));
     this._later(() => {
       this.onComplete({
         playId: this.playId,
@@ -795,6 +795,25 @@ export class InteractiveProRunner {
     const el = this.container.querySelector('#pro-prompt-text');
     if (el) el.textContent = stripLangTags(text);
     if (speak) sound.speakScript(speak, { gentle: false, interrupt: true });
+  }
+
+  /** Khen bé thật phấn khởi rồi mới chuyển câu để không bao giờ bị mất câu hỏi tiếp theo! */
+  _cheerAndNext(praiseLine, nextFn, minMs = 700) {
+    let advanced = false;
+    const go = () => {
+      if (advanced || this.destroyed) return;
+      advanced = true;
+      nextFn();
+    };
+    const started = Date.now();
+    const safety = this._later(go, 2800);
+    Promise.resolve(sound.speakPraise(praiseLine || randomPraise()))
+      .catch(() => {})
+      .finally(() => {
+        clearTimeout(safety);
+        const rem = Math.max(250, minMs - (Date.now() - started));
+        this._later(go, rem);
+      });
   }
 
   _setScore(sc, total = 5) {
@@ -1084,10 +1103,13 @@ export class InteractiveProRunner {
           boardEl.classList.add('is-complete');
           this._setFeedback(`🎉 Xuất sắc! Bức tranh "${theme.title}" hoàn thiện đẹp quá!`, 'ok');
           this._finishGame(total, total, Math.max(1, total - mistakes));
+        } else {
+          sound.speakPraise(randomPraise());
         }
       } else {
         mistakes += 1;
         sound.playRetry();
+        sound.speakScript('Chưa đúng rồi, bé thử lại nhé!', { gentle: true });
         this._anim(
           trayEl.querySelector(`[data-piece="${pieceIdx}"]`),
           [{ translate: '0 0' }, { translate: '-6px 0' }, { translate: '6px 0' }, { translate: '0 0' }],
@@ -1219,13 +1241,12 @@ export class InteractiveProRunner {
           btn.classList.add('is-matched');
           this._setScore(matchedPairs, pairCount);
           this._setFeedback(`🌟 Tuyệt vời! Bé tìm được đôi "${stripLangTags(card.label)}"!`, 'ok');
-          sound.speakScript(`Giỏi quá! ${card.speak || card.label}!`, { gentle: false, interrupt: true });
-
           if (matchedPairs >= pairCount) {
             this._later(() => {
               this._finishGame(pairCount, pairCount, Math.max(1, pairCount - Math.floor(mistakes / 2)));
-            }, 600);
+            }, 500);
           } else {
+            sound.speakPraise(`Hoan hô! ${card.speak || card.label}!`);
             this._later(() => {
               locked = false;
             }, 420);
@@ -1334,20 +1355,22 @@ export class InteractiveProRunner {
             sound.playCorrect();
             confetti.burst(38);
             this._setScore(roundIdx + 1, rounds.length);
+            const cheer = randomPraise();
             this._setFeedback(`🌟 Chuẩn quá! ${target.word} (${target.key})!`, 'ok');
-            this._later(() => {
+            this._cheerAndNext(cheer, () => {
               roundIdx += 1;
               if (roundIdx >= rounds.length) {
                 this._finishGame(rounds.length, rounds.length, firstTry);
               } else {
                 renderRound();
               }
-            }, 850);
+            }, 750);
           } else {
             triedWrong = true;
             btn.classList.add('is-wrong');
             sound.playRetry();
             this._setFeedback('💡 Chưa đúng thẻ này rồi! Bé nghe lại Cô Trang đọc và chọn lại nhé!', 'retry');
+            sound.speakScript('Chưa đúng rồi, bé thử lại nhé!', { gentle: true });
             this._later(() => btn.classList.remove('is-wrong'), 500);
           }
         });
@@ -1407,17 +1430,19 @@ export class InteractiveProRunner {
               sound.playCorrect();
               confetti.burst(42);
               this._setScore(roundIdx + 1, items.length);
+              const cheer = randomPraise();
               this._setFeedback(`🌟 Giỏi quá! Từ hoàn chỉnh là "${item.prefix}${item.missing}${item.suffix}"!`, 'ok');
-              this._later(() => {
+              this._cheerAndNext(cheer, () => {
                 roundIdx += 1;
                 if (roundIdx >= items.length) this._finishGame(items.length, items.length, firstTry);
                 else renderRound();
-              }, 900);
+              }, 750);
             } else {
               triedWrong = true;
               btn.classList.add('is-wrong');
               sound.playRetry();
               this._setFeedback('💡 Chưa phải chữ này bé ơi, thử chữ khác nhé!', 'retry');
+              sound.speakScript('Chưa đúng rồi, bé thử lại nhé!', { gentle: true });
               this._later(() => btn.classList.remove('is-wrong'), 480);
             }
           });
@@ -1467,18 +1492,20 @@ export class InteractiveProRunner {
               sound.playCorrect();
               confetti.burst(46);
               this._setScore(roundIdx + 1, items.length);
+              const cheer = randomPraise();
               this._setFeedback(`🌟 Hoan hô! Bé ghép xong từ "${item.target}" rồi!`, 'ok');
-              this._later(() => {
+              this._cheerAndNext(cheer, () => {
                 roundIdx += 1;
                 if (roundIdx >= items.length) this._finishGame(items.length, items.length, firstTry);
                 else renderRound();
-              }, 950);
+              }, 800);
             }
           } else {
             triedWrong = true;
             btn.classList.add('is-wrong');
             sound.playRetry();
             this._setFeedback(`💡 Chữ tiếp theo cần tìm là "${expected}" đó bé ơi!`, 'retry');
+            sound.speakScript('Chưa đúng rồi, bé thử lại nhé!', { gentle: true });
             this._later(() => btn.classList.remove('is-wrong'), 480);
           }
         });
@@ -2251,8 +2278,9 @@ export class InteractiveProRunner {
           sound.playCorrect();
           confetti.burst(34);
           this._setScore(roundIdx + 1, queue.length);
+          const cheer = randomPraise();
           this._setFeedback(`🌟 Siêu tốc! Bé gõ chuẩn "${targetStr}" rồi!`, 'ok');
-          this._later(() => {
+          this._cheerAndNext(cheer, () => {
             roundIdx += 1;
             charIdx = 0;
             locked = false;
@@ -2356,21 +2384,20 @@ export class InteractiveProRunner {
             confetti.burst(42);
             this._setScore(stepIdx + 1, story.steps.length);
             this._setFeedback(`🌟 ${chosen.reply}`, 'ok');
-            sound.speakScript(chosen.reply, { gentle: false, interrupt: true });
-            this._later(() => {
+            this._cheerAndNext(chosen.reply, () => {
               stepIdx += 1;
               if (stepIdx >= story.steps.length) {
                 this._finishGame(story.steps.length, story.steps.length, firstTry);
               } else {
                 renderStep();
               }
-            }, 1350);
+            }, 950);
           } else {
             triedWrong = true;
             btn.classList.add('is-wrong');
             sound.playRetry();
             this._setFeedback(`💡 ${chosen.reply}`, 'retry');
-            sound.speakScript(chosen.reply, { gentle: false, interrupt: true });
+            sound.speakScript(chosen.reply, { gentle: true, interrupt: true });
             this._later(() => btn.classList.remove('is-wrong'), 600);
           }
         });

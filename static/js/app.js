@@ -542,6 +542,7 @@ function renderHubNowPlayingHtml(child) {
 }
 
 async function startGame(gameId) {
+  sound.unlockFromGesture();
   const game = getGameById(gameId);
   if (!game) {
     pendingAutoStart = false;
@@ -552,7 +553,6 @@ async function startGame(gameId) {
     return;
   }
   closeUpNextOverlay();
-  sound.unlockFromGesture();
   state.selectedTopicId = game.topicId;
   state.activeGameId = game.id;
   state.view = 'play';
@@ -1663,9 +1663,6 @@ function renderSimpleHub(root) {
 
   bindTopbarEvents(root);
 
-  // Tải trước tên 6 thế giới đầu trong nền để bé chạm vào đọc ngay 0ms
-  worlds.slice(0, 6).forEach(({ t }) => sound.prefetch(simpleWorldName(t), { gentle: true }));
-
   root.querySelectorAll('[data-sgroup]').forEach((btn) => {
     btn.addEventListener('click', () => {
       sound.unlockFromGesture();
@@ -1755,6 +1752,7 @@ function renderSimpleTopic(root) {
   });
   root.querySelectorAll('[data-play-game]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      sound.unlockFromGesture();
       sound.playTap();
       startGame(btn.dataset.playGame);
     });
@@ -2158,6 +2156,7 @@ function renderHubView(root) {
 
   root.querySelectorAll('[data-play-game]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      sound.unlockFromGesture();
       sound.playTap();
       startGame(btn.dataset.playGame);
     });
@@ -2268,6 +2267,7 @@ function renderTopicView(root) {
 
   root.querySelectorAll('[data-play-game]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      sound.unlockFromGesture();
       sound.playTap();
       startGame(btn.dataset.playGame);
     });
@@ -2717,7 +2717,7 @@ function openVoiceSettingsModal() {
           <input id="voice-rate" type="range" min="0.50" max="1.20" step="0.05" value="${currentRate.toFixed(2)}" style="width:100%;margin-top:8px;" />
           <div style="display:flex;justify-content:space-between;font-size:0.74rem;color:var(--ink-500);font-weight:700;">
             <span>🐢 0.50× Cực chậm (2t)</span>
-            <span>✨ 0.85× Vừa dịu</span>
+            <span>✨ 0.95× Tự nhiên</span>
             <span>⚡ 1.20× Hoạt bát</span>
           </div>
         </div>

@@ -34,26 +34,20 @@ export const COACH_LINES = {
   holdSteady: (side) => (side === 'left' ? 'Giữ nghiêng bên trái một xíu nhé...' : 'Giữ nghiêng bên phải một xíu nhé...'),
   centerReturn: 'Đúng rồi nè! Bây giờ con thẳng đầu lại, mình cùng xem câu tiếp theo nha.',
   praise: [
-    'Ôi, giỏi quá! Cả lớp vỗ tay thật to khen con nhé!',
-    'Đúng rồi bé ơi! Nghe tiếng vỗ tay vang lên không nè, mọi người khen con đó!',
-    'Tuyệt vời quá! Con của cô thông minh lắm đó, hoan hô con!',
-    'Hoan hô bé yêu! Con trả lời đúng rồi nè, cô Trang vui lắm!',
-    'Con làm giỏi lắm! Cô Trang thương con thật nhiều, mình vỗ tay nào!',
-    'Chính xác luôn! Cô thấy con suy nghĩ thật kỹ, cô vui lắm!',
-    'Ôi, con của cô giỏi ghê! Cô tặng con một bông hoa bé ngoan nhé!',
-    'Đúng rồi con ơi! Cô Trang tự hào về con lắm, hoan hô!',
-    'Siêu quá, siêu nhân nhí của cô! Con làm đúng rồi, cả lớp reo lên nè!',
-    'Giỏi lắm, giỏi lắm! Con cố gắng thật nhiều, cô khen con từ trái tim nhé!',
+    'Hoan hô! Đúng rồi bé ơi! Quá tuyệt vời luôn!',
+    'Woa! Siêu quá đi mất! Bé của cô giỏi xuất sắc nè!',
+    'Chính xác rồi! Cả lớp vỗ tay thật to khen con nào!',
+    'Tuyệt vời ông mặt trời! Con làm đúng rồi, cô vui quá!',
+    'Ôi giỏi ghê cơ! Siêu nhân nhí trả lời chuẩn quá đi!',
+    'Đỉnh quá bé yêu ơi! Tặng con ngàn ngôi sao lấp lánh nè!',
+    'Hoan hô, hoan hô! Con thông minh nhất nhà luôn đó!',
+    'Chuẩn luôn con ơi! Cô Trang khen con thật to, xuất sắc quá!',
   ],
   gentleRetry: [
-    'Không sao đâu con yêu. Mình nhìn kỹ lại một xíu, rồi thử bên kia nhé.',
-    'Gần đúng rồi bé ơi. Con nghe cô gợi ý, rồi mình chọn lại nha.',
-    'Chưa phải bên này đâu con ạ. Không sao hết, mình thử bên còn lại xem nào.',
-    'Ồ, mình thử lại một lần nữa nhé. Cô tin là con làm được mà.',
-    'Từ từ thôi con nhé, không vội đâu. Mình cùng đếm lại thật chậm nha.',
-    'Không sao đâu bé ngoan. Ai cũng có lúc thử lại mà. Mình thử lần nữa nào.',
-    'Con cứ thong thả nhé... Cô Trang ở đây với con. Mình cùng nhìn lại thật kỹ nha.',
-    'Không sao, không sao đâu con. Thử lại cũng vui mà, cô đợi con nhé.',
+    'Chưa đúng rồi con yêu. Mình nhìn kỹ lại, rồi chọn đáp án khác nhé!',
+    'Gần đúng rồi bé ơi. Con nghe cô gợi ý, rồi chọn lại nha.',
+    'Không sao hết con ạ. Mình thử một đáp án khác xem nào!',
+    'Chưa đúng rồi, bé thử lại nhé!',
   ],
   modelAnswer: (sideLabel) =>
     `Để cô Trang chỉ cho con nhé. Đáp án đúng ở ${sideLabel} đó con. Lần sau, con sẽ làm thật giỏi nha!`,
@@ -61,8 +55,8 @@ export const COACH_LINES = {
   idleSecond: 'Mình cùng nghe cô gợi ý một xíu, để tìm đáp án thật dễ dàng nha con!',
   victory: (name, flowers) =>
     flowers >= 3
-      ? `Hoan hô ${name}! Con hoàn thành giỏi quá! Cô Trang thưởng cho con Phiếu Bé Ngoan, với ba bông hoa hồng thật rực rỡ nhé!`
-      : `Hoan hô ${name} chăm chỉ của cô! Cô Trang tặng con Phiếu Bé Ngoan thật đẹp nè! Con học ngoan lắm đó!`,
+      ? `Woa, hoan hô ${name}! Xuất sắc quá đi mất! Cô Trang thưởng cho con Phiếu Bé Ngoan ba bông hoa rực rỡ nè!`
+      : `Hoan hô ${name} siêu giỏi! Con hoàn thành xuất sắc rồi, cô Trang tặng con Phiếu Bé Ngoan thật đẹp nè!`,
   voiceTestSample:
     'Xin chào bố mẹ và bé yêu. Cô là cô Trang, giáo viên mầm non của Cô Trang Kids... Hãy để bé phát triển toàn diện nhất. Mình cùng khám phá siêu nhân, và chơi thật nhiều trò chơi vui nhé!',
 };

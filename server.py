@@ -929,14 +929,22 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
             if not self.server.tts_limiter.allow(f"tts:{client_ip}"):
                 self._send_json({"error": "Quá nhiều yêu cầu giọng nói."}, status=429)
                 return
+            is_prefetch = bool(body.get("prefetch"))
+            if is_prefetch and self.server.tts.is_busy():
+                # Never let background prefetches queue ahead of active questions/answers!
+                self.send_response(204)
+                self._send_security_headers()
+                self.end_headers()
+                return
             profile = body.get("profile") if isinstance(body.get("profile"), str) else "ngoc_huyen"
             accent = body.get("accent") if isinstance(body.get("accent"), str) else "gb"
+            mood = body.get("mood") if isinstance(body.get("mood"), str) else "normal"
             try:
                 speed = float(body.get("speed", 0.95))
             except Exception:
                 speed = 0.95
             audio_bytes, content_type, terr = self.server.tts.synthesize(
-                text=text, profile_id=profile, speed_rate=speed, en_accent=accent
+                text=text, profile_id=profile, speed_rate=speed, en_accent=accent, mood=mood
             )
             if terr or not audio_bytes:
                 self._send_json({"error": terr or "Không tạo được âm thanh AI."}, status=503)

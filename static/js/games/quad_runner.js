@@ -205,7 +205,7 @@ export class QuadChoiceRunner extends GameSessionRunner {
       sound.playVictory();
       confetti.burst(115);
       const flowersEst = this.firstTryCorrect / this.rounds.length >= 0.8 ? 3 : 2;
-      sound.speakScript(COACH_LINES.victory(this.child.name, flowersEst), { gentle: false });
+      sound.speakPraise(COACH_LINES.victory(this.child.name, flowersEst));
       this.onComplete({
         playId: this.playId,
         score: this.score,
@@ -263,17 +263,11 @@ export class QuadChoiceRunner extends GameSessionRunner {
     });
 
     this._speakRoundPrompt(round, false);
-    // Tải trước (prefetch) câu khen + câu tiếp theo + nhãn các đáp án để chạm là đọc ngay 0ms!
-    if (round.correctExplain) sound.prefetch(round.correctExplain, { gentle: false });
-    sound.prefetch(QUAD_LINES.retry[0], { gentle: true });
+    // Chỉ tải trước duy nhất câu tiếp theo (audio.prefetch tự dừng trên máy chủ chậm để không bao giờ chặn câu hỏi hiện tại)
     const nextRound = this.rounds[this.currentIdx + 1];
     if (nextRound) {
       sound.prefetch(toTapWording(nextRound.quadSpeakPrompt || nextRound.speakPrompt || nextRound.prompt), { gentle: false });
     }
-    options.forEach((opt) => {
-      const sayText = opt?.speak || stripLangTags(opt?.label || '');
-      if (sayText && sayText.length <= 60) sound.prefetch(sayText, { gentle: false });
-    });
 
     const unlockDelay = Number(round.unlockDelayMs) > QUAD_UNLOCK_MS ? Number(round.unlockDelayMs) : QUAD_UNLOCK_MS;
     this._later(() => {
@@ -331,12 +325,12 @@ export class QuadChoiceRunner extends GameSessionRunner {
       showAnswerFx(card, true, '✅ Đúng rồi! ⭐');
       const praise = round.correctExplain || randomPraise();
       this._setFeedback(`🌟 ${praise}`, 'ok');
-      await sound.speakScript(praise, { gentle: false });
+      await sound.speakPraise(praise);
       if (this.destroyed) return;
       this._later(() => {
         this.currentIdx += 1;
         this._startRound();
-      }, 450);
+      }, 420);
       return;
     }
 

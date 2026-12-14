@@ -77,7 +77,7 @@ export class TouchArcadeRunner {
     sound.playVictory();
     confetti.burst(110);
     const flowersEst = firstTryCorrect / Math.max(1, total) >= 0.8 ? 3 : 2;
-    sound.speakScript(COACH_LINES.victory(this.child.name, flowersEst), { gentle: false });
+    sound.speakPraise(COACH_LINES.victory(this.child.name, flowersEst));
     this._later(() => {
       this.onComplete({
         playId: this.playId,
@@ -131,6 +131,25 @@ export class TouchArcadeRunner {
     const el = this.container.querySelector('#touch-prompt-text');
     if (el) el.textContent = stripLangTags(text);
     if (speak) sound.speakScript(speak, { gentle: false, interrupt: true });
+  }
+
+  /** Khen bé thật phấn khởi, đợi đọc xong lời khen (tối đa 2.6s) rồi mới chuyển câu để KHÔNG cắt ngang câu hỏi mới! */
+  _cheerAndNext(praiseLine, nextFn, minMs = 700) {
+    let advanced = false;
+    const go = () => {
+      if (advanced || this.destroyed) return;
+      advanced = true;
+      nextFn();
+    };
+    const started = Date.now();
+    const safety = this._later(go, 2800);
+    Promise.resolve(sound.speakPraise(praiseLine || pickCoachLine(COACH_LINES.praise)))
+      .catch(() => {})
+      .finally(() => {
+        clearTimeout(safety);
+        const rem = Math.max(250, minMs - (Date.now() - started));
+        this._later(go, rem);
+      });
   }
 
   _setScore(sc, total = 5) {
@@ -953,17 +972,17 @@ export class TouchArcadeRunner {
         sound.playCorrect();
         confetti.burst(42);
         const item = items[roundIdx];
-        this._setFeedback(`🌟 Tuyệt vời! Bé đã tô xong ${item.label}!`, 'ok');
-        sound.speakScript(pickCoachLine(COACH_LINES.praise), { gentle: false });
+        const cheer = pickCoachLine(COACH_LINES.praise);
+        this._setFeedback(`🌟 ${cheer}`, 'ok');
         this._setScore(roundIdx + 1, items.length);
-        this._later(() => {
+        this._cheerAndNext(cheer, () => {
           roundIdx += 1;
           if (roundIdx >= items.length) {
             this._finishGame(items.length, items.length, items.length);
           } else {
             loadRound();
           }
-        }, 1250);
+        }, 900);
       }
     };
 
@@ -1302,8 +1321,9 @@ export class TouchArcadeRunner {
                 }
                 goalIdx += 1;
                 this._setScore(goalIdx, goals.length);
-                this._setFeedback(`🎉 ${pickCoachLine(COACH_LINES.praise)}`, 'ok');
-                this._later(() => {
+                const cheer = pickCoachLine(COACH_LINES.praise);
+                this._setFeedback(`🎉 ${cheer}`, 'ok');
+                this._cheerAndNext(cheer, () => {
                   if (goalIdx >= goals.length) {
                     this._finishGame(goals.length, goals.length, goals.length);
                   } else {
@@ -1311,10 +1331,11 @@ export class TouchArcadeRunner {
                     this._setFeedback('', 'ok');
                     announceGoal();
                   }
-                }, 1150);
+                }, 900);
               } else {
                 sound.playRetry();
                 this._setFeedback('🚗 Ôi đụng nhầm rồi, không sao! Bé lái sang làn có đáp án đúng nhé!', 'retry');
+                sound.speakScript('Chưa đúng rồi, bé thử lại nhé!', { gentle: true });
                 spawnWave();
               }
               break;
@@ -1499,19 +1520,21 @@ export class TouchArcadeRunner {
             confetti.burst(40);
             roundIdx += 1;
             this._setScore(roundIdx, goals.length);
+            const cheer = pickCoachLine(COACH_LINES.praise);
             this._setFeedback(`🫧 BÙM! Đúng là ${target.label} (${target.sub})!`, 'ok');
-            this._later(() => {
+            this._cheerAndNext(cheer, () => {
               if (roundIdx >= goals.length) {
                 this._finishGame(goals.length, goals.length, Math.max(1, goals.length - mistakes));
               } else {
                 renderRound();
               }
-            }, 1050);
+            }, 850);
           } else {
             mistakes += 1;
             sound.playRetry();
             btn.classList.add('is-wiggle');
             this._setFeedback(`🫧 Chưa phải quả bóng này! Bé tìm ${target.label} nhé!`, 'retry');
+            sound.speakScript('Chưa đúng rồi, bé thử lại nhé!', { gentle: true });
             this._later(() => btn.classList.remove('is-wiggle'), 450);
           }
         });
@@ -1610,20 +1633,22 @@ export class TouchArcadeRunner {
         if (list) list.innerHTML += `<span class="sort-placed-chip">${renderIconSvg(cur.icon, 36)}</span>`;
         idx += 1;
         this._setScore(idx, cfg.items.length);
+        const cheer = pickCoachLine(COACH_LINES.praise);
         this._setFeedback(`🌟 Chuẩn rồi! ${cur.name} đã về đúng chỗ!`, 'ok');
         if (idx >= cfg.items.length) {
           dock.innerHTML = '<div style="font-size:1.5rem;font-weight:900;color:#059669;">🎉 Xếp xong hết rồi!</div>';
           this._finishGame(cfg.items.length, cfg.items.length, Math.max(1, cfg.items.length - mistakes));
         } else {
-          this._later(() => {
+          this._cheerAndNext(cheer, () => {
             stepLocked = false;
             renderCurrent();
-          }, 650);
+          }, 700);
         }
       } else {
         mistakes += 1;
         sound.playRetry();
         this._setFeedback(`💡 Chưa đúng giỏ này đâu bé ơi! Mình thử giỏ khác cho ${cur.name} nhé!`, 'retry');
+        sound.speakScript('Chưa đúng rồi, bé thử lại nhé!', { gentle: true });
       }
     };
 
