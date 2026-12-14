@@ -806,8 +806,8 @@ export class InteractiveProRunner {
       nextFn();
     };
     const started = Date.now();
-    const safety = this._later(go, 2800);
-    Promise.resolve(sound.speakPraise(praiseLine || randomPraise()))
+    const safety = this._later(go, 4500);
+    Promise.resolve(sound.speakPraise(praiseLine || sound.pickReadyPraise()))
       .catch(() => {})
       .finally(() => {
         clearTimeout(safety);
@@ -839,6 +839,7 @@ export class InteractiveProRunner {
 
   start() {
     sound.unlockFromGesture();
+    sound.warmCoreClips();
     const kind = this.game.kind || 'puzzle';
     if (kind === 'puzzle') return this._mountPuzzle();
     if (kind === 'match') return this._mountMatch();
@@ -1104,7 +1105,7 @@ export class InteractiveProRunner {
           this._setFeedback(`🎉 Xuất sắc! Bức tranh "${theme.title}" hoàn thiện đẹp quá!`, 'ok');
           this._finishGame(total, total, Math.max(1, total - mistakes));
         } else {
-          sound.speakPraise(randomPraise());
+          sound.speakPraise(sound.pickReadyPraise());
         }
       } else {
         mistakes += 1;
@@ -1355,7 +1356,7 @@ export class InteractiveProRunner {
             sound.playCorrect();
             confetti.burst(38);
             this._setScore(roundIdx + 1, rounds.length);
-            const cheer = randomPraise();
+            const cheer = sound.pickReadyPraise();
             this._setFeedback(`🌟 Chuẩn quá! ${target.word} (${target.key})!`, 'ok');
             this._cheerAndNext(cheer, () => {
               roundIdx += 1;
@@ -1430,7 +1431,7 @@ export class InteractiveProRunner {
               sound.playCorrect();
               confetti.burst(42);
               this._setScore(roundIdx + 1, items.length);
-              const cheer = randomPraise();
+              const cheer = sound.pickReadyPraise();
               this._setFeedback(`🌟 Giỏi quá! Từ hoàn chỉnh là "${item.prefix}${item.missing}${item.suffix}"!`, 'ok');
               this._cheerAndNext(cheer, () => {
                 roundIdx += 1;
@@ -1492,7 +1493,7 @@ export class InteractiveProRunner {
               sound.playCorrect();
               confetti.burst(46);
               this._setScore(roundIdx + 1, items.length);
-              const cheer = randomPraise();
+              const cheer = sound.pickReadyPraise();
               this._setFeedback(`🌟 Hoan hô! Bé ghép xong từ "${item.target}" rồi!`, 'ok');
               this._cheerAndNext(cheer, () => {
                 roundIdx += 1;
@@ -2278,7 +2279,7 @@ export class InteractiveProRunner {
           sound.playCorrect();
           confetti.burst(34);
           this._setScore(roundIdx + 1, queue.length);
-          const cheer = randomPraise();
+          const cheer = sound.pickReadyPraise();
           this._setFeedback(`🌟 Siêu tốc! Bé gõ chuẩn "${targetStr}" rồi!`, 'ok');
           this._cheerAndNext(cheer, () => {
             roundIdx += 1;
@@ -2384,7 +2385,7 @@ export class InteractiveProRunner {
             confetti.burst(42);
             this._setScore(stepIdx + 1, story.steps.length);
             this._setFeedback(`🌟 ${chosen.reply}`, 'ok');
-            this._cheerAndNext(chosen.reply, () => {
+            this._cheerAndNext(sound.pickReadyPraise(), () => {
               stepIdx += 1;
               if (stepIdx >= story.steps.length) {
                 this._finishGame(story.steps.length, story.steps.length, firstTry);

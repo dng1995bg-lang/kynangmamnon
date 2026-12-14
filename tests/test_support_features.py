@@ -220,6 +220,39 @@ class SupportFeaturesTests(unittest.TestCase):
         self.assertIsNone(out_r)
         self.assertIsNotNone(err_r)
 
+    def test_09_tts_cache_only_returns_204_on_miss_and_200_on_hit(self):
+        admin = self._admin()
+        unique_text = "Kiểm tra cache only đặc biệt 987654321."
+        # Uncached phrase with cache_only=True MUST return 204 immediately (zero synthesis CPU)
+        st_miss, _ = admin.req(
+            "POST",
+            "/api/tts",
+            {"text": unique_text, "profile": "ngoc_huyen", "speed": 0.95, "mood": "normal", "cache_only": True},
+        )
+        self.assertEqual(st_miss, 204)
+        # Real foreground call synthesizes and caches it -> 200
+        st_gen, raw_wav = admin.req(
+            "POST",
+            "/api/tts",
+            {"text": unique_text, "profile": "ngoc_huyen", "speed": 0.95, "mood": "normal", "cache_only": False},
+        )
+        self.assertEqual(st_gen, 200)
+        # Subsequent cache_only=True MUST return 200 from disk cache immediately
+        st_hit, _ = admin.req(
+            "POST",
+            "/api/tts",
+            {"text": unique_text, "profile": "ngoc_huyen", "speed": 0.95, "mood": "normal", "cache_only": True},
+        )
+        self.assertEqual(st_hit, 200)
+        # Background cache_only bursts use tts_bg_limiter and do NOT burn foreground tts_limiter
+        for _ in range(5):
+            st_bg, _ = admin.req(
+                "POST",
+                "/api/tts",
+                {"text": unique_text, "profile": "ngoc_huyen", "speed": 0.95, "cache_only": True},
+            )
+            self.assertEqual(st_bg, 200)
+
 
 class SixVoicesTests(unittest.TestCase):
     def test_all_six_voices_distinct_and_audible(self):
@@ -263,6 +296,16 @@ class SixVoicesTests(unittest.TestCase):
                 excited_digests.add(hash(f_exc))
         # All 6 voices keep 6 distinct speakers even in excited praise mood
         self.assertEqual(len(excited_digests), 6)
+        # Excited praise uses canonical speed regardless of slow question slider -> 100% cache hit
+        d_slow, _, e_slow = svc.synthesize(line, profile_id="ngoc_huyen", speed_rate=0.60, mood="excited", cache_only=True)
+        d_fast, _, e_fast = svc.synthesize(line, profile_id="ngoc_huyen", speed_rate=0.95, mood="excited", cache_only=True)
+        self.assertIsNone(e_slow)
+        self.assertIsNone(e_fast)
+        self.assertEqual(d_slow, d_fast)
+        # cache_only=True on uncached phrase returns cache_miss immediately
+        d_miss, _, e_miss = svc.synthesize("Câu chưa bao giờ tạo 1122334455.", profile_id="ngoc_huyen", speed_rate=0.95, cache_only=True)
+        self.assertIsNone(d_miss)
+        self.assertEqual(e_miss, "cache_miss")
 
 
 if __name__ == "__main__":

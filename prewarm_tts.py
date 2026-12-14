@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Pre-warm core WAV cache for all 6 AI voices so Render Free serves previews,
-enthusiastic praise, gentle retries, and world taps instantaneously (~50ms)
-with zero runtime CPU synthesis delay."""
+"""Pre-warm core WAV cache for all 6 AI voices + game questions so Render Free serves
+voice previews, enthusiastic praise, gentle retries, world taps, and game questions
+instantaneously from disk cache with zero runtime CPU synthesis delay."""
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
@@ -56,28 +57,46 @@ def main() -> None:
     if not svc.local_engine.is_available():
         print("TTS models unavailable; skipping prewarm.", flush=True)
         return
+
+    manifest_path = BASE_DIR / "static" / "data" / "prewarm_prompts.json"
+    if not manifest_path.exists():
+        raise FileNotFoundError(f"Missing required prewarm manifest: {manifest_path}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+    all_quad = manifest.get("all_quad_questions") or []
+    top_r1 = manifest.get("top_round1_questions") or []
+    touch_prompts = manifest.get("touch_prompts") or []
+
     t0 = time.monotonic()
     count = 0
+    failed = 0
+
+    def warm(text: str, pid: str, speed: float, mood: str) -> None:
+        nonlocal count, failed
+        data, _, err = svc.synthesize(text, profile_id=pid, speed_rate=speed, mood=mood)
+        if err or not data:
+            failed += 1
+        else:
+            count += 1
+
     for pid in VOICE_PROFILES:
-        # 1. Voice studio sample at default 0.95x and legacy 0.85x
         sample = SAMPLE_BY_VOICE.get(pid)
         if sample:
-            for sp in (0.95, 0.85):
-                svc.synthesize(sample, profile_id=pid, speed_rate=sp, mood="normal")
-                count += 1
-        # 2. Enthusiastic praise lines at default 0.95x
+            warm(sample, pid, 0.95, "normal")
         for line in PRAISE_LINES:
-            svc.synthesize(line, profile_id=pid, speed_rate=0.95, mood="excited")
-            count += 1
-        # 3. Core gentle retry lines at 0.90x (gentle = 0.95 - 0.05)
+            warm(line, pid, 0.95, "excited")
         for line in RETRY_LINES:
-            svc.synthesize(line, profile_id=pid, speed_rate=0.90, mood="gentle")
-            count += 1
-        # 4. All 16 simple world names at 0.90x
+            warm(line, pid, 0.90, "gentle")
         for w in WORLD_NAMES:
-            svc.synthesize(w, profile_id=pid, speed_rate=0.90, mood="gentle")
-            count += 1
-    print(f"Pre-warmed {count} WAV cache entries for {len(VOICE_PROFILES)} voices in {time.monotonic() - t0:.1f}s.", flush=True)
+            warm(w, pid, 0.90, "gentle")
+        q_list = (all_quad + touch_prompts[:40]) if pid == "ngoc_huyen" else top_r1[:10]
+        for q in q_list:
+            warm(q, pid, 0.95, "normal")
+
+    print(
+        f"Pre-warmed {count} WAV cache entries (failed={failed}) for {len(VOICE_PROFILES)} voices in {time.monotonic() - t0:.1f}s.",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

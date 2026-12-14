@@ -902,6 +902,7 @@ class VbeeTTSService:
         speed_rate: float = 0.95,
         en_accent: str = DEFAULT_EN_ACCENT,
         mood: str = "normal",
+        cache_only: bool = False,
     ) -> Tuple[Optional[bytes], str, Optional[str]]:
         """Returns (audio_bytes, content_type, error_message)."""
         cfg = self._load_config()
@@ -919,6 +920,17 @@ class VbeeTTSService:
         effective_en_model = self.local_engine.resolve_en_model(accent)
         local_en_ready = bool(effective_en_model)
         if cfg["app_id"] and cfg["token"] and not (has_en_tags and local_en_ready):
+            if cache_only:
+                clean_v = " ".join(strip_lang_tags(bounded_text).strip().split())[:MAX_TEXT_CHARS]
+                vcode = cfg["voice_codes"].get(pid) or VOICE_PROFILES[pid]["default_code"]
+                vkey = hashlib.sha256(f"vbee|{vcode}|{speed:.2f}|{clean_v}".encode("utf-8")).hexdigest()
+                vfile = self.cache_dir / f"{vkey}.mp3"
+                try:
+                    if vfile.stat().st_size > 256:
+                        return vfile.read_bytes(), "audio/mpeg", None
+                except FileNotFoundError:
+                    pass
+                return None, "audio/mpeg", "cache_miss"
             mp3_bytes, err = self._synthesize_vbee(strip_lang_tags(bounded_text), pid, speed, cfg)
             if mp3_bytes:
                 return mp3_bytes, "audio/mpeg", None
@@ -935,21 +947,28 @@ class VbeeTTSService:
                 return None, "audio/wav", "Văn bản đọc không được để trống."
             base_eff = speed * meta["local_speed_mult"]
             if eff_mood == "excited":
-                eff_speed = round(max(1.04, min(1.22, base_eff * 1.12)), 2)
+                # Praise/cheer ALWAYS uses a canonical joyful, lively tempo independent of the slow-question slider
+                # so 100% of users at any slider speed hit the pre-baked praise cache instantaneously!
+                eff_speed = round(max(1.12, min(1.26, 1.18 * meta["local_speed_mult"])), 2)
             elif eff_mood == "gentle":
                 eff_speed = round(max(0.42, min(1.18, base_eff * 0.96)), 2)
             else:
                 eff_speed = round(max(0.42, min(1.30, base_eff)), 2)
-            en_speed = round(max(0.60, min(1.08, speed * 0.92)), 2)
+            en_speed = round(max(0.60, min(1.08, (0.95 if eff_mood == "excited" else speed) * 0.92)), 2)
             has_en = any(lang == "en" for lang, _ in segments)
             seg_sig = "|".join(f"{lg}:{txt}" for lg, txt in segments)
             resolved_en_key = effective_en_model if (has_en and effective_en_model) else "vi"
             cache_key = hashlib.sha256(
-                f"local_v81|{effective_model}|{meta['local_sid']}|{eff_speed:.2f}|{eff_mood}|{resolved_en_key}|{en_speed:.2f}|{seg_sig}".encode("utf-8")
+                f"local_v82|{effective_model}|{meta['local_sid']}|{eff_speed:.2f}|{eff_mood}|{resolved_en_key}|{en_speed:.2f}|{seg_sig}".encode("utf-8")
             ).hexdigest()
             cache_file = self.cache_dir / f"{cache_key}.wav"
-            if cache_file.exists() and cache_file.stat().st_size > 256:
-                return cache_file.read_bytes(), "audio/wav", None
+            try:
+                if cache_file.stat().st_size > 256:
+                    return cache_file.read_bytes(), "audio/wav", None
+            except FileNotFoundError:
+                pass
+            if cache_only:
+                return None, "audio/wav", "cache_miss"
 
             wav_bytes, err = self.local_engine.synthesize_bilingual_wav(
                 segments,
@@ -963,7 +982,7 @@ class VbeeTTSService:
             if err or not wav_bytes:
                 return None, "audio/wav", err or "Không tạo được âm thanh AI."
             try:
-                tmp = cache_file.with_suffix(".tmp")
+                tmp = self.cache_dir / f".{cache_key}.{os.getpid()}.{threading.get_ident()}.tmp"
                 tmp.write_bytes(wav_bytes)
                 os.replace(tmp, cache_file)
                 self._prune_cache_if_needed()

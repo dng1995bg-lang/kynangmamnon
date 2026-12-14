@@ -147,6 +147,7 @@ export class GameSessionRunner {
     if (this.unsubLean) this.unsubLean();
     if (this.unsubStatus) this.unsubStatus();
     if (this.keyHandler) window.removeEventListener('keydown', this.keyHandler);
+    sound.setSpeechStateListener(null);
     sound.stopSpeech();
     // Keep camera stream paused cleanly when leaving game stage
     cameraTilt.stop();
@@ -379,10 +380,19 @@ export class GameSessionRunner {
     });
 
     this.container.querySelector('#btn-speak-prompt').addEventListener('click', () => {
+      sound.unlockFromGesture();
       sound.playTap();
       const round = this.rounds[this.currentIdx];
       if (round) this._speakRoundPrompt(round, true);
     });
+    const speakBtn = this.container.querySelector('#btn-speak-prompt');
+    sound.setSpeechStateListener((st) => {
+      if (!speakBtn || !speakBtn.isConnected) return;
+      speakBtn.classList.toggle('is-speaking', st === 'playing');
+      speakBtn.classList.toggle('is-loading', st === 'loading');
+      speakBtn.textContent = st === 'loading' ? '⏳' : st === 'blocked' ? '🔇' : '🔊';
+    });
+    sound.warmCoreClips();
 
     this.container.querySelector('#btn-hint-prompt').addEventListener('click', () => {
       sound.playTap();
@@ -660,14 +670,18 @@ export class GameSessionRunner {
     this.container.querySelector('#tilt-right-label').textContent = stripLangTags(round.rightChoice.label || '');
 
     // Cô Trang speaks asynchronously — DO NOT block head movement for 8 seconds while narrating!
-    this._speakRoundPrompt(round, false);
+    const roundPromptPromise = this._speakRoundPrompt(round, false);
     const nextRound = this.rounds[this.currentIdx + 1];
     if (nextRound) {
       const nextParts = [nextRound.speakPrompt || nextRound.prompt];
       if (nextRound.leftChoice?.speak && nextRound.rightChoice?.speak) {
         nextParts.push(`Bên trái là ${nextRound.leftChoice.speak}. Bên phải là ${nextRound.rightChoice.speak}.`);
       }
-      sound.prefetch(nextParts, { gentle: false });
+      Promise.resolve(roundPromptPromise).then((played) => {
+        if (played && !this.destroyed && myIntro === this.introSeq && this.phase === 'listening') {
+          sound.prefetch(nextParts, { gentle: false });
+        }
+      });
     }
 
     this._later(() => {
@@ -691,13 +705,13 @@ export class GameSessionRunner {
   _armIdleReminders(round) {
     this._clearIdleTimers();
     const t1 = setTimeout(() => {
-      if (this.destroyed || this.phase !== 'listening') return;
+      if (this.destroyed || this.phase !== 'listening' || sound.isSpeakingOrLoading()) return;
       this._setFeedback(`🌸 ${COACH_LINES.idleFirst}`, 'hint');
       sound.speakScript(COACH_LINES.idleFirst, { gentle: true });
     }, IDLE_FIRST_MS);
 
     const t2 = setTimeout(() => {
-      if (this.destroyed || this.phase !== 'listening') return;
+      if (this.destroyed || this.phase !== 'listening' || sound.isSpeakingOrLoading()) return;
       const hintMsg = round.hint || COACH_LINES.idleSecond;
       this._setFeedback(`💡 ${hintMsg}`, 'hint');
       sound.speakScript([COACH_LINES.idleSecond, hintMsg], { gentle: true });
@@ -723,7 +737,7 @@ export class GameSessionRunner {
       if (oval) oval.className = 'camera-oval-frame no-face';
       this._resetDwellVisuals();
       const now = Date.now();
-      if (this.phase === 'listening' && now - this.lastNoFaceSpeakAt > 8000) {
+      if (this.phase === 'listening' && !sound.isSpeakingOrLoading() && now - this.lastNoFaceSpeakAt > 8000) {
         this.lastNoFaceSpeakAt = now;
         this._setFeedback(`🌸 ${COACH_LINES.noFaceReminder}`, 'hint');
         sound.speakScript(COACH_LINES.noFaceReminder, { gentle: true });
@@ -908,9 +922,10 @@ export class GameSessionRunner {
       sound.playCorrect();
       showAnswerFx(card, true, '✅ Đúng rồi! ⭐');
 
-      const praise = round.correctExplain || randomPraise();
-      this._setFeedback(`🌟 ${praise}`, 'ok');
-      await sound.speakPraise(praise);
+      const explain = round.correctExplain || '';
+      const instantCheer = sound.pickReadyPraise();
+      this._setFeedback(`🌟 ${explain || instantCheer}`, 'ok');
+      await sound.speakPraise(instantCheer);
       if (this.destroyed) return;
 
       this._waitCenterThen(() => {

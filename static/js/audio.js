@@ -19,7 +19,8 @@ const STORAGE_BGM_TRACK = 'vtbn_bgm_track';
 const STORAGE_BGM_VOL = 'vtbn_bgm_vol';
 const STORAGE_VOICE_NAME = 'vtbn_voice_name';
 const STORAGE_PERSONA = 'vtbn_voice_persona';
-const STORAGE_RATE_PREFIX = 'vtbn_rate_v5_';
+const STORAGE_RATE_PREFIX = 'vtbn_rate_v6_';
+const STORAGE_RATE_V5 = 'vtbn_rate_v5_';
 const STORAGE_RATE_LEGACY = 'vtbn_rate_v4_';
 const STORAGE_EN_ACCENT = 'vtbn_en_accent';
 
@@ -378,12 +379,22 @@ class SoundManager {
     this.enAccent = 'gb';
     this.enVoices = { us: null, gb: null };
 
-    // Independent per-voice rates (13 steps, auto-migrated from v4)
+    // Independent per-voice rates (13 steps; upgrade untouched old 0.85 default -> crisp 0.95!)
     this.personaRates = {};
     for (const p of VOICE_PERSONAS) {
-      const raw = localStorage.getItem(`${STORAGE_RATE_PREFIX}${p.id}`) ?? localStorage.getItem(`${STORAGE_RATE_LEGACY}${p.id}`);
-      const num = Number(raw);
-      this.personaRates[p.id] = Number.isFinite(num) && num >= 0.45 && num <= 1.25 ? snapToValidRate(num) : p.defaultRate;
+      const v6 = localStorage.getItem(`${STORAGE_RATE_PREFIX}${p.id}`);
+      if (v6 !== null && v6 !== '') {
+        const num = Number(v6);
+        this.personaRates[p.id] = Number.isFinite(num) && num >= 0.45 && num <= 1.25 ? snapToValidRate(num) : p.defaultRate;
+      } else {
+        const prev = localStorage.getItem(`${STORAGE_RATE_V5}${p.id}`) ?? localStorage.getItem(`${STORAGE_RATE_LEGACY}${p.id}`);
+        const num = Number(prev);
+        // Preserve explicit ultra-slow toddler (<=0.75) or fast (>=1.05) overrides; lift old 0.80-0.90 defaults to crisp 0.95
+        this.personaRates[p.id] =
+          Number.isFinite(num) && ((num >= 0.45 && num <= 0.75) || (num >= 1.05 && num <= 1.25))
+            ? snapToValidRate(num)
+            : p.defaultRate;
+      }
     }
 
     // Web Audio buses (master -> sfxBus + bgmBus + voiceBus)
@@ -420,10 +431,18 @@ class SoundManager {
     this._prefetchActive = 0;
     this._activeFetchCount = 0;
     this._lastTtsMs = 0;
+    this._warmedPersonas = new Set();
+    this._warmingPersonas = new Set();
+    this._pendingAutoplay = null;
+    this._speechUiState = 'idle';
 
     this._initVoices();
     this.refreshVbeeStatus();
     this._bindGlobalTouchUnlock();
+  }
+
+  isSpeakingOrLoading() {
+    return this._speechUiState === 'loading' || this._speechUiState === 'playing' || this._activeFetchCount > 0;
   }
 
   _bindGlobalTouchUnlock() {
@@ -431,10 +450,16 @@ class SoundManager {
     window.__ctkAudioUnlockBound = true;
     const unlock = () => {
       this.unlockFromGesture();
-      if (this.ctx && this.ctx.state === 'running' && this._sharedAudioUnlocked) {
-        window.removeEventListener('pointerdown', unlock, true);
-        window.removeEventListener('touchstart', unlock, true);
-        window.removeEventListener('keydown', unlock, true);
+      if (this._pendingAutoplay) {
+        const pend = this._pendingAutoplay;
+        this._pendingAutoplay = null;
+        if (pend.seq === this._speechSeq) {
+          this._playEntry(pend.entry, pend.seq)
+            .catch(() => false)
+            .finally(() => {
+              if (pend.seq === this._speechSeq && !this._pendingAutoplay) this._emitSpeechState('idle');
+            });
+        }
       }
     };
     window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
@@ -450,6 +475,7 @@ class SoundManager {
     this.personaId = getPersonaById(id).id;
     localStorage.setItem(STORAGE_PERSONA, this.personaId);
     this._refreshBestLocalVoice();
+    this.warmCoreClips(this.personaId);
     return this.getPersona();
   }
 
@@ -558,6 +584,7 @@ class SoundManager {
         }
       }).catch(() => {}).then(() => {
         this._statusPromise = null;
+        if (this.vbeeStatus?.connected) this.warmCoreClips(this.personaId);
         return this.vbeeStatus;
       });
     }
@@ -587,6 +614,7 @@ class SoundManager {
       } catch {}
     }
     this._blobCache.clear();
+    this._warmedPersonas?.clear();
   }
 
   _refreshBestLocalVoice() {
@@ -701,6 +729,7 @@ class SoundManager {
   }
 
   _emitSpeechState(state, detail = '') {
+    this._speechUiState = state;
     if (this._speechStateListener) {
       try {
         this._speechStateListener(state, detail);
@@ -1001,6 +1030,7 @@ class SoundManager {
 
   stopSpeech() {
     this._speechSeq += 1;
+    this._pendingAutoplay = null;
     this._timers.forEach((id) => clearTimeout(id));
     this._timers = [];
     const hadBrowserSpeech = this._activeSpeech > 0;
@@ -1036,16 +1066,23 @@ class SoundManager {
     fullText,
     rate,
     seq,
-    { personaId = this.personaId, preview = false, background = false, mood = 'normal' } = {}
+    { personaId = this.personaId, preview = false, background = false, mood = 'normal', cacheOnly = false } = {}
   ) {
     const snapped = snapToValidRate(rate);
     const accent = this.getEnAccent();
     const effMood = mood === 'excited' || mood === 'gentle' ? mood : 'normal';
-    const cacheKey = `${personaId}|${snapped.toFixed(2)}|${effMood}|${accent}|${fullText}`;
+    const effRate = effMood === 'excited' ? 0.95 : snapped;
+    const cacheKey = `${personaId}|${effRate.toFixed(2)}|${effMood}|${accent}|${fullText}`;
     const cached = this._blobCache.get(cacheKey);
     if (cached) return cached;
     const pending = this._ttsInflight.get(cacheKey);
-    if (pending) return pending.request;
+    if (pending) {
+      if (background || !pending.background) return pending.request;
+      // Foreground speech joining an in-flight background/cache-only request:
+      // reuse it if it succeeds, otherwise fall through to a real foreground fetch!
+      const bgHit = await pending.request;
+      if (bgHit || seq !== this._speechSeq) return bgHit;
+    }
 
     const ctrl = !background && typeof AbortController === 'function' ? new AbortController() : null;
     if (ctrl) this._abortCtrls.add(ctrl);
@@ -1062,11 +1099,12 @@ class SoundManager {
             body: JSON.stringify({
               text: safeSliceTagged(fullText),
               profile: personaId,
-              speed: snapped,
+              speed: effRate,
               accent,
               mood: effMood,
               preview: Boolean(preview),
               prefetch: Boolean(background),
+              cache_only: Boolean(cacheOnly),
             }),
             signal: ctrl?.signal,
           });
@@ -1154,12 +1192,73 @@ class SoundManager {
     return request;
   }
 
-  /** Tải trước tối đa 1 câu kế tiếp trong nền (tự tắt trên máy chủ đám mây chậm để KHÔNG BAO GIỜ chặn câu hỏi chính!). */
+  /** Tải trước 4 câu khen phấn khởi + 2 câu nhắc từ bộ nhớ đệm đĩa máy chủ vào RAM trình duyệt (0% CPU máy chủ -> phát khen chỉ 1ms!). */
+  warmCoreClips(personaId = this.personaId) {
+    if (!this.voiceEnabled || !this.vbeeStatus?.connected) return;
+    const pid = getPersonaById(personaId).id;
+    if (this._warmedPersonas.has(pid) || this._warmingPersonas.has(pid)) return;
+    this._warmingPersonas.add(pid);
+    const accent = this.getEnAccent();
+    const retryRate = snapToValidRate(Math.max(0.50, this.getRateForPersona(pid) - 0.05));
+    const clips = [
+      ...COACH_LINES.praise.slice(0, 4).map((t) => ({ text: t, rate: 0.95, mood: 'excited' })),
+      ...COACH_LINES.gentleRetry.slice(0, 2).map((t) => ({ text: t, rate: retryRate, mood: 'gentle' })),
+    ];
+    // Chạy nền tuần tự bằng cache_only=true -> chỉ lấy file WAV đã tạo sẵn trên đĩa, KHÔNG BAO GIỜ chạm CPU Render!
+    (async () => {
+      let okCount = 0;
+      try {
+        for (const c of clips) {
+          const cleaned = cleanForSpeech(c.text);
+          if (!cleaned) continue;
+          const ck = `${pid}|${c.rate.toFixed(2)}|${c.mood}|${accent}|${cleaned}`;
+          if (this._blobCache.has(ck)) {
+            okCount += 1;
+            continue;
+          }
+          const entry = await this._fetchTtsUrl(cleaned, c.rate, this._speechSeq, {
+            personaId: pid,
+            background: true,
+            mood: c.mood,
+            cacheOnly: true,
+          }).catch(() => null);
+          if (entry) okCount += 1;
+        }
+        // Chỉ đánh dấu đã warmup khi thực sự tải được clip khen (tránh khóa vĩnh viễn sau 401 trước khi đăng nhập!)
+        if (okCount >= 3) this._warmedPersonas.add(pid);
+      } finally {
+        this._warmingPersonas.delete(pid);
+      }
+    })();
+  }
+
+  /** Chọn ngẫu nhiên câu khen phấn khởi ưu tiên câu ĐÃ có sẵn trong RAM trình duyệt (phát tức thì 1ms!). */
+  pickReadyPraise() {
+    const pid = this.personaId;
+    const accent = this.getEnAccent();
+    const ready = COACH_LINES.praise.filter((t) => {
+      const cleaned = cleanForSpeech(t);
+      return this._blobCache.has(`${pid}|0.95|excited|${accent}|${cleaned}`);
+    });
+    return pickCoachLine(ready.length > 0 ? ready : COACH_LINES.praise);
+  }
+
+  /** Chọn câu nhắc thử lại dịu dàng ưu tiên câu ĐÃ có sẵn đúng tốc độ trong RAM trình duyệt (phát tức thì 1ms!). */
+  pickReadyRetry() {
+    const pid = this.personaId;
+    const accent = this.getEnAccent();
+    const rate = this.getEffectiveRate(true);
+    const ready = COACH_LINES.gentleRetry.filter((t) => {
+      const cleaned = cleanForSpeech(t);
+      return this._blobCache.has(`${pid}|${rate.toFixed(2)}|gentle|${accent}|${cleaned}`);
+    });
+    return pickCoachLine(ready.length > 0 ? ready : COACH_LINES.gentleRetry);
+  }
+
+  /** Tải trước duy nhất 1 câu kế tiếp trong lúc máy chủ rảnh (khi bé đang nghe & suy nghĩ câu hiện tại) -> câu sau đọc 1ms! */
   prefetch(textOrParts, { gentle = false, excited = false, mood = null, personaId = null, preview = false } = {}) {
     if (!this.voiceEnabled && !preview) return;
     if (!this.vbeeStatus?.connected && !preview) return;
-    // Nếu máy chủ đám mây tổng hợp chậm (>1.2s/câu), KHÔNG tải trước nền để câu hỏi chính luôn chạy ngay 100% CPU!
-    if (!preview && this._lastTtsMs > 1200) return;
     const rawList = Array.isArray(textOrParts) ? textOrParts : [textOrParts];
     const joined = safeSliceTagged(
       rawList
@@ -1171,21 +1270,18 @@ class SoundManager {
     const pid = personaId ? getPersonaById(personaId).id : this.personaId;
     const baseRate = this.getRateForPersona(pid);
     const effMood = mood || (excited ? 'excited' : gentle ? 'gentle' : 'normal');
-    const rate = effMood === 'gentle' ? snapToValidRate(Math.max(0.50, baseRate - 0.05)) : baseRate;
+    const rate = effMood === 'excited' ? 0.95 : effMood === 'gentle' ? snapToValidRate(Math.max(0.50, baseRate - 0.05)) : baseRate;
     const cacheKey = `${pid}|${rate.toFixed(2)}|${effMood}|${this.getEnAccent()}|${joined}`;
     if (this._blobCache.has(cacheKey) || this._ttsInflight.has(cacheKey)) return;
     if (this._prefetchQueue.some((q) => q.cacheKey === cacheKey)) return;
-    if (this._prefetchQueue.length >= 4) this._prefetchQueue.shift();
+    // Giữ hàng đợi cực gọn (tối đa 2 câu) để luôn ưu tiên câu kế tiếp gần nhất
+    while (this._prefetchQueue.length >= 2) this._prefetchQueue.shift();
     this._prefetchQueue.push({ cacheKey, joined, rate, pid, preview, mood: effMood });
     this._drainPrefetch();
   }
 
   _drainPrefetch() {
     if (this._activeFetchCount > 0 || this._prefetchActive >= 1 || this._prefetchQueue.length === 0) return;
-    if (this._lastTtsMs > 1200) {
-      this._prefetchQueue = this._prefetchQueue.filter((q) => q.preview);
-      if (this._prefetchQueue.length === 0) return;
-    }
     const task = this._prefetchQueue.shift();
     if (!task || this._blobCache.has(task.cacheKey)) {
       this._drainPrefetch();
@@ -1271,16 +1367,8 @@ class SoundManager {
     }
   }
 
-  async _trySpeakViaVbee(fullText, rate, seq, preEntry = null, preview = false, mood = 'normal') {
-    if (seq !== this._speechSeq) return false;
-    const snapped = snapToValidRate(rate);
-    const effMood = mood === 'excited' || mood === 'gentle' ? mood : 'normal';
-    const cacheKey = `${this.personaId}|${snapped.toFixed(2)}|${effMood}|${this.getEnAccent()}|${fullText}`;
-    const instantHit = preEntry || this._blobCache.get(cacheKey);
-    if (!instantHit) this._emitSpeechState('loading');
-    const entry = instantHit || (await this._fetchTtsUrl(fullText, rate, seq, { preview, mood: effMood }));
+  async _playEntry(entry, seq) {
     if (!entry || seq !== this._speechSeq) return false;
-
     // Play server audio through the context resumed by the user's gesture (0ms if pre-decoded).
     if (entry.decoded || entry.buf) {
       const playedWebAudio = await this._playViaWebAudio(entry, seq);
@@ -1297,7 +1385,6 @@ class SoundManager {
       audio.src = audioUrl;
       if ('preservesPitch' in audio) audio.preservesPitch = true;
       if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
-      // Máy chủ AI đã tổng hợp đúng tốc độ yêu cầu — KHÔNG làm chậm thêm lần 2!
       audio.playbackRate = 1.0;
 
       this._audioEl = audio;
@@ -1342,6 +1429,25 @@ class SoundManager {
     return tryHtmlAudio(new Audio());
   }
 
+  async _trySpeakViaVbee(fullText, rate, seq, preEntry = null, preview = false, mood = 'normal') {
+    if (seq !== this._speechSeq) return false;
+    const snapped = snapToValidRate(rate);
+    const effMood = mood === 'excited' || mood === 'gentle' ? mood : 'normal';
+    const effRate = effMood === 'excited' ? 0.95 : snapped;
+    const cacheKey = `${this.personaId}|${effRate.toFixed(2)}|${effMood}|${this.getEnAccent()}|${fullText}`;
+    const instantHit = preEntry || this._blobCache.get(cacheKey);
+    if (!instantHit) this._emitSpeechState('loading');
+    const entry = instantHit || (await this._fetchTtsUrl(fullText, effRate, seq, { preview, mood: effMood }));
+    if (!entry || seq !== this._speechSeq) return false;
+
+    const played = await this._playEntry(entry, seq);
+    if (played || seq !== this._speechSeq) return played;
+    // Trình duyệt tạm chặn autoplay: lưu lại để tự phát ngay khi bé chạm màn hình + giữ trạng thái blocked!
+    this._pendingAutoplay = { entry, seq };
+    this._emitSpeechState('blocked');
+    return false;
+  }
+
   speakScript(
     textOrParts,
     { force = false, gentle = false, excited = false, mood = null, interrupt = true, preview = false, browserOnly = false } = {}
@@ -1376,7 +1482,7 @@ class SoundManager {
     const seq = this._speechSeq;
     const effMood = mood || (excited ? 'excited' : gentle ? 'gentle' : 'normal');
     const rate = effMood === 'excited'
-      ? this.getRateForPersona(this.personaId)
+      ? 0.95
       : this.getEffectiveRate(effMood === 'gentle');
 
     const run = async () => {
@@ -1404,13 +1510,13 @@ class SoundManager {
       return this._speakViaWebSpeech(phrases, rate, effMood === 'gentle', seq);
     };
     return run().then((played) => seq === this._speechSeq ? played : undefined).finally(() => {
-      if (seq === this._speechSeq) this._emitSpeechState('idle');
+      if (seq === this._speechSeq && this._pendingAutoplay?.seq !== seq) this._emitSpeechState('idle');
     });
   }
 
-  /** Khen bé thật nhiệt tình, phấn khởi, vui tươi bằng ĐÚNG giọng AI đã chọn! */
+  /** Khen bé thật nhiệt tình, phấn khởi, vui tươi bằng ĐÚNG giọng AI đã chọn (ưu tiên clip sẵn trong RAM -> 1ms!). */
   speakPraise(text, { interrupt = true, force = false } = {}) {
-    return this.speakScript(text || randomPraise(), { mood: 'excited', gentle: false, interrupt, force });
+    return this.speakScript(text || this.pickReadyPraise(), { mood: 'excited', gentle: false, interrupt, force });
   }
 
   async _speakHybrid(phrases, rate, gentle, seq) {

@@ -1592,6 +1592,7 @@ const SIMPLE_GROUPS = [
 function renderSimpleHub(root) {
   const child = getActiveChild();
   screenTime.setChild(child?.id);
+  sound.warmCoreClips();
   const progressMap = new Map((state.dashboard?.progress || []).map((p) => [p.game_id, p]));
   const certs = state.dashboard?.certificates || [];
   const np = getNowPlaying(child?.id);
@@ -1766,6 +1767,7 @@ function renderHubView(root) {
   }
   const child = getActiveChild();
   screenTime.setChild(child?.id);
+  sound.warmCoreClips();
   const progressMap = new Map((state.dashboard?.progress || []).map((p) => [p.game_id, p]));
   const certs = state.dashboard?.certificates || [];
   const totalDone = ALL_GAMES.filter((g) => (progressMap.get(g.id)?.best_flowers || 0) >= 1).length;

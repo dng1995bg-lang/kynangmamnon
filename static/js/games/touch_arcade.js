@@ -142,8 +142,8 @@ export class TouchArcadeRunner {
       nextFn();
     };
     const started = Date.now();
-    const safety = this._later(go, 2800);
-    Promise.resolve(sound.speakPraise(praiseLine || pickCoachLine(COACH_LINES.praise)))
+    const safety = this._later(go, 4500);
+    Promise.resolve(sound.speakPraise(praiseLine || sound.pickReadyPraise()))
       .catch(() => {})
       .finally(() => {
         clearTimeout(safety);
@@ -175,6 +175,7 @@ export class TouchArcadeRunner {
 
   start() {
     sound.unlockFromGesture();
+    sound.warmCoreClips();
     if (sound.bgmEnabled) sound.startBgm();
     const kind = this.game.kind || 'paint';
     switch (kind) {
@@ -972,7 +973,7 @@ export class TouchArcadeRunner {
         sound.playCorrect();
         confetti.burst(42);
         const item = items[roundIdx];
-        const cheer = pickCoachLine(COACH_LINES.praise);
+        const cheer = sound.pickReadyPraise();
         this._setFeedback(`🌟 ${cheer}`, 'ok');
         this._setScore(roundIdx + 1, items.length);
         this._cheerAndNext(cheer, () => {
@@ -1321,7 +1322,7 @@ export class TouchArcadeRunner {
                 }
                 goalIdx += 1;
                 this._setScore(goalIdx, goals.length);
-                const cheer = pickCoachLine(COACH_LINES.praise);
+                const cheer = sound.pickReadyPraise();
                 this._setFeedback(`🎉 ${cheer}`, 'ok');
                 this._cheerAndNext(cheer, () => {
                   if (goalIdx >= goals.length) {
@@ -1520,7 +1521,7 @@ export class TouchArcadeRunner {
             confetti.burst(40);
             roundIdx += 1;
             this._setScore(roundIdx, goals.length);
-            const cheer = pickCoachLine(COACH_LINES.praise);
+            const cheer = sound.pickReadyPraise();
             this._setFeedback(`🫧 BÙM! Đúng là ${target.label} (${target.sub})!`, 'ok');
             this._cheerAndNext(cheer, () => {
               if (roundIdx >= goals.length) {
@@ -1633,7 +1634,7 @@ export class TouchArcadeRunner {
         if (list) list.innerHTML += `<span class="sort-placed-chip">${renderIconSvg(cur.icon, 36)}</span>`;
         idx += 1;
         this._setScore(idx, cfg.items.length);
-        const cheer = pickCoachLine(COACH_LINES.praise);
+        const cheer = sound.pickReadyPraise();
         this._setFeedback(`🌟 Chuẩn rồi! ${cur.name} đã về đúng chỗ!`, 'ok');
         if (idx >= cfg.items.length) {
           dock.innerHTML = '<div style="font-size:1.5rem;font-weight:900;color:#059669;">🎉 Xếp xong hết rồi!</div>';

@@ -110,6 +110,7 @@ class AppHTTPServer(http.server.ThreadingHTTPServer):
         self.tts = VbeeTTSService(data_dir=BASE_DIR / "data")
         self.auth_limiter = SlidingWindowRateLimiter(max_hits=30, window_sec=60.0)
         self.tts_limiter = SlidingWindowRateLimiter(max_hits=120, window_sec=60.0)
+        self.tts_bg_limiter = SlidingWindowRateLimiter(max_hits=300, window_sec=60.0)
         self.req_semaphore = threading.BoundedSemaphore(MAX_CONCURRENT_REQUESTS)
         super().__init__(server_address, RequestHandlerClass)
 
@@ -926,11 +927,19 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                     return
             elif not is_allowed_preview and not self._require_active(user):
                 return
-            if not self.server.tts_limiter.allow(f"tts:{client_ip}"):
+            is_prefetch = bool(body.get("prefetch"))
+            cache_only = bool(body.get("cache_only"))
+            is_bg = is_prefetch or cache_only
+            limiter = self.server.tts_bg_limiter if is_bg else self.server.tts_limiter
+            if not limiter.allow(f"tts:{'bg:' if is_bg else ''}{client_ip}"):
+                if is_bg:
+                    self.send_response(204)
+                    self._send_security_headers()
+                    self.end_headers()
+                    return
                 self._send_json({"error": "Quá nhiều yêu cầu giọng nói."}, status=429)
                 return
-            is_prefetch = bool(body.get("prefetch"))
-            if is_prefetch and self.server.tts.is_busy():
+            if is_prefetch and not cache_only and self.server.tts.is_busy():
                 # Never let background prefetches queue ahead of active questions/answers!
                 self.send_response(204)
                 self._send_security_headers()
@@ -944,8 +953,13 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
             except Exception:
                 speed = 0.95
             audio_bytes, content_type, terr = self.server.tts.synthesize(
-                text=text, profile_id=profile, speed_rate=speed, en_accent=accent, mood=mood
+                text=text, profile_id=profile, speed_rate=speed, en_accent=accent, mood=mood, cache_only=cache_only
             )
+            if cache_only and terr == "cache_miss":
+                self.send_response(204)
+                self._send_security_headers()
+                self.end_headers()
+                return
             if terr or not audio_bytes:
                 self._send_json({"error": terr or "Không tạo được âm thanh AI."}, status=503)
                 return

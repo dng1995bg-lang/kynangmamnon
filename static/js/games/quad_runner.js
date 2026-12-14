@@ -108,6 +108,7 @@ export class QuadChoiceRunner extends GameSessionRunner {
     };
     window.addEventListener('keydown', this.keyHandler);
     this.startedAt = Date.now();
+    sound.warmCoreClips();
     this._mountQuadScaffold();
     this._startRound();
   }
@@ -150,9 +151,17 @@ export class QuadChoiceRunner extends GameSessionRunner {
       this.onExit();
     });
     this.container.querySelector('#btn-speak-prompt').addEventListener('click', () => {
+      sound.unlockFromGesture();
       sound.playTap();
       const round = this.rounds[this.currentIdx];
       if (round) this._speakRoundPrompt(round, true);
+    });
+    const speakBtn = this.container.querySelector('#btn-speak-prompt');
+    sound.setSpeechStateListener((st) => {
+      if (!speakBtn || !speakBtn.isConnected) return;
+      speakBtn.classList.toggle('is-speaking', st === 'playing');
+      speakBtn.classList.toggle('is-loading', st === 'loading');
+      speakBtn.textContent = st === 'loading' ? '⏳' : st === 'blocked' ? '🔇' : '🔊';
     });
     this.container.querySelector('#btn-hint-prompt').addEventListener('click', () => {
       sound.playTap();
@@ -262,11 +271,16 @@ export class QuadChoiceRunner extends GameSessionRunner {
       if (lbl) lbl.textContent = stripLangTags(options[i].label || '');
     });
 
-    this._speakRoundPrompt(round, false);
-    // Chỉ tải trước duy nhất câu tiếp theo (audio.prefetch tự dừng trên máy chủ chậm để không bao giờ chặn câu hỏi hiện tại)
+    const roundPromptPromise = this._speakRoundPrompt(round, false);
+    // Chỉ tải trước câu kế tiếp khi câu hiện tại đọc xong và bé vẫn đang ở đúng vòng đó (KHÔNG chạy lúc vừa bị lời khen ngắt!)
     const nextRound = this.rounds[this.currentIdx + 1];
     if (nextRound) {
-      sound.prefetch(toTapWording(nextRound.quadSpeakPrompt || nextRound.speakPrompt || nextRound.prompt), { gentle: false });
+      const nextText = toTapWording(nextRound.quadSpeakPrompt || nextRound.speakPrompt || nextRound.prompt);
+      Promise.resolve(roundPromptPromise).then((played) => {
+        if (played && !this.destroyed && myIntro === this.introSeq && this.phase === 'listening') {
+          sound.prefetch(nextText, { gentle: false });
+        }
+      });
     }
 
     const unlockDelay = Number(round.unlockDelayMs) > QUAD_UNLOCK_MS ? Number(round.unlockDelayMs) : QUAD_UNLOCK_MS;
@@ -288,12 +302,12 @@ export class QuadChoiceRunner extends GameSessionRunner {
   _armIdleReminders(round) {
     this._clearIdleTimers();
     const t1 = setTimeout(() => {
-      if (this.destroyed || this.phase !== 'listening') return;
+      if (this.destroyed || this.phase !== 'listening' || sound.isSpeakingOrLoading()) return;
       this._setFeedback(`🌸 ${QUAD_LINES.idleFirst}`, 'hint');
       sound.speakScript(QUAD_LINES.idleFirst, { gentle: true });
     }, QUAD_IDLE_FIRST_MS);
     const t2 = setTimeout(() => {
-      if (this.destroyed || this.phase !== 'listening') return;
+      if (this.destroyed || this.phase !== 'listening' || sound.isSpeakingOrLoading()) return;
       const hintMsg = toTapWording(round.hint || COACH_LINES.idleSecond);
       this._setFeedback(`💡 ${hintMsg}`, 'hint');
       sound.speakScript([COACH_LINES.idleSecond, hintMsg], { gentle: true });
@@ -323,14 +337,16 @@ export class QuadChoiceRunner extends GameSessionRunner {
       card.classList.add('is-correct');
       sound.playCorrect();
       showAnswerFx(card, true, '✅ Đúng rồi! ⭐');
-      const praise = round.correctExplain || randomPraise();
-      this._setFeedback(`🌟 ${praise}`, 'ok');
-      await sound.speakPraise(praise);
+      const explain = round.correctExplain || '';
+      const instantCheer = sound.pickReadyPraise();
+      this._setFeedback(`🌟 ${explain || instantCheer}`, 'ok');
+      // Phát ngay câu khen phấn khởi đã nạp sẵn trong RAM trình duyệt (<5ms — không bao giờ bị trễ!)
+      await sound.speakPraise(instantCheer);
       if (this.destroyed) return;
       this._later(() => {
         this.currentIdx += 1;
         this._startRound();
-      }, 420);
+      }, 320);
       return;
     }
 
@@ -358,16 +374,16 @@ export class QuadChoiceRunner extends GameSessionRunner {
       this._later(() => {
         this.currentIdx += 1;
         this._startRound();
-      }, 900);
+      }, 750);
       return;
     }
 
-    const retryLine = pickCoachLine(QUAD_LINES.retry);
+    const retryLine = sound.pickReadyRetry();
     const hintLine = toTapWording(round.hint || '');
     this._setFeedback(`💛 ${retryLine} ${hintLine}`, 'retry');
     if (typeof round.onHint === 'function') round.onHint(this.container.querySelector('#tilt-question-stage'));
-    // Bé được chọn lại ngay, không phải đợi cô đọc hết gợi ý
-    sound.speakScript(hintLine ? [retryLine, hintLine] : retryLine, { gentle: true });
+    // Phát ngay câu nhắc đã nạp sẵn trong RAM (1ms), hiện gợi ý trên màn hình (bấm 💡 để nghe gợi ý dài)
+    sound.speakScript(retryLine, { gentle: true });
     this._armIdleReminders(round);
   }
 }
