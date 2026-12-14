@@ -122,7 +122,8 @@ export class QuadChoiceRunner extends GameSessionRunner {
           <span class="score-pill-big" id="tilt-score-pill">⭐ 0/${this.rounds.length}</span>
         </div>
 
-        <div class="game-board quad-board">
+        <div class="game-board quad-board" id="quad-board">
+          <div class="audio-sync-veil" aria-live="polite"><span class="audio-sync-pill">🎙️ Cô Trang đang mở câu hỏi...</span></div>
           <div class="teacher-bubble">
             <div class="teacher-avatar">${renderTeacherSvg(54)}</div>
             <div style="flex:1;">
@@ -234,6 +235,18 @@ export class QuadChoiceRunner extends GameSessionRunner {
     this._setFeedback('', 'ok');
 
     const myIntro = ++this.introSeq;
+    const speakText = toTapWording(round.quadSpeakPrompt || round.speakPrompt || round.prompt);
+    const boardEl = this.container.querySelector('#quad-board');
+    let prepState = 'ready';
+    if (speakText && !sound.hasReadySpeech([speakText])) {
+      boardEl?.classList.add('is-audio-syncing');
+      prepState = await sound.prepareSpeech([speakText], { maxWaitMs: 6500 });
+      if (this.destroyed || myIntro !== this.introSeq) {
+        boardEl?.classList.remove('is-audio-syncing');
+        return;
+      }
+    }
+
     const promptEl = this.container.querySelector('#game-prompt-text');
     const stageEl = this.container.querySelector('#tilt-question-stage');
     if (promptEl) promptEl.textContent = stripLangTags(toTapWording(round.quadPrompt || round.prompt));
@@ -271,15 +284,23 @@ export class QuadChoiceRunner extends GameSessionRunner {
       if (lbl) lbl.textContent = stripLangTags(options[i].label || '');
     });
 
-    const roundPromptPromise = this._speakRoundPrompt(round, false);
-    // Chỉ tải trước câu kế tiếp khi câu hiện tại đọc xong và bé vẫn đang ở đúng vòng đó (KHÔNG chạy lúc vừa bị lời khen ngắt!)
+    // Bật bảng câu hỏi và cất giọng Cô Trang TRONG CÙNG 1 KHUNG HÌNH (0ms độ trễ!)
+    boardEl?.classList.remove('is-audio-syncing');
     const nextRound = this.rounds[this.currentIdx + 1];
-    if (nextRound) {
-      const nextText = toTapWording(nextRound.quadSpeakPrompt || nextRound.speakPrompt || nextRound.prompt);
+    const nextText = nextRound ? toTapWording(nextRound.quadSpeakPrompt || nextRound.speakPrompt || nextRound.prompt) : '';
+    let prefetchedNext = false;
+    const triggerNextPrefetch = () => {
+      if (prefetchedNext || !nextText || this.destroyed || myIntro !== this.introSeq) return;
+      prefetchedNext = true;
+      sound.prefetch(nextText, { gentle: false });
+    };
+    if (sound.voiceEnabled && prepState !== 'cancelled') {
+      const roundPromptPromise = this._speakRoundPrompt(round, false, {
+        interrupt: prepState !== 'timeout',
+        onStart: triggerNextPrefetch,
+      });
       Promise.resolve(roundPromptPromise).then((played) => {
-        if (played && !this.destroyed && myIntro === this.introSeq && this.phase === 'listening') {
-          sound.prefetch(nextText, { gentle: false });
-        }
+        if (played && this.phase === 'listening') triggerNextPrefetch();
       });
     }
 
@@ -294,9 +315,9 @@ export class QuadChoiceRunner extends GameSessionRunner {
     }, unlockDelay);
   }
 
-  _speakRoundPrompt(round, force = false) {
+  _speakRoundPrompt(round, force = false, { interrupt = true, onStart = null } = {}) {
     const text = toTapWording(round.quadSpeakPrompt || round.speakPrompt || round.prompt);
-    return sound.speakScript([text], { force, gentle: false, interrupt: true });
+    return sound.speakScript([text], { force, gentle: false, interrupt, onStart });
   }
 
   _armIdleReminders(round) {

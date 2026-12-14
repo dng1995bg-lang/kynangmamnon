@@ -1019,7 +1019,7 @@ function buildVietAbc(game) {
 }
 
 /* =========================================================================
-   8. TEMPLATE: babilala_en (10 English F.E.S games!)
+   8. TEMPLATE: babilala_en (10 Tiếng Anh Bé Vui games!)
    ========================================================================= */
 const EN_PACKS = {
   colors: [
@@ -1139,8 +1139,8 @@ function buildBabilalaEn(game) {
       }))
     );
     return {
-      prompt: `🇬🇧 Babilala English: Chọn "${enLabel(it.en)}" (${it.vi}) nhé!`,
-      speakPrompt: `Học tiếng Anh cùng cô Trang nhé! ${it.vi} tiếng Anh là ${enSay(word)}. Bé nói theo cô nào: ${enSay(word)}! Bé nghiêng đầu chọn đúng ${enSay(word)} nhé!`,
+      prompt: `🇬🇧 Tiếng Anh Bé Vui: Chọn "${enLabel(it.en)}" (${it.vi}) nhé!`,
+      speakPrompt: `${it.vi} tiếng Anh là ${enSay(word)}. Bé hãy chọn ${enSay(word)} nhé!`,
       hint: `${enSay(word)} nghĩa là ${viWord(it.vi)} đó bé yêu!`,
       correctExplain: `${enSay('Very good!')} ${enSay(word)} là ${viWord(it.vi)}! Bé học tiếng Anh siêu quá!`,
       questionHtml: `<div class="garden-arena" style="gap:12px;">

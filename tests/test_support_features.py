@@ -221,8 +221,9 @@ class SupportFeaturesTests(unittest.TestCase):
         self.assertIsNotNone(err_r)
 
     def test_09_tts_cache_only_returns_204_on_miss_and_200_on_hit(self):
+        import secrets
         admin = self._admin()
-        unique_text = "Kiểm tra cache only đặc biệt 987654321."
+        unique_text = f"Kiểm tra cache only ngẫu nhiên {secrets.token_hex(4)}."
         # Uncached phrase with cache_only=True MUST return 204 immediately (zero synthesis CPU)
         st_miss, _ = admin.req(
             "POST",

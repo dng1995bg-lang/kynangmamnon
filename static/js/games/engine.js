@@ -289,6 +289,7 @@ export class GameSessionRunner {
         </div>
 
         <div class="game-board" style="padding:20px 22px;">
+          <div class="audio-sync-veil" aria-live="polite"><span class="audio-sync-pill">🎙️ Cô Trang đang mở câu hỏi...</span></div>
           <div class="teacher-bubble">
             <div class="teacher-avatar">${renderTeacherSvg(54)}</div>
             <div style="flex:1;">
@@ -636,6 +637,18 @@ export class GameSessionRunner {
     this._setFeedback('', 'ok');
 
     const myIntro = ++this.introSeq;
+    const speakText = round.speakPrompt || round.prompt;
+    const boardEl = this.container.querySelector('.game-board');
+    let prepState = 'ready';
+    if (speakText && !sound.hasReadySpeech([speakText])) {
+      boardEl?.classList.add('is-audio-syncing');
+      prepState = await sound.prepareSpeech([speakText], { maxWaitMs: 6500 });
+      if (this.destroyed || myIntro !== this.introSeq) {
+        boardEl?.classList.remove('is-audio-syncing');
+        return;
+      }
+    }
+
     // Render prompt & central visual stage
     const promptEl = this.container.querySelector('#game-prompt-text');
     const stageEl = this.container.querySelector('#tilt-question-stage');
@@ -669,18 +682,23 @@ export class GameSessionRunner {
     this.container.querySelector('#tilt-right-visual').innerHTML = round.rightChoice.visual || '';
     this.container.querySelector('#tilt-right-label').textContent = stripLangTags(round.rightChoice.label || '');
 
-    // Cô Trang speaks asynchronously — DO NOT block head movement for 8 seconds while narrating!
-    const roundPromptPromise = this._speakRoundPrompt(round, false);
+    // Bật bảng câu hỏi và đọc câu hỏi Cô Trang cùng lúc (0ms) + nạp trước câu kế tiếp ngay khi bắt đầu phát
+    boardEl?.classList.remove('is-audio-syncing');
     const nextRound = this.rounds[this.currentIdx + 1];
-    if (nextRound) {
-      const nextParts = [nextRound.speakPrompt || nextRound.prompt];
-      if (nextRound.leftChoice?.speak && nextRound.rightChoice?.speak) {
-        nextParts.push(`Bên trái là ${nextRound.leftChoice.speak}. Bên phải là ${nextRound.rightChoice.speak}.`);
-      }
+    const nextText = nextRound ? nextRound.speakPrompt || nextRound.prompt : '';
+    let prefetchedNext = false;
+    const triggerNextPrefetch = () => {
+      if (prefetchedNext || !nextText || this.destroyed || myIntro !== this.introSeq) return;
+      prefetchedNext = true;
+      sound.prefetch([nextText], { gentle: false });
+    };
+    if (sound.voiceEnabled && prepState !== 'cancelled') {
+      const roundPromptPromise = this._speakRoundPrompt(round, false, {
+        interrupt: prepState !== 'timeout',
+        onStart: triggerNextPrefetch,
+      });
       Promise.resolve(roundPromptPromise).then((played) => {
-        if (played && !this.destroyed && myIntro === this.introSeq && this.phase === 'listening') {
-          sound.prefetch(nextParts, { gentle: false });
-        }
+        if (played && this.phase === 'listening') triggerNextPrefetch();
       });
     }
 
@@ -694,12 +712,12 @@ export class GameSessionRunner {
     }, unlockDelay);
   }
 
-  _speakRoundPrompt(round, force = false) {
+  _speakRoundPrompt(round, force = false, { interrupt = true, onStart = null } = {}) {
     const parts = [round.speakPrompt || round.prompt];
-    if (round.leftChoice?.speak && round.rightChoice?.speak) {
+    if (force && round.leftChoice?.speak && round.rightChoice?.speak) {
       parts.push(`Bên trái là ${round.leftChoice.speak}. Bên phải là ${round.rightChoice.speak}.`);
     }
-    return sound.speakScript(parts, { force, gentle: false, interrupt: true });
+    return sound.speakScript(parts, { force, gentle: false, interrupt, onStart });
   }
 
   _armIdleReminders(round) {

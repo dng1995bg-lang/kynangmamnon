@@ -20,7 +20,7 @@
       "badge": "🌱 Trung bình",
       "color": "#2E9BFF",
       "bg": "#EAF5FF",
-      "desc": "Số & lượng 1–5, tách gộp cơ bản, so sánh kích thước, thế giới xung quanh, cảm xúc & Babilala từ vựng."
+      "desc": "Số & lượng 1–5, tách gộp cơ bản, so sánh kích thước, thế giới xung quanh, cảm xúc & Tiếng Anh từ vựng."
     },
     {
       "id": 3,
@@ -70,7 +70,7 @@
       "theme": "melon",
       "featured": true,
       "touchWorld": true,
-      "desc": "16 trò chơi cảm ứng mượt mà cho iPad & điện thoại (cảm hứng Khan Kids, Monkey Junior, Babilala, Bé Học Chữ): Vẽ tự do, Tập tô nét, Chọn xe & Lái xe, Đập bong bóng, Kéo thả phân loại và Đàn cầu vồng!",
+      "desc": "16 trò chơi cảm ứng mượt mà cho iPad & điện thoại (cảm hứng Khan Kids, Monkey Junior, Bé Học Chữ): Vẽ tự do, Tập tô nét, Chọn xe & Lái xe, Đập bong bóng, Kéo thả phân loại và Đàn cầu vồng!",
       "domain": "moet_physical"
     },
     {
@@ -141,7 +141,7 @@
     },
     {
       "id": "english_babilala",
-      "title": "Tiếng Anh Vui (Chuẩn Babilala)",
+      "title": "Tiếng Anh Vui (Song Ngữ Anh–Việt)",
       "subtitle": "Colors, Animals, Fruits, Family, Actions",
       "ageTag": "2–5 tuổi",
       "color": "#0EA5E9",
@@ -2375,7 +2375,7 @@
       "id": "en-colors",
       "topicId": "english_babilala",
       "title": "English Colors (Màu Sắc)",
-      "shortDesc": "Red, Blue, Yellow, Green, Pink — học màu tiếng Anh chuẩn Babilala!",
+      "shortDesc": "Red, Blue, Yellow, Green, Pink — học màu tiếng Anh chuẩn phát âm Anh–Anh!",
       "skillTag": "EN Colors",
       "stage": 1,
       "minAge": 2,
@@ -3086,7 +3086,7 @@
     {
       "id": "touch-bubble-numbers",
       "topicId": "touch_arcade",
-      "title": "Babilala: Đập Bong Bóng Số Đếm 1–10",
+      "title": "Bé Vui: Đập Bong Bóng Số Đếm 1–10",
       "shortDesc": "Bong bóng số rực rỡ bay lên bầu trời, bé chạm đập đúng chữ số mục tiêu!",
       "skillTag": "Phản xạ số 1–10",
       "stage": 1,

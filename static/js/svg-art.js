@@ -404,7 +404,7 @@ export function renderIconSvg(key, size = 56) {
       <circle cx="26" cy="30.5" r="3.2" fill="#38BDF8"/><circle cx="38" cy="30.5" r="3.2" fill="#38BDF8"/>
       <path d="M25 44 H39" stroke="#FDE047" stroke-width="3" stroke-linecap="round"/>`,
 
-    // ---- Extra Preschool & Babilala Props ----
+    // ---- Extra Preschool & English Props ----
     star: `
       <polygon points="32,6 39,22 57,24 44,36 47,54 32,45 17,54 20,36 7,24 25,22" fill="#FFD43B" stroke="#E09B00" stroke-width="2.8" stroke-linejoin="round"/>
       <circle cx="26" cy="30" r="2.2" fill="#5A3900"/><circle cx="38" cy="30" r="2.2" fill="#5A3900"/>

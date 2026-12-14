@@ -730,6 +730,7 @@ export class InteractiveProRunner {
       } catch {}
     });
     this._cleanups = [];
+    sound.setSpeechStateListener(null);
     sound.stopSpeech();
   }
 
@@ -762,6 +763,7 @@ export class InteractiveProRunner {
         </div>
 
         <div class="game-board touch-board">
+          <div class="audio-sync-veil" aria-live="polite"><span class="audio-sync-pill">🎙️ Cô Trang đang mở câu hỏi...</span></div>
           <div class="prompt-bar touch-prompt-bar">
             <div class="prompt-mascot">${renderTeacherSvg(54)}</div>
             <div class="prompt-text" id="pro-prompt-text">Chào ${escapeHtml(this.child.name)}! Mình cùng chơi nhé!</div>
@@ -784,17 +786,41 @@ export class InteractiveProRunner {
       this.destroy();
       this.onExit();
     });
-    this._on(this.container.querySelector('#pro-replay-voice'), 'click', () => {
+    const replayBtn = this.container.querySelector('#pro-replay-voice');
+    this._on(replayBtn, 'click', () => {
       sound.unlockFromGesture();
       if (this._currentSpeak) sound.speakScript(this._currentSpeak, { force: true, gentle: false });
+    });
+    sound.setSpeechStateListener((st) => {
+      if (!replayBtn || !replayBtn.isConnected) return;
+      replayBtn.classList.toggle('is-speaking', st === 'playing');
+      replayBtn.classList.toggle('is-loading', st === 'loading');
+      replayBtn.textContent = st === 'loading' ? '⏳' : st === 'blocked' ? '🔇' : '🔊';
     });
   }
 
   _setPrompt(text, speak = text) {
     this._currentSpeak = speak;
+    const mySeq = (this._promptSyncSeq = (this._promptSyncSeq || 0) + 1);
     const el = this.container.querySelector('#pro-prompt-text');
+    const board = this.container.querySelector('.touch-board');
     if (el) el.textContent = stripLangTags(text);
-    if (speak) sound.speakScript(speak, { gentle: false, interrupt: true });
+    if (!speak) {
+      board?.classList.remove('is-audio-syncing');
+      return;
+    }
+    if (sound.hasReadySpeech(speak)) {
+      board?.classList.remove('is-audio-syncing');
+      sound.speakScript(speak, { gentle: false, interrupt: true });
+      return;
+    }
+    board?.classList.add('is-audio-syncing');
+    sound.prepareSpeech(speak, { maxWaitMs: 6000 }).then((prepState) => {
+      if (this.destroyed || mySeq !== this._promptSyncSeq) return;
+      board?.classList.remove('is-audio-syncing');
+      if (prepState === 'cancelled') return;
+      sound.speakScript(speak, { gentle: false, interrupt: prepState !== 'timeout' });
+    });
   }
 
   /** Khen bé thật phấn khởi rồi mới chuyển câu để không bao giờ bị mất câu hỏi tiếp theo! */

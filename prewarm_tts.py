@@ -64,15 +64,22 @@ def main() -> None:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 
     all_quad = manifest.get("all_quad_questions") or []
+    english_all = manifest.get("english_bilingual_questions") or []
+    cam_extra = manifest.get("camera_extra_questions") or []
     top_r1 = manifest.get("top_round1_questions") or []
     touch_prompts = manifest.get("touch_prompts") or []
 
     t0 = time.monotonic()
     count = 0
     failed = 0
+    seen = set()
 
     def warm(text: str, pid: str, speed: float, mood: str) -> None:
         nonlocal count, failed
+        k = (pid, round(speed, 2), mood, text)
+        if not text or k in seen:
+            return
+        seen.add(k)
         data, _, err = svc.synthesize(text, profile_id=pid, speed_rate=speed, mood=mood)
         if err or not data:
             failed += 1
@@ -89,7 +96,11 @@ def main() -> None:
             warm(line, pid, 0.90, "gentle")
         for w in WORLD_NAMES:
             warm(w, pid, 0.90, "gentle")
-        q_list = (all_quad + touch_prompts[:40]) if pid == "ngoc_huyen" else top_r1[:10]
+        if pid == "ngoc_huyen":
+            q_list = list(all_quad) + list(cam_extra) + list(touch_prompts)
+        else:
+            # Pre-bake ALL 61 bilingual English prompts + top 20 Round-1 questions for every voice
+            q_list = list(english_all) + list(top_r1[:20])
         for q in q_list:
             warm(q, pid, 0.95, "normal")
 

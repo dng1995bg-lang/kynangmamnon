@@ -110,9 +110,28 @@ class FrontendSpeechTests(unittest.TestCase):
     def test_babilala_and_bubble_use_english_tags(self):
         wp = (ROOT / "static/js/games/world_pack.js").read_text(encoding="utf-8")
         self.assertIn("tiếng Anh là ${enSay(word)}", wp)
+        self.assertNotIn("Babilala English", wp)
         ta = (ROOT / "static/js/games/touch_arcade.js").read_text(encoding="utf-8")
         self.assertIn("enSay('apple')", ta)
         self.assertNotIn("tiếng Anh là Apple", ta)
+
+    def test_no_visible_babilala_trademark_in_catalog(self):
+        cat = json.loads((ROOT / "static/data/games_catalog.json").read_text(encoding="utf-8"))
+        found = []
+        def walk(obj, path=""):
+            if isinstance(obj, str):
+                if "babilala" in obj.lower() or "balilala" in obj.lower():
+                    found.append((path, obj))
+            elif isinstance(obj, list):
+                for i, item in enumerate(obj):
+                    walk(item, f"{path}[{i}]")
+            elif isinstance(obj, dict):
+                for k, v in obj.items():
+                    if k in ("id", "topicId", "template"):
+                        continue
+                    walk(v, f"{path}.{k}")
+        walk(cat)
+        self.assertEqual(found, [], f"Visible Babilala strings remain: {found}")
 
 
 if __name__ == "__main__":

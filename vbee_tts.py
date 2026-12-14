@@ -529,6 +529,7 @@ class LocalNeuralVietnameseTTS:
         self.espeak_dir = self.models_dir / "espeak-ng-data"
         self._lock = threading.RLock()
         self._engines: Dict[str, Any] = {}
+        self._en_seg_cache: Dict[Tuple[str, float, str], Tuple[List[float], int]] = {}
         self._busy_count = 0
         self._init_error: Optional[str] = None
         self.low_mem = os.environ.get("LOW_MEM_TTS", "0") == "1"
@@ -657,26 +658,45 @@ class LocalNeuralVietnameseTTS:
             return self.synthesize_wav(segments[0][1], sid=vi_sid, speed=vi_speed, model_key=vi_model, mood=mood)
 
         rendered: Dict[int, Tuple[str, List[float], int]] = {}
+        local_vi_cache: Dict[str, Tuple[List[float], int]] = {}
         # Hold _lock across BOTH VI and EN segment batches so concurrent requests never thrash LOW_MEM_TTS
         with self._lock:
             for idx, (lang, seg_text) in enumerate(segments):
                 if lang == "vi" or not en_model:
-                    samples, sr, err = self.synthesize_samples(
-                        seg_text, sid=vi_sid, speed=vi_speed, model_key=vi_model, prenormalized=True
-                    )
-                    if err or not samples:
-                        return None, err or "Không tạo được sóng âm tiếng Việt."
-                    rendered[idx] = ("vi", samples, sr)
-
-            if en_model:
-                for idx, (lang, seg_text) in enumerate(segments):
-                    if lang == "en":
+                    cached_vi = local_vi_cache.get(seg_text)
+                    if cached_vi is not None:
+                        samples, sr = cached_vi
+                    else:
                         samples, sr, err = self.synthesize_samples(
-                            seg_text, sid=0, speed=en_speed, model_key=en_model, prenormalized=True
+                            seg_text, sid=vi_sid, speed=vi_speed, model_key=vi_model, prenormalized=True
                         )
                         if err or not samples:
-                            return None, err or "Không tạo được sóng âm tiếng Anh."
-                        rendered[idx] = ("en", samples, sr)
+                            return None, err or "Không tạo được sóng âm tiếng Việt."
+                        local_vi_cache[seg_text] = (samples, sr)
+                    rendered[idx] = ("vi", list(samples), sr)
+
+            if en_model:
+                en_speed_key = round(float(en_speed), 2)
+                for idx, (lang, seg_text) in enumerate(segments):
+                    if lang == "en":
+                        en_ck = (en_model, en_speed_key, seg_text)
+                        cached_en = self._en_seg_cache.get(en_ck)
+                        if cached_en is not None:
+                            # Refresh LRU order
+                            self._en_seg_cache.pop(en_ck, None)
+                            self._en_seg_cache[en_ck] = cached_en
+                            samples, sr = cached_en
+                        else:
+                            samples, sr, err = self.synthesize_samples(
+                                seg_text, sid=0, speed=en_speed, model_key=en_model, prenormalized=True
+                            )
+                            if err or not samples:
+                                return None, err or "Không tạo được sóng âm tiếng Anh."
+                            if len(seg_text) <= 48:
+                                while len(self._en_seg_cache) >= 128:
+                                    self._en_seg_cache.pop(next(iter(self._en_seg_cache)), None)
+                                self._en_seg_cache[en_ck] = (samples, sr)
+                        rendered[idx] = ("en", list(samples), sr)
 
         target_sr = 22050
         vi_rms_list: List[float] = []

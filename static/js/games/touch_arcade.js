@@ -1,6 +1,6 @@
 /**
  * Cô Trang Kids v5 — iPad & Touch-First Preschool Arcade Engine
- * Inspired by Khan Academy Kids, Monkey Junior, Babilala & Bé Học Chữ.
+ * Inspired by early-childhood interactive learning apps (Cô Trang Kids).
  *
  * 6 Interactive Touch Mechanics (`kind`):
  *  - paint  : Free Drawing & Coloring Canvas with 2026 Heroes / Shapes + PNG save
@@ -67,6 +67,7 @@ export class TouchArcadeRunner {
       } catch {}
     });
     this._cleanups = [];
+    sound.setSpeechStateListener(null);
     sound.stopSpeech();
   }
 
@@ -98,6 +99,7 @@ export class TouchArcadeRunner {
         </div>
 
         <div class="game-board touch-board">
+          <div class="audio-sync-veil" aria-live="polite"><span class="audio-sync-pill">🎙️ Cô Trang đang mở câu hỏi...</span></div>
           <div class="prompt-bar touch-prompt-bar">
             <div class="prompt-mascot">${renderTeacherSvg(54)}</div>
             <div class="prompt-text" id="touch-prompt-text">Chào ${escapeHtml(this.child.name)}! Mình cùng chơi nhé!</div>
@@ -120,17 +122,41 @@ export class TouchArcadeRunner {
       this.destroy();
       this.onExit();
     });
-    this._on(this.container.querySelector('#touch-replay-voice'), 'click', () => {
+    const replayBtn = this.container.querySelector('#touch-replay-voice');
+    this._on(replayBtn, 'click', () => {
       sound.unlockFromGesture();
       if (this._currentSpeak) sound.speakScript(this._currentSpeak, { force: true, gentle: false });
+    });
+    sound.setSpeechStateListener((st) => {
+      if (!replayBtn || !replayBtn.isConnected) return;
+      replayBtn.classList.toggle('is-speaking', st === 'playing');
+      replayBtn.classList.toggle('is-loading', st === 'loading');
+      replayBtn.textContent = st === 'loading' ? '⏳' : st === 'blocked' ? '🔇' : '🔊';
     });
   }
 
   _setPrompt(text, speak = text) {
     this._currentSpeak = speak;
+    const mySeq = (this._promptSyncSeq = (this._promptSyncSeq || 0) + 1);
     const el = this.container.querySelector('#touch-prompt-text');
+    const board = this.container.querySelector('.touch-board');
     if (el) el.textContent = stripLangTags(text);
-    if (speak) sound.speakScript(speak, { gentle: false, interrupt: true });
+    if (!speak) {
+      board?.classList.remove('is-audio-syncing');
+      return;
+    }
+    if (sound.hasReadySpeech(speak)) {
+      board?.classList.remove('is-audio-syncing');
+      sound.speakScript(speak, { gentle: false, interrupt: true });
+      return;
+    }
+    board?.classList.add('is-audio-syncing');
+    sound.prepareSpeech(speak, { maxWaitMs: 6000 }).then((prepState) => {
+      if (this.destroyed || mySeq !== this._promptSyncSeq) return;
+      board?.classList.remove('is-audio-syncing');
+      if (prepState === 'cancelled') return;
+      sound.speakScript(speak, { gentle: false, interrupt: prepState !== 'timeout' });
+    });
   }
 
   /** Khen bé thật phấn khởi, đợi đọc xong lời khen (tối đa 2.6s) rồi mới chuyển câu để KHÔNG cắt ngang câu hỏi mới! */
@@ -1434,7 +1460,7 @@ export class TouchArcadeRunner {
   }
 
   /* =====================================================================
-     4. FLOATING BUBBLE POP (Monkey Junior English / Bé Học Chữ / Babilala)
+     4. FLOATING BUBBLE POP (Tiếng Anh Bé Vui / Bé Học Chữ)
      ===================================================================== */
   _mountBubble() {
     const pack = (this.game.params || {}).pack || 'en_monkey';

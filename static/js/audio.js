@@ -1031,6 +1031,7 @@ class SoundManager {
   stopSpeech() {
     this._speechSeq += 1;
     this._pendingAutoplay = null;
+    this._onSpeechStart = null;
     this._timers.forEach((id) => clearTimeout(id));
     this._timers = [];
     const hadBrowserSpeech = this._activeSpeech > 0;
@@ -1079,9 +1080,11 @@ class SoundManager {
     if (pending) {
       if (background || !pending.background) return pending.request;
       // Foreground speech joining an in-flight background/cache-only request:
-      // reuse it if it succeeds, otherwise fall through to a real foreground fetch!
+      // reuse it if it succeeds, otherwise fall through to a single foreground fetch!
       const bgHit = await pending.request;
       if (bgHit || seq !== this._speechSeq) return bgHit;
+      const retryPending = this._ttsInflight.get(cacheKey);
+      if (retryPending && !retryPending.background) return retryPending.request;
     }
 
     const ctrl = !background && typeof AbortController === 'function' ? new AbortController() : null;
@@ -1144,16 +1147,7 @@ class SoundManager {
         } catch {}
         if (!buf && !url) return null;
         const entry = { buf, url, decoded: null, decodedRate: 0 };
-        if (this._blobCache.size >= 140) {
-          const oldestKey = this._blobCache.keys().next().value;
-          try {
-            const old = this._blobCache.get(oldestKey);
-            if (old?.url) URL.revokeObjectURL(old.url);
-          } catch {}
-          this._blobCache.delete(oldestKey);
-        }
-        this._blobCache.set(cacheKey, entry);
-        // Giải mã sẵn trong nền nếu AudioContext đã sẵn sàng -> phát cảm ứng gần như 0ms!
+        // Giải mã sẵn AudioBuffer TRƯỚC khi đưa vào _blobCache -> hasReadySpeech() chỉ trả true khi đã sẵn phát 0ms!
         if (buf && this.ctx && this.ctx.state !== 'closed' && typeof this.ctx.decodeAudioData === 'function') {
           try {
             const c = this.ctx;
@@ -1167,6 +1161,19 @@ class SoundManager {
             }
           } catch {}
         }
+        const prevEntry = this._blobCache.get(cacheKey);
+        if (prevEntry?.url && prevEntry.url !== entry.url) {
+          try { URL.revokeObjectURL(prevEntry.url); } catch {}
+        }
+        if (!prevEntry && this._blobCache.size >= 140) {
+          const oldestKey = this._blobCache.keys().next().value;
+          try {
+            const old = this._blobCache.get(oldestKey);
+            if (old?.url) URL.revokeObjectURL(old.url);
+          } catch {}
+          this._blobCache.delete(oldestKey);
+        }
+        this._blobCache.set(cacheKey, entry);
         return entry;
       } catch {
         return null;
@@ -1255,28 +1262,97 @@ class SoundManager {
     return pickCoachLine(ready.length > 0 ? ready : COACH_LINES.gentleRetry);
   }
 
+  /** Chuẩn hóa nội dung và khóa cache đồng nhất giữa hasReadySpeech / prepareSpeech / prefetch / speakScript. */
+  _resolveSpeechMeta(textOrParts, { gentle = false, excited = false, mood = null, personaId = null } = {}) {
+    const rawList = Array.isArray(textOrParts) ? textOrParts : [textOrParts];
+    const phrases = [];
+    for (const item of rawList) {
+      const cleaned = cleanForSpeech(item);
+      if (!cleaned) continue;
+      const saved = [];
+      const masked = cleaned.replace(/\[\[en\]\][\s\S]*?\[\[\/en\]\]/gi, (m) => {
+        saved.push(m);
+        return `\uE010${saved.length - 1}\uE011`;
+      });
+      const segs = masked
+        .replace(/([.!?…])\s+|(,)\s+(?=.{18,})/g, '$1$2\uE012')
+        .split('\uE012')
+        .map((s) => s.replace(/\uE010(\d+)\uE011/g, (_, i) => saved[Number(i)] || '').trim())
+        .filter(Boolean);
+      phrases.push(...segs);
+    }
+    const joined = safeSliceTagged(phrases.join(' '));
+    const pid = personaId ? getPersonaById(personaId).id : this.personaId;
+    const baseRate = this.getRateForPersona(pid);
+    const effMood = mood || (excited ? 'excited' : gentle ? 'gentle' : 'normal');
+    const rate = effMood === 'excited'
+      ? 0.95
+      : effMood === 'gentle'
+        ? snapToValidRate(Math.max(0.50, baseRate - 0.05))
+        : baseRate;
+    const cacheKey = `${pid}|${rate.toFixed(2)}|${effMood}|${this.getEnAccent()}|${joined}`;
+    return { phrases, joined, pid, rate, effMood, cacheKey };
+  }
+
+  /** Kiểm tra câu thoại đã có sẵn trong RAM trình duyệt hay chưa (nếu có -> hiện bảng và phát ngay 0ms!). */
+  hasReadySpeech(textOrParts, opts = {}) {
+    if (!this.voiceEnabled) return true;
+    if (this._vbeeStatusKnown && !this.vbeeStatus?.connected) return true;
+    const meta = this._resolveSpeechMeta(textOrParts, opts);
+    if (!meta.joined) return true;
+    return this._blobCache.has(meta.cacheKey);
+  }
+
+  /**
+   * Nạp và giải mã sẵn AudioBuffer vào RAM trước khi bật bảng câu hỏi -> xuất hiện bảng là Cô Trang đọc NGAY (0ms)!
+   * Trả về: 'ready' (đã sẵn trong RAM), 'timeout' (vẫn đang tải tiếp không hủy), hoặc 'cancelled' (đã bị ngắt/thoát).
+   */
+  async prepareSpeech(textOrParts, { gentle = false, excited = false, mood = null, maxWaitMs = 6500 } = {}) {
+    if (!this.voiceEnabled) return 'ready';
+    const entrySeq = this._speechSeq;
+    if (!this._vbeeStatusKnown && this._statusPromise) {
+      await withTimeout(this._statusPromise, 2500);
+    }
+    if (entrySeq !== this._speechSeq || !this.voiceEnabled) return 'cancelled';
+    if (!this.vbeeStatus?.connected) return 'ready';
+    const meta = this._resolveSpeechMeta(textOrParts, { gentle, excited, mood });
+    if (!meta.joined) return 'ready';
+    const hasEn = meta.phrases.some((ph) => /\[\[en\]\]/i.test(ph));
+    if (hasEn && !this.vbeeStatus?.en_available && this.getEnVoice()) return 'ready';
+    if (this._blobCache.has(meta.cacheKey)) return 'ready';
+    this._prefetchQueue = [];
+    this.stopSpeech();
+    const seq = this._speechSeq;
+    this._emitSpeechState('loading');
+    const fetchP = this._fetchTtsUrl(meta.joined, meta.rate, seq, {
+      personaId: meta.pid,
+      background: false,
+      mood: meta.effMood,
+    });
+    const res = await withTimeout(fetchP, maxWaitMs);
+    if (seq !== this._speechSeq) return 'cancelled';
+    if (res && this._blobCache.has(meta.cacheKey)) return 'ready';
+    return res === undefined ? 'timeout' : 'ready';
+  }
+
   /** Tải trước duy nhất 1 câu kế tiếp trong lúc máy chủ rảnh (khi bé đang nghe & suy nghĩ câu hiện tại) -> câu sau đọc 1ms! */
   prefetch(textOrParts, { gentle = false, excited = false, mood = null, personaId = null, preview = false } = {}) {
     if (!this.voiceEnabled && !preview) return;
     if (!this.vbeeStatus?.connected && !preview) return;
-    const rawList = Array.isArray(textOrParts) ? textOrParts : [textOrParts];
-    const joined = safeSliceTagged(
-      rawList
-        .map((item) => cleanForSpeech(item))
-        .filter(Boolean)
-        .join(' ')
-    );
-    if (!joined) return;
-    const pid = personaId ? getPersonaById(personaId).id : this.personaId;
-    const baseRate = this.getRateForPersona(pid);
-    const effMood = mood || (excited ? 'excited' : gentle ? 'gentle' : 'normal');
-    const rate = effMood === 'excited' ? 0.95 : effMood === 'gentle' ? snapToValidRate(Math.max(0.50, baseRate - 0.05)) : baseRate;
-    const cacheKey = `${pid}|${rate.toFixed(2)}|${effMood}|${this.getEnAccent()}|${joined}`;
-    if (this._blobCache.has(cacheKey) || this._ttsInflight.has(cacheKey)) return;
-    if (this._prefetchQueue.some((q) => q.cacheKey === cacheKey)) return;
+    const meta = this._resolveSpeechMeta(textOrParts, { gentle, excited, mood, personaId });
+    if (!meta.joined) return;
+    if (this._blobCache.has(meta.cacheKey) || this._ttsInflight.has(meta.cacheKey)) return;
+    if (this._prefetchQueue.some((q) => q.cacheKey === meta.cacheKey)) return;
     // Giữ hàng đợi cực gọn (tối đa 2 câu) để luôn ưu tiên câu kế tiếp gần nhất
     while (this._prefetchQueue.length >= 2) this._prefetchQueue.shift();
-    this._prefetchQueue.push({ cacheKey, joined, rate, pid, preview, mood: effMood });
+    this._prefetchQueue.push({
+      cacheKey: meta.cacheKey,
+      joined: meta.joined,
+      rate: meta.rate,
+      pid: meta.pid,
+      preview,
+      mood: meta.effMood,
+    });
     this._drainPrefetch();
   }
 
@@ -1358,6 +1434,7 @@ class SoundManager {
           this._duckBgm(true);
           guardTimer = this._later(() => done(ctx.currentTime >= endTime - 0.05), Math.ceil(decoded.duration * 1000) + 1200);
           this._emitSpeechState('playing');
+          try { this._onSpeechStart?.(seq); } catch {}
         } catch {
           done(false);
         }
@@ -1413,6 +1490,7 @@ class SoundManager {
         guardTimer = this._later(() => done(audio.ended), wait);
         this._duckBgm(true);
         this._emitSpeechState('playing');
+        try { this._onSpeechStart?.(seq); } catch {}
       };
       guardTimer = this._later(() => done(false), 3500);
       try {
@@ -1450,28 +1528,12 @@ class SoundManager {
 
   speakScript(
     textOrParts,
-    { force = false, gentle = false, excited = false, mood = null, interrupt = true, preview = false, browserOnly = false } = {}
+    { force = false, gentle = false, excited = false, mood = null, interrupt = true, preview = false, browserOnly = false, onStart = null } = {}
   ) {
     if (!this.voiceEnabled && !force) return Promise.resolve();
 
-    const rawList = Array.isArray(textOrParts) ? textOrParts : [textOrParts];
-    const phrases = [];
-    for (const item of rawList) {
-      const cleaned = cleanForSpeech(item);
-      if (!cleaned) continue;
-      // Giữ nguyên đoạn [[en]]...[[/en]] khi tách câu để từ tiếng Anh không bị cắt đôi
-      const saved = [];
-      const masked = cleaned.replace(/\[\[en\]\][\s\S]*?\[\[\/en\]\]/gi, (m) => {
-        saved.push(m);
-        return `\uE010${saved.length - 1}\uE011`;
-      });
-      const segs = masked
-        .replace(/([.!?…])\s+|(,)\s+(?=.{18,})/g, '$1$2\uE012')
-        .split('\uE012')
-        .map((s) => s.replace(/\uE010(\d+)\uE011/g, (_, i) => saved[Number(i)] || '').trim())
-        .filter(Boolean);
-      phrases.push(...segs);
-    }
+    const meta = this._resolveSpeechMeta(textOrParts, { gentle, excited, mood });
+    const phrases = meta.phrases;
     if (phrases.length === 0) return Promise.resolve();
 
     // Hủy hàng đợi prefetch nền để lời thoại chính chạy ngay lập tức
@@ -1480,10 +1542,17 @@ class SoundManager {
       this.stopSpeech();
     }
     const seq = this._speechSeq;
-    const effMood = mood || (excited ? 'excited' : gentle ? 'gentle' : 'normal');
-    const rate = effMood === 'excited'
-      ? 0.95
-      : this.getEffectiveRate(effMood === 'gentle');
+    const effMood = meta.effMood;
+    const rate = meta.rate;
+    let startFired = false;
+    this._onSpeechStart = typeof onStart === 'function'
+      ? (s) => {
+          if (!startFired && s === seq && s === this._speechSeq) {
+            startFired = true;
+            onStart();
+          }
+        }
+      : null;
 
     const run = async () => {
       if (browserOnly) return this._speakViaWebSpeech(phrases, rate, effMood === 'gentle', seq);
@@ -1501,8 +1570,7 @@ class SoundManager {
         return this._speakHybrid(phrases, rate, effMood === 'gentle', seq);
       }
       if (canPlayAudio && tryServer) {
-        const joined = safeSliceTagged(phrases.join(' '));
-        const played = await this._trySpeakViaVbee(joined, rate, seq, null, preview, effMood);
+        const played = await this._trySpeakViaVbee(meta.joined, rate, seq, null, preview, effMood);
         if (played || seq !== this._speechSeq) return played;
         // Máy chủ 6 giọng AI đang bật -> KHÔNG tự ý nhảy sang giọng trình duyệt sai giọng đã chọn!
         if (this.vbeeStatus?.connected) return false;
@@ -1510,7 +1578,10 @@ class SoundManager {
       return this._speakViaWebSpeech(phrases, rate, effMood === 'gentle', seq);
     };
     return run().then((played) => seq === this._speechSeq ? played : undefined).finally(() => {
-      if (seq === this._speechSeq && this._pendingAutoplay?.seq !== seq) this._emitSpeechState('idle');
+      if (seq === this._speechSeq) {
+        this._onSpeechStart = null;
+        if (this._pendingAutoplay?.seq !== seq) this._emitSpeechState('idle');
+      }
     });
   }
 
