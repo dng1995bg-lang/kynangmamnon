@@ -2680,3 +2680,669 @@
 }
 .fun-drum-ico { font-size: 2.8rem; line-height: 1; }
 .fun-drum-sub { font-weight: 900; font-size: 0.96rem; color: #0F172A; }
+
+
+/* ==================== POK POK MONTESSORI PLAYROOM (v11.0) ==================== */
+.pok-arena {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.pok-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 18px 16px 20px;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08), inset 0 2px 0 rgba(255, 255, 255, 0.7);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  min-height: 360px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pok-stage.is-dark,
+.pok-stage.is-night {
+  color: #F8FAFC;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.pok-step-dots {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 2;
+}
+
+.pok-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 900;
+  background: rgba(255, 255, 255, 0.82);
+  color: #64748B;
+  border: 2px solid #CBD5E1;
+  transition: transform 0.25s ease, background 0.25s ease;
+}
+
+.pok-dot.is-now {
+  background: #FEF08A;
+  color: #854D0E;
+  border-color: #EAB308;
+  transform: scale(1.16);
+}
+
+.pok-dot.is-done {
+  background: #22C55E;
+  color: #FFFFFF;
+  border-color: #16A34A;
+}
+
+.pok-kitchen-scene {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  width: 100%;
+  padding: 6px 0;
+}
+
+.pok-guest-box,
+.pok-vessel-box {
+  background: rgba(255, 255, 255, 0.88);
+  border: 3px solid #FDE68A;
+  border-radius: 24px;
+  padding: 14px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  min-width: 150px;
+  min-height: 132px;
+  justify-content: center;
+  position: relative;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pok-guest-box.is-happy {
+  border-color: #22C55E;
+  background: #ECFDF5;
+  transform: scale(1.06);
+}
+
+.pok-guest-emoji,
+.pok-vessel-emoji {
+  font-size: 3.3rem;
+  line-height: 1;
+}
+
+.pok-guest-tag,
+.pok-vessel-label {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #334155;
+}
+
+.pok-vessel-box.is-cooking {
+  border-color: #F97316;
+  box-shadow: 0 0 24px rgba(249, 115, 22, 0.28);
+}
+
+.pok-steam-wrap {
+  display: flex;
+  gap: 8px;
+  min-height: 22px;
+  font-size: 1.15rem;
+  animation: pokFloatUp 1.6s ease-in-out infinite;
+}
+
+.pok-vessel-items {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+  min-height: 26px;
+}
+
+.pok-in-pot {
+  font-size: 1.35rem;
+  animation: pokPopIn 0.35s ease;
+}
+
+.pok-tray {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 10px;
+  width: 100%;
+  position: relative;
+  z-index: 2;
+}
+
+.pok-toy-btn {
+  min-height: 82px;
+  min-width: 72px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 3px solid #E2E8F0;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  color: #0F172A;
+  font-weight: 800;
+  transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pok-toy-btn:active {
+  transform: scale(0.94);
+}
+
+.pok-toy-btn.is-next {
+  border-color: #F59E0B;
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.22), 0 8px 18px rgba(245, 158, 11, 0.18);
+  background: #FFFBEB;
+}
+
+.pok-toy-btn.is-done {
+  border-color: #22C55E;
+  background: #ECFDF5;
+  opacity: 0.85;
+}
+
+.pok-toy-icon {
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+.pok-toy-lbl {
+  font-size: 0.8rem;
+  text-align: center;
+  line-height: 1.2;
+}
+
+/* Busy Board */
+.pok-board-screws {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.95rem;
+  color: #78350F;
+}
+
+.pok-busy-hero {
+  background: rgba(255, 255, 255, 0.85);
+  border: 3px solid #F59E0B;
+  border-radius: 22px;
+  padding: 12px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.pok-busy-center-icon {
+  font-size: 3.1rem;
+  display: inline-block;
+  transition: transform 0.4s ease;
+}
+
+.pok-busy-center-icon.pok-spin-active {
+  animation: pokSlowSpin 5s linear infinite;
+}
+
+.pok-busy-center-icon.pok-spin-once {
+  animation: pokSlowSpin 0.7s ease;
+}
+
+.pok-busy-leds {
+  display: flex;
+  gap: 10px;
+}
+
+.pok-led {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #CBD5E1;
+  border: 2px solid #94A3B8;
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.pok-led.is-lit {
+  background: #FACC15;
+  border-color: #CA8A04;
+  box-shadow: 0 0 12px #FACC15;
+}
+
+.pok-gadget-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.pok-gadget-card {
+  min-height: 98px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 3px solid #D97706;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  color: #1E293B;
+  font-weight: 800;
+}
+
+.pok-gadget-card.is-next {
+  border-color: #2563EB;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.22);
+}
+
+.pok-gadget-card.is-on {
+  background: #ECFDF5;
+  border-color: #10B981;
+}
+
+.pok-gadget-switch {
+  width: 42px;
+  height: 20px;
+  border-radius: 999px;
+  background: #CBD5E1;
+  position: relative;
+  transition: background 0.2s ease;
+}
+
+.pok-switch-knob {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  transition: transform 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.pok-gadget-card.is-on .pok-gadget-switch {
+  background: #22C55E;
+}
+
+.pok-gadget-card.is-on .pok-switch-knob {
+  transform: translateX(22px);
+}
+
+.pok-gadget-icon {
+  font-size: 1.9rem;
+}
+
+.pok-gadget-lbl {
+  font-size: 0.79rem;
+  text-align: center;
+}
+
+/* Town */
+.pok-town-sky-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pok-sky-toggle {
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.85);
+  color: #0F172A;
+  font-weight: 800;
+  font-size: 0.84rem;
+  border-radius: 999px;
+  padding: 6px 14px;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.pok-town-track {
+  width: 100%;
+  padding: 10px 0 4px;
+}
+
+.pok-town-scenery {
+  display: flex;
+  justify-content: space-around;
+  font-size: 2.3rem;
+  margin-bottom: 4px;
+}
+
+.pok-road {
+  position: relative;
+  height: 68px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #475569 0%, #334155 100%);
+  border-top: 3px dashed #F8FAFC;
+  border-bottom: 4px solid #1E293B;
+  overflow: hidden;
+}
+
+.pok-vehicle {
+  position: absolute;
+  top: 4px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  min-width: 64px;
+  min-height: 60px;
+  transition: left 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.pok-vehicle-emoji {
+  font-size: 2.9rem;
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+/* Music Box */
+.pok-music-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(84px, 1fr));
+  gap: 12px;
+  width: 100%;
+  max-width: 560px;
+}
+
+.pok-note-pad {
+  min-height: 96px;
+  border-radius: 22px;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  background: var(--pad-color, #38BDF8);
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  font-weight: 900;
+  box-shadow: 0 7px 0 rgba(15, 23, 42, 0.16);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pok-note-pad:active,
+.pok-note-pad.pok-note-ring {
+  transform: scale(0.94) translateY(3px);
+  box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.65);
+}
+
+.pok-note-pad.is-next {
+  box-shadow: 0 0 0 5px #FDE047, 0 8px 20px rgba(250, 204, 21, 0.45);
+}
+
+.pok-note-icon {
+  font-size: 2.2rem;
+}
+
+.pok-note-lbl {
+  font-size: 0.86rem;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+/* Winter & Space */
+.pok-ambient-flakes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.pok-ambient-flakes span {
+  position: absolute;
+  top: -20px;
+  font-size: 1.15rem;
+  opacity: 0.65;
+  animation: pokSnowFall 6.5s linear infinite;
+}
+
+.pok-winter-hero {
+  position: relative;
+  z-index: 2;
+  min-height: 155px;
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+
+.pok-hero-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pok-hero-figure.is-launching {
+  transform: translateY(-95px) scale(1.18);
+}
+
+.pok-hero-base {
+  font-size: 4.2rem;
+  line-height: 1;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.18));
+}
+
+.pok-hero-deco {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  min-height: 30px;
+}
+
+.pok-deco-chip {
+  font-size: 1.65rem;
+  animation: pokPopIn 0.35s ease;
+}
+
+.pok-cosmos-canvas {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 270px;
+  border-radius: 20px;
+  background: rgba(15, 23, 42, 0.42);
+  border: 2px solid rgba(148, 163, 184, 0.3);
+}
+
+.pok-const-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.pok-star-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 74px;
+  min-height: 74px;
+  border-radius: 50%;
+  background: rgba(30, 41, 59, 0.85);
+  border: 3px solid rgba(148, 163, 184, 0.55);
+  color: #F8FAFC;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  padding: 6px;
+}
+
+.pok-star-node.is-next {
+  border-color: #FDE047;
+  box-shadow: 0 0 18px rgba(253, 224, 71, 0.65);
+}
+
+.pok-star-node.is-done {
+  background: rgba(250, 204, 21, 0.28);
+  border-color: #FACC15;
+}
+
+.pok-star-ico {
+  font-size: 1.8rem;
+}
+
+.pok-star-lbl {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+/* Dino & Nature */
+.pok-nature-meadow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 12px;
+  width: 100%;
+  padding-top: 6px;
+}
+
+.pok-nature-spot {
+  position: relative;
+  min-height: 112px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 3px solid #A7F3D0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 8px;
+  cursor: pointer;
+  color: #064E3B;
+  font-weight: 800;
+}
+
+.pok-nature-spot.is-next {
+  border-color: #F59E0B;
+  background: #FFFBEB;
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25);
+}
+
+.pok-nature-spot.is-done {
+  border-color: #10B981;
+  background: #ECFDF5;
+}
+
+.pok-spot-badge {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #E2E8F0;
+  color: #334155;
+  font-size: 0.72rem;
+  display: grid;
+  place-items: center;
+}
+
+.pok-nature-spot.is-done .pok-spot-badge {
+  background: #10B981;
+  color: #FFFFFF;
+}
+
+.pok-spot-icon {
+  font-size: 2.3rem;
+}
+
+.pok-spot-lbl {
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+/* Animations & Particles */
+.pok-hint-pulse {
+  animation: pokHintPulse 1.15s ease-in-out infinite !important;
+}
+
+.pok-bounce {
+  animation: pokBounce 0.36s ease;
+}
+
+.pok-float-particle {
+  position: absolute;
+  pointer-events: none;
+  font-size: 1.5rem;
+  z-index: 20;
+  animation: pokFloatParticle 0.95s ease-out forwards;
+}
+
+@keyframes pokHintPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+  50% { transform: scale(1.06); box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+}
+
+@keyframes pokBounce {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.13); }
+  100% { transform: scale(1); }
+}
+
+@keyframes pokPopIn {
+  0% { transform: scale(0.2); opacity: 0; }
+  80% { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes pokSlowSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pokFloatUp {
+  0%, 100% { transform: translateY(0); opacity: 0.75; }
+  50% { transform: translateY(-6px); opacity: 1; }
+}
+
+@keyframes pokSnowFall {
+  0% { transform: translateY(-10px) rotate(0deg); opacity: 0; }
+  15% { opacity: 0.75; }
+  100% { transform: translateY(390px) rotate(180deg); opacity: 0; }
+}
+
+@keyframes pokFloatParticle {
+  0% { transform: translate(-50%, -50%) scale(0.6); opacity: 1; }
+  100% { transform: translate(-50%, -125%) scale(1.25); opacity: 0; }
+}
+
+@media (max-width: 600px) {
+  .pok-stage { padding: 14px 10px 16px; min-height: 320px; }
+  .pok-music-grid { grid-template-columns: repeat(2, minmax(90px, 1fr)); }
+  .pok-tray { grid-template-columns: repeat(2, minmax(105px, 1fr)); }
+}

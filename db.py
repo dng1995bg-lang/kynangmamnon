@@ -1263,7 +1263,8 @@ class Database:
         try:
             row = conn.execute(
                 """SELECT id, email, full_name, phone, role, approval_status, access_expires_at,
-                          is_trial, trial_used, password_hash, created_at
+                          is_trial, trial_used, plan_code, plan_label, screen_time_override_min,
+                          last_login_at, password_hash, created_at
                    FROM users WHERE email = ?""",
                 (email_clean,),
             ).fetchone()
@@ -1878,7 +1879,7 @@ class Database:
             orders = [
                 dict(r)
                 for r in conn.execute(
-                    """SELECT id, code, plan, plan_name, amount, plan_days, status, note, paid_at, created_at
+                    """SELECT id, code, plan, amount, plan_days, status, payer_note, admin_note, paid_at, created_at
                        FROM payment_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 25""",
                     (target_user_id,),
                 ).fetchall()
@@ -1887,11 +1888,11 @@ class Database:
                 dict(r)
                 for r in conn.execute(
                     """SELECT ph.id, c.name AS child_name, ph.topic_id, ph.game_id, ph.game_title,
-                              ph.score, ph.total, ph.flowers, ph.created_at
+                              ph.score, ph.total, ph.flowers, ph.played_at
                        FROM play_history ph
                        JOIN children c ON c.id = ph.child_id
                        WHERE c.user_id = ?
-                       ORDER BY ph.created_at DESC LIMIT 25""",
+                       ORDER BY ph.played_at DESC LIMIT 25""",
                     (target_user_id,),
                 ).fetchall()
             ]

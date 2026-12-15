@@ -85,7 +85,7 @@ class CoTrangKidsV4Tests(unittest.TestCase):
         status, data = c.req("GET", "/api/health")
         self.assertEqual(status, 200)
         self.assertTrue(data["ok"])
-        self.assertEqual(data["version"], "10.0")
+        self.assertEqual(data["version"], "11.0")
 
         st_sc, sc = c.req("GET", "/api/site-config")
         self.assertEqual(st_sc, 200)
@@ -301,14 +301,16 @@ globalThis.navigator = { userAgent: "" };
   await import("./static/js/certificate.js");
   await import("./static/js/dashboard.js");
   await import("./static/js/admin.js");
+  await import("./static/js/admin-crm.js");
   await import("./static/js/games/touch_common.js");
   await import("./static/js/games/touch_arcade.js");
   await import("./static/js/games/interactive_pro.js");
   await import("./static/js/games/interactive_fun.js");
+  await import("./static/js/games/pokpok_playroom.js");
 
   if (STAGES.length !== 4) throw new Error("Expected 4 stages");
-  if (TOPICS.length !== 16) throw new Error("Expected 16 topics, got " + TOPICS.length);
-  if (ALL_GAMES.length !== 230) throw new Error("Expected 230 games, got " + ALL_GAMES.length);
+  if (TOPICS.length !== 17) throw new Error("Expected 17 topics, got " + TOPICS.length);
+  if (ALL_GAMES.length !== 260) throw new Error("Expected 260 games, got " + ALL_GAMES.length);
   if (BGM_TRACKS.length !== 5) throw new Error("Expected 5 BGM tracks");
   if (SPEED_STEPS.length !== 13) throw new Error("Expected 13 speed steps");
   if (sound.bgmVolume < 0.5) throw new Error("Expected default bgmVolume >= 0.5, got " + sound.bgmVolume);
@@ -350,7 +352,7 @@ globalThis.navigator = { userAgent: "" };
     }
   }
   if (totalRounds !== 560) throw new Error("Expected 560 camera rounds, got " + totalRounds);
-  if (touchGames !== 118) throw new Error("Expected 118 iPad/PC touch games, got " + touchGames);
+  if (touchGames !== 148) throw new Error("Expected 148 iPad/PC touch games, got " + touchGames);
 
   const certSvg = renderCertificateSvg({
     id: 99,
@@ -842,7 +844,7 @@ globalThis.document = { head: null, getElementById: () => null, createElement: (
         par = json.loads(proc_p.stdout.strip())
         json_world_themes = {w["id"]: w["theme"] for w in cat_raw["worlds"]}
         self.assertEqual(par["worldThemes"], json_world_themes)
-        self.assertEqual(par["gameCount"], 230)
+        self.assertEqual(par["gameCount"], 260)
         self.assertEqual(set(par["themes"]), set(__import__("db").VALID_CERT_THEMES))
         worker_src = (repo_root / "cloudflare/worker.js").read_text(encoding="utf-8")
         for g in cat_raw["games"]:

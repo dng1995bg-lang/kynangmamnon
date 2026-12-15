@@ -2,7 +2,7 @@
 
 **Website chính thức:** https://vuihoccungcon.ap.vn
 
-Nền tảng giáo dục mầm non chuẩn chương trình Bộ GD&ĐT (2–5 tuổi) với **230 trò chơi tương tác** đa lĩnh vực (Toán tư duy, Ngôn ngữ Việt–Anh chuẩn Anh–Anh & Anh–Mỹ, Nhận thức – Thế giới quanh bé, Sáng tạo – Vẽ & Lái xe iPad, Cảm xúc – Kỹ năng sống, Nghiêng đầu qua Camera không chạm máy), **6 giọng đọc AI tiếng Việt** siêu tốc dạng MP3 (13 mức tốc độ chậm riêng `0.50x`–`1.20x`) cùng **5 bản nhạc nền trẻ em**, hệ thống **Phiếu Bé Ngoan** tùy chỉnh ảnh & lời khen, sự kiện phụ huynh, quản lý gói học & mã giảm giá.
+Nền tảng giáo dục mầm non chuẩn chương trình Bộ GD&ĐT (2–5 tuổi) với **260 trò chơi tương tác** đa lĩnh vực (gồm **30 đồ chơi tương tác Montessori kiểu Pok Pok**, Toán tư duy, Ngôn ngữ Việt–Anh chuẩn Anh–Anh & Anh–Mỹ, Nhận thức – Thế giới quanh bé, Sáng tạo – Vẽ & Lái xe iPad, Cảm xúc – Kỹ năng sống, Nghiêng đầu qua Camera không chạm máy), **6 giọng đọc AI tiếng Việt (giọng chính Cô Trang)** siêu tốc dạng MP3 (13 mức tốc độ chậm riêng `0.50x`–`1.20x`) cùng **5 bản nhạc nền trẻ em**, hệ thống **Phiếu Bé Ngoan** tùy chỉnh ảnh & lời khen, quản trị khách hàng CRM chuyên sâu, sự kiện phụ huynh, quản lý gói học & mã giảm giá.
 
 ## 📚 5 Lĩnh Vực Chuẩn Mầm Non (230 Trò Chơi • 2–5 Tuổi)
 1. **Toán Tư Duy & Logic:** Số & lượng phạm vi 10, tách gộp phạm vi 5, kích thước, thời gian, quy luật & ma trận 2×2 / 3×3.

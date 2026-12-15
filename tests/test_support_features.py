@@ -377,6 +377,139 @@ class SupportFeaturesTests(unittest.TestCase):
             self.assertEqual(cfg["certificate"]["cert_org"], "VUIHOCCUNGCON")
             self.assertEqual(cfg["plans"]["monthly"]["amount"], 123000)
 
+    def test_12_v11_admin_crm_voice_pokpok_and_healthz(self):
+        import json
+        import http.client
+        import vbee_tts
+
+        root = Path(__file__).resolve().parent.parent
+
+        # 1. Voice #1 renamed cleanly to "Cô Trang" across backend, frontend & worker
+        self.assertEqual(vbee_tts.VOICE_PROFILES["ngoc_huyen"]["name"], "Cô Trang")
+        aud_src = (root / "static/js/audio.js").read_text(encoding="utf-8")
+        self.assertIn("name: 'Cô Trang'", aud_src)
+        self.assertNotIn("HN - Ngọc Lan", aud_src)
+        self.assertNotIn("HN - Ngọc Lan", (root / "server.py").read_text(encoding="utf-8"))
+
+        # 2. /healthz fast endpoint returns 200 OK version 11.0
+        anon = HttpClient(self.port)
+        st_hz, hz = anon.req("GET", "/healthz")
+        self.assertEqual(st_hz, 200)
+        self.assertTrue(hz["ok"])
+        self.assertEqual(hz["version"], "11.0")
+
+        # 3. Admin creates a customer directly with custom plan & formula-injection test name
+        admin = self._admin()
+        st_c, created = admin.req("POST", "/api/admin/users", {
+            "full_name": "=CMD|'/C calc'!A0 Mẹ Bông",
+            "email": "crm_parent@example.com",
+            "phone": "0988123456",
+            "plan": "1y",
+            "plan_label": "Gói 1 Năm VIP",
+            "screen_time_override_min": 45,
+            "child_name": "Bé Bông",
+            "child_age": 4,
+            "admin_note": "Đã CK BIDV qua Zalo",
+        })
+        self.assertEqual(st_c, 201, created)
+        uid = created["user"]["id"]
+        temp_pw = created["temp_password"]
+        self.assertTrue(temp_pw and len(temp_pw) >= 8)
+        self.assertEqual(created["user"]["plan_label"], "Gói 1 Năm VIP")
+        self.assertEqual(created["user"]["screen_time_override_min"], 45)
+
+        # Customer logs in with one-time generated password
+        cust = HttpClient(self.port)
+        st_l, _ = cust.req("POST", "/api/auth/login", {"email": "crm_parent@example.com", "password": temp_pw})
+        self.assertEqual(st_l, 200)
+        st_me, me = cust.req("GET", "/api/auth/me")
+        self.assertEqual(st_me, 200)
+        self.assertEqual(me["user"]["screen_time_override_min"], 45)
+
+        # Non-admin customer gets 403 on ALL admin CRM endpoints
+        for mth, pth, body in (
+            ("POST", "/api/admin/users", {"full_name": "X", "email": "x@x.com"}),
+            ("GET", f"/api/admin/users/{uid}", None),
+            ("PATCH", f"/api/admin/users/{uid}", {"full_name": "Hack"}),
+            ("POST", f"/api/admin/users/{uid}/reset-password", {}),
+            ("GET", "/api/admin/users/export.csv", None),
+        ):
+            st_f, _ = cust.req(mth, pth, body)
+            self.assertEqual(st_f, 403, f"Expected 403 for non-admin {mth} {pth}")
+
+        # 4. Admin resets customer password -> revokes old session & never logs plaintext pw in audit log
+        st_r, res_r = admin.req("POST", f"/api/admin/users/{uid}/reset-password", {"password": ""})
+        self.assertEqual(st_r, 200, res_r)
+        new_pw = res_r["temp_password"]
+        self.assertNotEqual(new_pw, temp_pw)
+
+        # Old customer session is immediately revoked!
+        st_old, old_me = cust.req("GET", "/api/auth/me")
+        self.assertEqual(st_old, 200)
+        self.assertFalse(old_me["authenticated"])
+
+        # Customer can log in with the new password
+        cust2 = HttpClient(self.port)
+        st_l2, _ = cust2.req("POST", "/api/auth/login", {"email": "crm_parent@example.com", "password": new_pw})
+        self.assertEqual(st_l2, 200)
+
+        # Admin CANNOT reset an admin account via customer reset endpoint
+        st_me_a, me_a = admin.req("GET", "/api/auth/me")
+        self.assertEqual(st_me_a, 200)
+        st_adm_pw, _ = admin.req("POST", f"/api/admin/users/{me_a['user']['id']}/reset-password", {})
+        self.assertEqual(st_adm_pw, 400)
+
+        # 5. Admin edits profile, plan -> lifetime, and adds/updates/deletes child
+        st_p, res_p = admin.req("PATCH", f"/api/admin/users/{uid}", {
+            "phone": "0911222333",
+            "plan_label": "Gói Vĩnh Viễn Tri Ân",
+            "plan_action": "lifetime",
+            "screen_time_override_min": 60,
+            "admin_note": "Nâng cấp VIP",
+        })
+        self.assertEqual(st_p, 200, res_p)
+        self.assertIsNone(res_p["user"]["access_expires_at"])
+        self.assertEqual(res_p["user"]["phone"], "0911222333")
+
+        st_ac, res_ac = admin.req("POST", f"/api/admin/users/{uid}/children", {"name": "Bé Mít", "age": 3})
+        self.assertEqual(st_ac, 201, res_ac)
+        cid2 = res_ac["child"]["id"]
+        st_uc, _ = admin.req("PATCH", f"/api/admin/users/{uid}/children/{cid2}", {"name": "Bé Mít Yêu", "age": 4})
+        self.assertEqual(st_uc, 200)
+        st_dc, _ = admin.req("DELETE", f"/api/admin/users/{uid}/children/{cid2}")
+        self.assertEqual(st_dc, 200)
+
+        # Detail endpoint includes audit logs and NEVER leaks plaintext password
+        st_dt, dt = admin.req("GET", f"/api/admin/users/{uid}")
+        self.assertEqual(st_dt, 200)
+        audit_blob = json.dumps(dt["audit_logs"], ensure_ascii=False)
+        self.assertIn("reset_password", audit_blob)
+        self.assertNotIn(new_pw, audit_blob)
+        self.assertNotIn(temp_pw, audit_blob)
+
+        # 6. CSV export has UTF-8 BOM, no-store header, and formula-injection sanitization
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        conn.request("GET", "/api/admin/users/export.csv", headers={"Cookie": admin.cookie})
+        rcsv = conn.getresponse()
+        csv_raw = rcsv.read()
+        self.assertEqual(rcsv.status, 200)
+        self.assertIn("no-store", rcsv.getheader("Cache-Control") or "")
+        self.assertTrue(csv_raw.startswith(b"\xef\xbb\xbf"))
+        csv_txt = csv_raw.decode("utf-8-sig")
+        self.assertIn("\"'=CMD|", csv_txt)
+        conn.close()
+
+        # 7. Pok Pok Playroom catalog & engine integrity (260 games, 17 worlds, 30 Pok Pok packs)
+        cat = json.loads((root / "static/data/games_catalog.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(cat["worlds"]), 17)
+        self.assertEqual(len(cat["games"]), 260)
+        self.assertEqual(len({g["id"] for g in cat["games"]}), 260)
+        pok_games = [g for g in cat["games"] if g["topicId"] == "pok_playroom"]
+        self.assertEqual(len(pok_games), 30)
+        pok_js = (root / "static/js/games/pokpok_playroom.js").read_text(encoding="utf-8")
+        for g in pok_games:
+            self.assertIn(f"{g['params']['pack']}:", pok_js)
+
 
 class SixVoicesTests(unittest.TestCase):
     def test_all_six_voices_distinct_and_audible(self):

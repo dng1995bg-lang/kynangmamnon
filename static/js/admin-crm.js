@@ -474,7 +474,7 @@ export async function openCustomerCrmModal(userId, initialTab, { onUpdated, show
                         (p) => `
                       <div style="padding:8px 12px;border-radius:10px;background:#FFF;border:1px solid #E2E8F0;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:0.82rem;">
                         <div><strong>${escapeHtml(p.child_name)}</strong> — ${escapeHtml(p.game_title)}</div>
-                        <div>⭐ ${p.score}/${p.total} (${p.flowers} hoa) • ${formatDateVN(p.created_at)}</div>
+                        <div>⭐ ${p.score}/${p.total} (${p.flowers} hoa) • ${formatDateVN(p.played_at || p.created_at)}</div>
                       </div>`
                       )
                       .join('')}

@@ -26,6 +26,7 @@ const VALID_CERT_THEMES = new Set([
 ]);
 const VALID_GAMES_BY_TOPIC = new Map([
   ['superheroes', new Set(['hero-rescue-capy', 'hero-match-cape', 'hero-power-match', 'hero-shield-shape', 'hero-space-stars', 'hero-find-twin-bunny', 'hero-fast-slow', 'hero-energy-charge', 'hero-height-lineup', 'hero-treasure-code', 'fun-build-robot', 'fun-build-rocket', 'fun-drums-superhero'])],
+  ['pok_playroom', new Set(['pok-cook-soup', 'pok-cook-pizza', 'pok-cook-smoothie', 'pok-cook-cake', 'pok-cook-noodles', 'pok-busy-lights', 'pok-busy-gears', 'pok-busy-popit', 'pok-busy-house', 'pok-busy-magnet', 'pok-town-traffic', 'pok-town-train', 'pok-town-fire', 'pok-town-carwash', 'pok-town-daynight', 'pok-music-xylo', 'pok-music-blobs', 'pok-music-hero', 'pok-music-bells', 'pok-music-ocean', 'pok-ws-snowman', 'pok-ws-xmas', 'pok-ws-rocket', 'pok-ws-station', 'pok-ws-constellation', 'pok-dn-eggs', 'pok-dn-bugs', 'pok-dn-pond', 'pok-dn-island', 'pok-dn-farm'])],
   ['touch_arcade', new Set(['touch-paint-heroes', 'touch-paint-shapes', 'touch-trace-abc', 'touch-trace-123', 'touch-trace-shapes', 'touch-drive-numbers', 'touch-drive-colors', 'touch-drive-abc', 'touch-drive-fruits', 'touch-bubble-monkey-en', 'touch-bubble-viet-abc', 'touch-bubble-numbers', 'touch-sort-vehicles', 'touch-sort-animals', 'touch-sort-colors', 'touch-xylo-studio', 'fun-catch-stars', 'fun-build-firetruck'])],
   ['touch_puzzle_memory', new Set(['pro-puz-animals-4', 'pro-puz-fruits-4', 'pro-puz-vehicles-4', 'pro-puz-heroes-4', 'pro-puz-shapes-4', 'pro-puz-nature-6', 'pro-puz-ocean-6', 'pro-puz-dino-6', 'pro-puz-space-6', 'pro-puz-castle-6', 'pro-match-animals', 'pro-match-colors', 'pro-match-numbers', 'pro-match-shapes', 'pro-match-bilingual', 'pro-match-heroes', 'pro-match-opposites', 'pro-match-math5', 'fun-drums-colors'])],
   ['mouse_typing', new Set(['pro-mouse-catch-stars', 'pro-mouse-pop-butterflies', 'pro-mouse-hover-magic', 'pro-mouse-drag-apples', 'pro-mouse-drag-garage', 'pro-mouse-path-rainbow', 'pro-mouse-double-chest', 'pro-mouse-precision-rocket', 'pro-type-home-keys', 'pro-type-abc-part1', 'pro-type-abc-part2', 'pro-type-numbers', 'pro-type-vowels', 'pro-type-animals-en', 'pro-type-colors-en', 'pro-type-vi-words', 'pro-type-hero-codes', 'pro-type-speed-rain', 'pro-drive-keyboard-abc'])],
@@ -60,6 +61,7 @@ const THEME_MAP = {
   mouse_typing: 'twins',
   touch_puzzle_memory: 'star',
   story_habits: 'panda',
+  pok_playroom: 'star',
 };
 
 const encoder = new TextEncoder();
