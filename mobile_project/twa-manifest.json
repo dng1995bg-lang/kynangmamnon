@@ -1,0 +1,12 @@
+{
+  "packageId": "vn.cotrangkids.twa",
+  "host": "kynangmamnon.onrender.com",
+  "name": "Cô Trang Kids",
+  "launcherName": "Cô Trang Kids",
+  "display": "standalone",
+  "themeColor": "#38BDF8",
+  "backgroundColor": "#F0F9FF",
+  "startUrl": "/",
+  "iconUrl": "https://kynangmamnon.onrender.com/icons/icon-512.png",
+  "maskableIconUrl": "https://kynangmamnon.onrender.com/icons/icon-512.png"
+}

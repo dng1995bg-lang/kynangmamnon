@@ -151,7 +151,7 @@ export class TouchArcadeRunner {
       return;
     }
     board?.classList.add('is-audio-syncing');
-    sound.prepareSpeech(speak, { maxWaitMs: 6000 }).then((prepState) => {
+    sound.prepareSpeech(speak, { maxWaitMs: 1800 }).then((prepState) => {
       if (this.destroyed || mySeq !== this._promptSyncSeq) return;
       board?.classList.remove('is-audio-syncing');
       if (prepState === 'cancelled') return;

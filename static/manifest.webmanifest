@@ -1,0 +1,28 @@
+{
+  "id": "/",
+  "name": "Cô Trang Kids — Phát Triển Toàn Diện (2–5 Tuổi)",
+  "short_name": "Cô Trang Kids",
+  "description": "230 trò chơi giáo dục mầm non chuẩn 5 lĩnh vực Bộ GD&ĐT, 6 giọng đọc AI tiếng Việt & chuẩn Anh–Anh, phiếu bé ngoan sinh động.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F0F9FF",
+  "theme_color": "#38BDF8",
+  "lang": "vi",
+  "categories": ["education", "kids", "games"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

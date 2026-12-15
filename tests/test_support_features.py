@@ -254,6 +254,90 @@ class SupportFeaturesTests(unittest.TestCase):
             )
             self.assertEqual(st_bg, 200)
 
+    def test_10_gzip_mp3_pwa_installers_and_230_games(self):
+        import gzip
+        import http.client
+        import json
+        import plistlib
+        import zipfile
+
+        # 1. Gzip compression on large static JS shrinks payload > 3x while preserving no-store
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        conn.request("GET", "/js/app.js", headers={"Accept-Encoding": "gzip"})
+        res = conn.getresponse()
+        gz_body = res.read()
+        self.assertEqual(res.status, 200)
+        self.assertEqual(res.getheader("Content-Encoding"), "gzip")
+        self.assertIn("no-store", res.getheader("Cache-Control") or "")
+        raw_body = gzip.decompress(gz_body)
+        self.assertLess(len(gz_body), len(raw_body) * 0.40)
+
+        # Explicitly rejecting gzip (q=0) must NOT receive gzipped bytes
+        conn.request("GET", "/js/app.js", headers={"Accept-Encoding": "gzip;q=0, identity"})
+        res_nogz = conn.getresponse()
+        nogz_body = res_nogz.read()
+        self.assertEqual(res_nogz.status, 200)
+        self.assertIsNone(res_nogz.getheader("Content-Encoding"))
+        self.assertEqual(len(nogz_body), len(raw_body))
+
+        # 2. PWA manifest & Service Worker
+        conn.request("GET", "/manifest.webmanifest")
+        r_m = conn.getresponse()
+        man = json.loads(r_m.read().decode("utf-8"))
+        self.assertEqual(r_m.status, 200)
+        self.assertEqual(man["display"], "standalone")
+        self.assertGreaterEqual(len(man["icons"]), 2)
+
+        conn.request("GET", "/sw.js")
+        r_sw = conn.getresponse()
+        sw_body = r_sw.read().decode("utf-8")
+        self.assertEqual(r_sw.status, 200)
+        self.assertIn("no-store", r_sw.getheader("Cache-Control") or "")
+        self.assertIn("cotrang-static-", sw_body)
+
+        # 3. Genuine downloadable installers for Mac, Windows, iPhone/iPad
+        for path in ("/downloads/CoTrangKids-Mac.zip", "/downloads/CoTrangKids-Windows.zip"):
+            conn.request("GET", path)
+            rz = conn.getresponse()
+            zbytes = rz.read()
+            self.assertEqual(rz.status, 200, path)
+            with zipfile.ZipFile(io.BytesIO(zbytes), "r") as zf:
+                self.assertGreater(len(zf.namelist()), 0)
+
+        conn.request("GET", "/downloads/CoTrangKids-iPhone-iPad.mobileconfig")
+        ri = conn.getresponse()
+        ibytes = ri.read()
+        self.assertEqual(ri.status, 200)
+        plist = plistlib.loads(ibytes)
+        self.assertEqual(plist["PayloadContent"][0]["PayloadType"], "com.apple.webClip.managed")
+        self.assertTrue(plist["PayloadContent"][0]["FullScreen"])
+        conn.close()
+
+        # 4. MP3 TTS response is compact (< 45 KB for a short sentence) when lameenc is available
+        admin = self._admin()
+        conn2 = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
+        payload = json.dumps({"text": "Hoan hô! Đúng rồi bé ơi!", "profile": "ngoc_huyen", "speed": 0.95, "mood": "excited"}).encode()
+        conn2.request(
+            "POST",
+            "/api/tts",
+            body=payload,
+            headers={"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{self.port}", "Cookie": admin.cookie},
+        )
+        rt = conn2.getresponse()
+        tbody = rt.read()
+        self.assertEqual(rt.status, 200)
+        self.assertIn(rt.getheader("Content-Type"), ("audio/mpeg", "audio/wav"))
+        if rt.getheader("Content-Type") == "audio/mpeg":
+            self.assertLess(len(tbody), 45_000)
+        conn2.close()
+
+        # 5. Catalog now has >= 230 games covering all 5 new interactive fun kinds
+        cat = json.loads((Path(__file__).resolve().parent.parent / "static/data/games_catalog.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(cat["games"]), 230)
+        kinds = {g.get("kind") for g in cat["games"] if g.get("kind")}
+        for k in ("feed_pet", "catch_basket", "dress_build", "garden_grow", "rhythm_drums"):
+            self.assertIn(k, kinds)
+
 
 class SixVoicesTests(unittest.TestCase):
     def test_all_six_voices_distinct_and_audible(self):

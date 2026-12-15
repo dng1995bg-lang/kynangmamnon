@@ -642,7 +642,7 @@ export class GameSessionRunner {
     let prepState = 'ready';
     if (speakText && !sound.hasReadySpeech([speakText])) {
       boardEl?.classList.add('is-audio-syncing');
-      prepState = await sound.prepareSpeech([speakText], { maxWaitMs: 6500 });
+      prepState = await sound.prepareSpeech([speakText], { maxWaitMs: 1800 });
       if (this.destroyed || myIntro !== this.introSeq) {
         boardEl?.classList.remove('is-audio-syncing');
         return;

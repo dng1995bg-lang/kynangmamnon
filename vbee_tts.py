@@ -38,7 +38,7 @@ MAX_TEXT_CHARS = 500
 MAX_EN_SEGMENTS = 12
 MAX_TOTAL_SEGMENTS = 28
 MAX_AUDIO_BYTES = 3 * 1024 * 1024
-MAX_CACHE_FILES = 2500
+MAX_CACHE_FILES = 4500
 VALID_MOODS = ("normal", "excited", "gentle")
 ALLOWED_AUDIO_HOST_SUFFIXES = (".vbee.vn", ".vbee.ai", ".amazonaws.com", ".googleapis.com")
 
@@ -478,8 +478,8 @@ def _taper_edges(samples: List[float], fade_samples: int = 88) -> List[float]:
     return out
 
 
-def _samples_to_wav_bytes(samples: List[float], sample_rate: int, peak_target: float = 0.88) -> bytes:
-    """Peak-normalize float PCM samples to clean broadcast loudness and encode 16-bit mono WAV."""
+def _samples_to_pcm16_bytes(samples: List[float], peak_target: float = 0.88) -> bytes:
+    """Peak-normalize float PCM samples to clean broadcast loudness and encode 16-bit signed LE PCM."""
     if not samples:
         return b""
     peak = max(abs(x) for x in samples)
@@ -493,13 +493,46 @@ def _samples_to_wav_bytes(samples: List[float], sample_rate: int, peak_target: f
         elif val < -0.99:
             val = -0.99
         pcm.append(int(val * 32767.0))
+    return pcm.tobytes()
+
+
+def _samples_to_wav_bytes(samples: List[float], sample_rate: int, peak_target: float = 0.88) -> bytes:
+    """Peak-normalize float PCM samples to clean broadcast loudness and encode 16-bit mono WAV."""
+    pcm_bytes = _samples_to_pcm16_bytes(samples, peak_target=peak_target)
+    if not pcm_bytes:
+        return b""
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wf:
         wf.setnchannels(1)
         wf.setsampwidth(2)
         wf.setframerate(sample_rate)
-        wf.writeframes(pcm.tobytes())
+        wf.writeframes(pcm_bytes)
     return buf.getvalue()
+
+
+def _wav_bytes_to_mp3_bytes(wav_bytes: bytes, bitrate_kbps: int = 48) -> Optional[bytes]:
+    """Encode 16-bit mono WAV bytes to compact 48kbps MP3 (~7x smaller -> 7x faster over internet!)."""
+    try:
+        import lameenc
+    except Exception:
+        return None
+    try:
+        with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
+            ch = wf.getnchannels()
+            sw = wf.getsampwidth()
+            sr = wf.getframerate()
+            pcm = wf.readframes(wf.getnframes())
+        if sw != 2 or not pcm:
+            return None
+        enc = lameenc.Encoder()
+        enc.set_bit_rate(bitrate_kbps)
+        enc.set_in_sample_rate(sr)
+        enc.set_channels(ch)
+        enc.set_quality(5)
+        mp3 = bytes(enc.encode(pcm) + enc.flush())
+        return mp3 if len(mp3) > 256 else None
+    except Exception:
+        return None
 
 
 def _is_safe_audio_url(url: str) -> bool:
@@ -923,6 +956,7 @@ class VbeeTTSService:
         en_accent: str = DEFAULT_EN_ACCENT,
         mood: str = "normal",
         cache_only: bool = False,
+        audio_format: str = "wav",
     ) -> Tuple[Optional[bytes], str, Optional[str]]:
         """Returns (audio_bytes, content_type, error_message)."""
         cfg = self._load_config()
@@ -981,14 +1015,38 @@ class VbeeTTSService:
             cache_key = hashlib.sha256(
                 f"local_v82|{effective_model}|{meta['local_sid']}|{eff_speed:.2f}|{eff_mood}|{resolved_en_key}|{en_speed:.2f}|{seg_sig}".encode("utf-8")
             ).hexdigest()
-            cache_file = self.cache_dir / f"{cache_key}.wav"
-            try:
-                if cache_file.stat().st_size > 256:
-                    return cache_file.read_bytes(), "audio/wav", None
-            except FileNotFoundError:
-                pass
+            want_mp3 = audio_format == "mp3"
+            mp3_file = self.cache_dir / f"{cache_key}.mp3"
+            wav_file = self.cache_dir / f"{cache_key}.wav"
+            if want_mp3:
+                try:
+                    if mp3_file.stat().st_size > 256:
+                        return mp3_file.read_bytes(), "audio/mpeg", None
+                except FileNotFoundError:
+                    pass
+                # Fast transcode if WAV already exists on disk (2ms, 0% ONNX CPU!)
+                try:
+                    if wav_file.stat().st_size > 256:
+                        mp3_bytes = _wav_bytes_to_mp3_bytes(wav_file.read_bytes())
+                        if mp3_bytes:
+                            try:
+                                tmp_m = self.cache_dir / f".{cache_key}.{os.getpid()}.{threading.get_ident()}.mp3.tmp"
+                                tmp_m.write_bytes(mp3_bytes)
+                                os.replace(tmp_m, mp3_file)
+                            except Exception:
+                                pass
+                            return mp3_bytes, "audio/mpeg", None
+                        return wav_file.read_bytes(), "audio/wav", None
+                except FileNotFoundError:
+                    pass
+            else:
+                try:
+                    if wav_file.stat().st_size > 256:
+                        return wav_file.read_bytes(), "audio/wav", None
+                except FileNotFoundError:
+                    pass
             if cache_only:
-                return None, "audio/wav", "cache_miss"
+                return None, "audio/mpeg" if want_mp3 else "audio/wav", "cache_miss"
 
             wav_bytes, err = self.local_engine.synthesize_bilingual_wav(
                 segments,
@@ -1001,10 +1059,21 @@ class VbeeTTSService:
             )
             if err or not wav_bytes:
                 return None, "audio/wav", err or "Không tạo được âm thanh AI."
+            if want_mp3:
+                mp3_bytes = _wav_bytes_to_mp3_bytes(wav_bytes)
+                if mp3_bytes:
+                    try:
+                        tmp_m = self.cache_dir / f".{cache_key}.{os.getpid()}.{threading.get_ident()}.mp3.tmp"
+                        tmp_m.write_bytes(mp3_bytes)
+                        os.replace(tmp_m, mp3_file)
+                        self._prune_cache_if_needed()
+                    except Exception:
+                        pass
+                    return mp3_bytes, "audio/mpeg", None
             try:
                 tmp = self.cache_dir / f".{cache_key}.{os.getpid()}.{threading.get_ident()}.tmp"
                 tmp.write_bytes(wav_bytes)
-                os.replace(tmp, cache_file)
+                os.replace(tmp, wav_file)
                 self._prune_cache_if_needed()
             except Exception:
                 pass

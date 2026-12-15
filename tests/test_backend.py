@@ -304,10 +304,11 @@ globalThis.navigator = { userAgent: "" };
   await import("./static/js/games/touch_common.js");
   await import("./static/js/games/touch_arcade.js");
   await import("./static/js/games/interactive_pro.js");
+  await import("./static/js/games/interactive_fun.js");
 
   if (STAGES.length !== 4) throw new Error("Expected 4 stages");
   if (TOPICS.length !== 16) throw new Error("Expected 16 topics, got " + TOPICS.length);
-  if (ALL_GAMES.length !== 200) throw new Error("Expected 200 games, got " + ALL_GAMES.length);
+  if (ALL_GAMES.length !== 230) throw new Error("Expected 230 games, got " + ALL_GAMES.length);
   if (BGM_TRACKS.length !== 5) throw new Error("Expected 5 BGM tracks");
   if (SPEED_STEPS.length !== 13) throw new Error("Expected 13 speed steps");
   if (sound.bgmVolume < 0.5) throw new Error("Expected default bgmVolume >= 0.5, got " + sound.bgmVolume);
@@ -349,7 +350,7 @@ globalThis.navigator = { userAgent: "" };
     }
   }
   if (totalRounds !== 560) throw new Error("Expected 560 camera rounds, got " + totalRounds);
-  if (touchGames !== 88) throw new Error("Expected 88 iPad/PC touch games, got " + touchGames);
+  if (touchGames !== 118) throw new Error("Expected 118 iPad/PC touch games, got " + touchGames);
 
   const certSvg = renderCertificateSvg({
     id: 99,
@@ -841,7 +842,7 @@ globalThis.document = { head: null, getElementById: () => null, createElement: (
         par = json.loads(proc_p.stdout.strip())
         json_world_themes = {w["id"]: w["theme"] for w in cat_raw["worlds"]}
         self.assertEqual(par["worldThemes"], json_world_themes)
-        self.assertEqual(par["gameCount"], 200)
+        self.assertEqual(par["gameCount"], 230)
         self.assertEqual(set(par["themes"]), set(__import__("db").VALID_CERT_THEMES))
         worker_src = (repo_root / "cloudflare/worker.js").read_text(encoding="utf-8")
         for g in cat_raw["games"]:
@@ -883,9 +884,11 @@ globalThis.document = { head: null, getElementById: () => null, createElement: (
         c_gb, t_gb, w_gb = fetch_wav("gb")
         self.assertEqual(c_us, 200)
         self.assertEqual(c_gb, 200)
-        self.assertEqual(t_us, "audio/wav")
-        self.assertEqual(t_gb, "audio/wav")
-        self.assertTrue(w_us.startswith(b"RIFF") and w_gb.startswith(b"RIFF"))
+        self.assertIn(t_us, ("audio/mpeg", "audio/wav"))
+        self.assertEqual(t_us, t_gb)
+        self.assertGreater(len(w_us), 512)
+        if t_us == "audio/wav":
+            self.assertTrue(w_us.startswith(b"RIFF") and w_gb.startswith(b"RIFF"))
         # v7.3: mọi từ tiếng Anh luôn đọc chuẩn Anh - Anh -> yêu cầu "us" cũng ra giọng British
         self.assertEqual(status.get("default_accent"), "gb")
         self.assertEqual(status.get("forced_accent"), "gb")

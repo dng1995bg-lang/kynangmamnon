@@ -5251,6 +5251,756 @@
         "pc"
       ],
       "appRef": "Bimi Boo"
+    },
+    {
+      "id": "fun-feed-bunny-count",
+      "topicId": "numbers",
+      "title": "Cho Thỏ Trắng Ăn Cà Rốt (Đếm 1–5)",
+      "shortDesc": "Chạm cho Thỏ ăn đúng số củ cà rốt, bạn Thỏ nhai măm măm cực vui!",
+      "skillTag": "Đếm tương tác",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 4,
+      "difficulty": "easy",
+      "hero": "cloud-bunny",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "feed_pet",
+      "params": {
+        "pack": "bunny_count"
+      },
+      "domain": "moet_cognitive",
+      "goal": "math",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-feed-capy-fruit",
+      "topicId": "numbers",
+      "title": "Cho Capybara Ăn Cam Tươi (Đếm 1–7)",
+      "shortDesc": "Chạm thả từng quả cam vào miệng bạn Capybara dễ thương!",
+      "skillTag": "Đếm phạm vi 7",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "medium",
+      "hero": "capybara",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "feed_pet",
+      "params": {
+        "pack": "capy_fruit"
+      },
+      "domain": "moet_cognitive",
+      "goal": "math",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-feed-bear-honey",
+      "topicId": "split_merge",
+      "title": "Cho Gấu Nâu Ăn Hũ Mật Ong",
+      "shortDesc": "Đếm đủ số hũ mật ong ngọt ngào tặng bạn Gấu Nâu!",
+      "skillTag": "Số lượng vui",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "bear",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "feed_pet",
+      "params": {
+        "pack": "bear_honey"
+      },
+      "domain": "moet_cognitive",
+      "goal": "math",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-feed-dino-colors",
+      "topicId": "colors_world",
+      "title": "Cho Khủng Long Ăn Trái Cây Đúng Màu",
+      "shortDesc": "Chọn đúng loại trái cây theo màu sắc Cô Trang gọi cho Khủng Long!",
+      "skillTag": "Màu sắc tương tác",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 4,
+      "difficulty": "easy",
+      "hero": "dino",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "feed_pet",
+      "params": {
+        "pack": "dino_colors"
+      },
+      "domain": "moet_aesthetic",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-feed-cat-en",
+      "topicId": "english_babilala",
+      "title": "Feed The Kitty (Cho Mèo Ăn Tiếng Anh)",
+      "shortDesc": "Nghe chuẩn Anh–Anh: Fish, Milk, Apple, Cake, Banana rồi cho Mèo ăn!",
+      "skillTag": "Tiếng Anh tương tác",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "astro-cat",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "feed_pet",
+      "params": {
+        "pack": "cat_en"
+      },
+      "domain": "moet_language",
+      "goal": "english",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-feed-whale-shapes",
+      "topicId": "thinking",
+      "title": "Cho Cá Voi Ăn Bánh Hình Khối",
+      "shortDesc": "Chọn đúng chiếc bánh Hình Tròn, Vuông, Tam Giác, Sao cho Cá Voi!",
+      "skillTag": "Hình khối tương tác",
+      "stage": 2,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "whale",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "feed_pet",
+      "params": {
+        "pack": "whale_shapes"
+      },
+      "domain": "moet_cognitive",
+      "goal": "math",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-catch-stars",
+      "topicId": "touch_arcade",
+      "title": "Hứng Ngôi Sao Vàng Trên Bầu Trời",
+      "shortDesc": "Kéo giỏ mượt mà hứng ngôi sao vàng lấp lánh, né đám mây mưa!",
+      "skillTag": "Phản xạ tay mắt",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "star",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "catch_basket",
+      "params": {
+        "pack": "stars"
+      },
+      "domain": "moet_physical",
+      "goal": "motor",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-catch-colors",
+      "topicId": "colors_world",
+      "title": "Xe Tải Hứng Bóng Đúng Màu Sắc",
+      "shortDesc": "Lái xe giỏ sang trái phải hứng đúng bóng màu Cô Trang gọi!",
+      "skillTag": "Nhận diện màu nhanh",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "medium",
+      "hero": "car",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "catch_basket",
+      "params": {
+        "pack": "colors"
+      },
+      "domain": "moet_aesthetic",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-catch-numbers",
+      "topicId": "numbers",
+      "title": "Đoàn Tàu Hứng Số 1–5 Rơi Nhẹ",
+      "shortDesc": "Điều khiển đoàn tàu hứng đúng chữ số đang rơi từ bầu trời!",
+      "skillTag": "Mặt số 1–5",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "medium",
+      "hero": "train",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "catch_basket",
+      "params": {
+        "pack": "numbers"
+      },
+      "domain": "moet_cognitive",
+      "goal": "math",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-catch-vn-letters",
+      "topicId": "vietnamese_abc",
+      "title": "Ba Lô Hứng Chữ Cái Việt (A, B, C, O, M)",
+      "shortDesc": "Di chuyển ba lô hứng đúng chữ cái tiếng Việt đang bay xuống!",
+      "skillTag": "Mặt chữ cái Việt",
+      "stage": 3,
+      "minAge": 4,
+      "maxAge": 5,
+      "difficulty": "medium",
+      "hero": "book",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "catch_basket",
+      "params": {
+        "pack": "vn_letters"
+      },
+      "domain": "moet_language",
+      "goal": "vietnamese",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-catch-en-words",
+      "topicId": "english_babilala",
+      "title": "Đĩa Bay Hứng Từ Tiếng Anh (Apple, Star, Sun)",
+      "shortDesc": "Lái đĩa bay hứng đúng biểu tượng từ vựng tiếng Anh chuẩn Anh–Anh!",
+      "skillTag": "Từ vựng Anh phản xạ",
+      "stage": 3,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "medium",
+      "hero": "rocket",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "catch_basket",
+      "params": {
+        "pack": "en_words"
+      },
+      "domain": "moet_language",
+      "goal": "english",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-catch-fruits",
+      "topicId": "animals_nature",
+      "title": "Thu Hoạch Vườn Quả Mùa Hè",
+      "shortDesc": "Hứng dâu tây, dưa hấu, dứa vàng, nho tím tươi ngon vào giỏ!",
+      "skillTag": "Thế giới thực vật",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "apple",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "catch_basket",
+      "params": {
+        "pack": "fruits"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-build-robot",
+      "topicId": "superheroes",
+      "title": "Lắp Ráp Robot Siêu Nhân Thông Minh",
+      "shortDesc": "Ghép từng bộ phận: Thân, Đầu, Tay Sắt, Khiên và Tia Chớp cho Robot!",
+      "skillTag": "Lắp ghép tư duy",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "robot",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "dress_build",
+      "params": {
+        "pack": "robot"
+      },
+      "domain": "moet_cognitive",
+      "goal": "math",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-build-firetruck",
+      "topicId": "touch_arcade",
+      "title": "Chế Tạo Xe Cứu Hỏa Siêu Tốc",
+      "shortDesc": "Tự tay lắp thân xe đỏ, bánh xe tròn, thang cứu hộ, còi hụ & vòi nước!",
+      "skillTag": "Kỹ năng lắp xe",
+      "stage": 2,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "firetruck",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "dress_build",
+      "params": {
+        "pack": "firetruck"
+      },
+      "domain": "moet_physical",
+      "goal": "motor",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-build-cake",
+      "topicId": "colors_world",
+      "title": "Làm Bánh Sinh Nhật Tặng Cô Trang",
+      "shortDesc": "Xếp đế bánh, phủ kem tươi, trang trí dâu tây, anh đào và cắm nến!",
+      "skillTag": "Sáng tạo nghệ thuật",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "cake",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "dress_build",
+      "params": {
+        "pack": "cake"
+      },
+      "domain": "moet_aesthetic",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-build-castle",
+      "topicId": "thinking",
+      "title": "Xây Lâu Đài Cổ Tích Từ Hình Học",
+      "shortDesc": "Lắp tường vuông, cửa lớn, tháp cao, mái tam giác và cắm cờ!",
+      "skillTag": "Không gian hình học",
+      "stage": 3,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "medium",
+      "hero": "castle",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "dress_build",
+      "params": {
+        "pack": "castle"
+      },
+      "domain": "moet_cognitive",
+      "goal": "math",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-build-rocket",
+      "topicId": "superheroes",
+      "title": "Chế Tạo Tên Lửa Phóng Lên Vũ Trụ",
+      "shortDesc": "Lắp thân tên lửa, cửa sổ tròn, mũi nhọn, cánh đuôi và bật lửa đẩy!",
+      "skillTag": "Khám phá vũ trụ",
+      "stage": 3,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "medium",
+      "hero": "rocket",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "dress_build",
+      "params": {
+        "pack": "rocket"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-build-snowman",
+      "topicId": "time_daily",
+      "title": "Đắp Bạn Người Tuyết Mùa Đông",
+      "shortDesc": "Tự tay lăn cầu tuyết, gắn mũi cà rốt, quàng khăn ấm & đội mũ đẹp!",
+      "skillTag": "Khám phá 4 mùa",
+      "stage": 2,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "snowman",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "dress_build",
+      "params": {
+        "pack": "snowman"
+      },
+      "domain": "moet_aesthetic",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-grow-sunflower",
+      "topicId": "animals_nature",
+      "title": "Gieo Hạt & Tưới Nước Nở Hoa Hướng Dương",
+      "shortDesc": "Trải nghiệm gieo hạt, tưới nước, gọi nắng ấm để hoa hướng dương nở rộ!",
+      "skillTag": "Vòng đời thực vật",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "sunflower",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "garden_grow",
+      "params": {
+        "pack": "sunflower"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-grow-appletree",
+      "topicId": "animals_nature",
+      "title": "Trồng Cây Táo Đỏ & Hái Táo Vào Giỏ",
+      "shortDesc": "Chăm sóc hạt táo lớn thành cây táo sai trĩu quả rồi hái vào giỏ!",
+      "skillTag": "Tư duy nhân quả",
+      "stage": 2,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "apple",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "garden_grow",
+      "params": {
+        "pack": "appletree"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-grow-rainbow-flowers",
+      "topicId": "colors_world",
+      "title": "Chăm Vườn Hoa Cầu Vồng 5 Sắc Màu",
+      "shortDesc": "Trồng hoa đỏ, hoa vàng, hoa tím, tưới nước và gọi bướm xinh bay tới!",
+      "skillTag": "Thiên nhiên & màu sắc",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "flower",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "garden_grow",
+      "params": {
+        "pack": "rainbow_flowers"
+      },
+      "domain": "moet_aesthetic",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-grow-carrot-farm",
+      "topicId": "measurement",
+      "title": "Nông Trại Nhổ Cà Rốt Khổng Lồ",
+      "shortDesc": "Xới đất, tưới nước, phơi nắng rồi nhổ củ cà rốt siêu to tặng Thỏ Trắng!",
+      "skillTag": "Kỹ năng chăm cây",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "carrot",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "garden_grow",
+      "params": {
+        "pack": "carrot_farm"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-grow-en-garden",
+      "topicId": "english_babilala",
+      "title": "Khu Vườn Tiếng Anh (Seed, Water, Sun, Flower)",
+      "shortDesc": "Học 5 từ vựng thiên nhiên chuẩn Anh–Anh qua trải nghiệm trồng cây thật!",
+      "skillTag": "Tiếng Anh thực hành",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "sunflower",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "garden_grow",
+      "params": {
+        "pack": "en_garden"
+      },
+      "domain": "moet_language",
+      "goal": "english",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-grow-butterfly",
+      "topicId": "animals_nature",
+      "title": "Kỳ Diệu Sâu Xanh Hóa Thành Bướm Xinh",
+      "shortDesc": "Chạm khám phá 5 bước biến hình: Trứng → Sâu → Kén → Nắng → Bướm Xinh!",
+      "skillTag": "Khoa học mầm non",
+      "stage": 3,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "medium",
+      "hero": "butterfly",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "garden_grow",
+      "params": {
+        "pack": "butterfly"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-drums-animals",
+      "topicId": "colors_world",
+      "title": "Ban Nhạc Thú Rừng Đánh Trống Bắt Nhịp",
+      "shortDesc": "Nhìn bạn Gấu, Mèo, Vịt, Thỏ phát sáng rồi chạm lại đúng nhịp thật vui!",
+      "skillTag": "Cảm thụ nhịp điệu",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "bear",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "rhythm_drums",
+      "params": {
+        "pack": "animals"
+      },
+      "domain": "moet_aesthetic",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-drums-colors",
+      "topicId": "touch_puzzle_memory",
+      "title": "Đèn Sân Khấu 4 Màu Nhớ Nhịp Siêu Nhanh",
+      "shortDesc": "Rèn trí nhớ ngắn hạn qua 4 ô đèn phát sáng kèm âm thanh vui nhộn!",
+      "skillTag": "Trí nhớ nhịp điệu",
+      "stage": 3,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "medium",
+      "hero": "star",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "rhythm_drums",
+      "params": {
+        "pack": "colors"
+      },
+      "domain": "moet_cognitive",
+      "goal": "memory",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-drums-numbers",
+      "topicId": "patterns",
+      "title": "Gõ Trống Đếm Nhịp 1–4 Theo Quy Luật",
+      "shortDesc": "Nhớ đúng thứ tự các mặt trống số 1, 2, 3, 4 phát sáng liên tiếp!",
+      "skillTag": "Quy luật thứ tự",
+      "stage": 3,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "medium",
+      "hero": "drum",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "rhythm_drums",
+      "params": {
+        "pack": "numbers"
+      },
+      "domain": "moet_cognitive",
+      "goal": "math",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-drums-superhero",
+      "topicId": "superheroes",
+      "title": "Nhịp Điệu Siêu Nhân Đánh Thức Năng Lượng",
+      "shortDesc": "Chạm đúng thứ tự Tia Chớp, Băng Giá, Rừng Xanh, Lửa Hồng phát sáng!",
+      "skillTag": "Trí nhớ siêu nhân",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "medium",
+      "hero": "hero-bolt",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "rhythm_drums",
+      "params": {
+        "pack": "superhero"
+      },
+      "domain": "moet_cognitive",
+      "goal": "memory",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-drums-en-beats",
+      "topicId": "english_babilala",
+      "title": "Nhịp Điệu Tiếng Anh (Red, Blue, Yellow, Green)",
+      "shortDesc": "Bắt nhịp ánh sáng 4 màu sắc tiếng Anh sinh động rèn phản xạ siêu nhạy!",
+      "skillTag": "Nhịp điệu song ngữ",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "rainbow",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "rhythm_drums",
+      "params": {
+        "pack": "en_beats"
+      },
+      "domain": "moet_language",
+      "goal": "english",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "fun-drums-farm",
+      "topicId": "eq_memory",
+      "title": "Hòa Tấu Nông Trại Vui Vẻ (Gà, Vịt, Cún, Ếch)",
+      "shortDesc": "Lắng nghe tiếng đàn và chạm lại đúng thứ tự các bạn thú nông trại!",
+      "skillTag": "Trí nhớ âm thanh",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "duck",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "rhythm_drums",
+      "params": {
+        "pack": "farm"
+      },
+      "domain": "moet_social",
+      "goal": "memory",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
     }
   ]
 }

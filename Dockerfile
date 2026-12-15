@@ -13,8 +13,8 @@ RUN useradd -m -u 1000 user
 
 WORKDIR /app
 
-# Install native x86_64 sherpa-onnx 1.12.40 (includes built-in espeak-ng phonemizer)
-RUN pip install --no-cache-dir "sherpa-onnx==1.12.40"
+# Install native x86_64 sherpa-onnx 1.12.40 + lameenc MP3 encoder (7x smaller TTS audio!)
+RUN pip install --no-cache-dir "sherpa-onnx==1.12.40" "lameenc==1.8.1"
 
 # Download & verify all 6 free Vietnamese neural AI voices at build time
 COPY huggingface/prepare_models.py /app/prepare_models.py

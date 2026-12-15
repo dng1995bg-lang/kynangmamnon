@@ -1,0 +1,15 @@
+{
+  "appId": "vn.cotrangkids.app",
+  "appName": "Cô Trang Kids",
+  "webDir": "../static",
+  "server": {
+    "url": "https://kynangmamnon.onrender.com",
+    "cleartext": false
+  },
+  "ios": {
+    "contentInset": "automatic"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

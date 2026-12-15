@@ -11,6 +11,7 @@ Zero external dependencies — Python 3 stdlib ThreadingHTTPServer with:
 from __future__ import annotations
 
 import collections
+import gzip
 import hmac
 import http.cookies
 import http.server
@@ -36,6 +37,31 @@ MAX_BODY_BYTES = 128 * 1024
 MAX_MEDIA_UPLOAD_BYTES = 1_600_000
 SOCKET_TIMEOUT_SEC = 15.0
 MAX_CONCURRENT_REQUESTS = 48
+_GZIP_CACHE_LOCK = threading.Lock()
+_GZIP_STATIC_CACHE: Dict[Tuple[str, int, int], bytes] = {}
+_COMPRESSIBLE_EXTS = {".html", ".js", ".mjs", ".css", ".json", ".svg", ".webmanifest", ".txt", ".mobileconfig"}
+_EXTRA_MIMES = {
+    ".webmanifest": "application/manifest+json; charset=utf-8",
+    ".mobileconfig": "application/x-apple-aspen-config",
+    ".ico": "image/x-icon",
+    ".zip": "application/zip",
+}
+
+
+def _accepts_gzip(header_val: str) -> bool:
+    for part in (header_val or "").lower().split(","):
+        segs = [s.strip() for s in part.split(";") if s.strip()]
+        if not segs or segs[0] != "gzip":
+            continue
+        q = 1.0
+        for p in segs[1:]:
+            if p.startswith("q="):
+                try:
+                    q = float(p[2:])
+                except ValueError:
+                    q = 0.0
+        return q > 0.0
+    return False
 
 
 def _sniff_image_mime(raw: bytes) -> Optional[str]:
@@ -358,22 +384,49 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 self.send_error(404, "Not Found")
                 return
 
-        content_type, _ = mimetypes.guess_type(str(target))
-        if not content_type:
-            content_type = "application/octet-stream"
-        if content_type.startswith("text/") or content_type in ("application/javascript", "image/svg+xml"):
-            content_type += "; charset=utf-8"
+        ext = target.suffix.lower()
+        if ext in _EXTRA_MIMES:
+            content_type = _EXTRA_MIMES[ext]
+        else:
+            content_type, _ = mimetypes.guess_type(str(target))
+            if not content_type:
+                content_type = "application/octet-stream"
+            if content_type.startswith("text/") or content_type in ("application/javascript", "image/svg+xml"):
+                content_type += "; charset=utf-8"
 
-        data = target.read_bytes()
+        st = target.stat()
+        raw_data = target.read_bytes()
+        accept_enc = self.headers.get("Accept-Encoding") or ""
+        use_gzip = ext in _COMPRESSIBLE_EXTS and len(raw_data) >= 512 and _accepts_gzip(accept_enc)
+        if use_gzip:
+            ck = (str(target), st.st_mtime_ns, st.st_size)
+            with _GZIP_CACHE_LOCK:
+                gz_data = _GZIP_STATIC_CACHE.get(ck)
+            if gz_data is None:
+                gz_data = gzip.compress(raw_data, compresslevel=6)
+                with _GZIP_CACHE_LOCK:
+                    if len(_GZIP_STATIC_CACHE) > 256:
+                        _GZIP_STATIC_CACHE.clear()
+                    _GZIP_STATIC_CACHE[ck] = gz_data
+            data = gz_data
+        else:
+            data = raw_data
+
         self.send_response(200)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
+        if clean.startswith("downloads/") or ext == ".mobileconfig":
+            safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", target.name)
+            self.send_header("Content-Disposition", f'attachment; filename="{safe_name}"')
         # HTML/JS/CSS must never be served stale: ES sub-modules (./audio.js...) have no version query,
         # so a cached old audio.js silently broke the voice studio in some browsers / WebViews.
-        if target.suffix.lower() in (".html", ".js", ".mjs", ".css", ".json"):
+        if ext in (".html", ".js", ".mjs", ".css", ".json") or clean == "sw.js":
             self.send_header("Cache-Control", "no-store, max-age=0")
         else:
-            self.send_header("Cache-Control", "public, max-age=3600")
+            self.send_header("Cache-Control", "public, max-age=86400")
         self._send_security_headers()
         self.end_headers()
         if not head_only:
@@ -952,8 +1005,15 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 speed = float(body.get("speed", 0.95))
             except Exception:
                 speed = 0.95
+            audio_fmt = "wav" if str(body.get("format") or "").lower() == "wav" else "mp3"
             audio_bytes, content_type, terr = self.server.tts.synthesize(
-                text=text, profile_id=profile, speed_rate=speed, en_accent=accent, mood=mood, cache_only=cache_only
+                text=text,
+                profile_id=profile,
+                speed_rate=speed,
+                en_accent=accent,
+                mood=mood,
+                cache_only=cache_only,
+                audio_format=audio_fmt,
             )
             if cache_only and terr == "cache_miss":
                 self.send_response(204)
@@ -966,7 +1026,7 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(audio_bytes)))
-            self.send_header("Cache-Control", "private, max-age=86400")
+            self.send_header("Cache-Control", "private, max-age=604800")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(audio_bytes)

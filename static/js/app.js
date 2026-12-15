@@ -38,7 +38,7 @@ import { TEACHER_NAME, TEACHER_SIGNATURE, enSay } from './coach-lines.js';
 import { GameSessionRunner } from './games/engine.js';
 import { QuadChoiceRunner } from './games/quad_runner.js';
 import { TouchArcadeRunner } from './games/touch_arcade.js';
-import { PRO_KINDS } from './games/touch_common.js';
+import { PRO_KINDS, FUN_KINDS } from './games/touch_common.js';
 import { buildNumberGameRounds } from './games/numbers.js';
 import { buildSplitMergeRounds } from './games/split_merge.js';
 import { buildThinkingRounds } from './games/thinking.js';
@@ -605,6 +605,9 @@ function renderTopbar() {
         }
 
         <div class="topbar-controls">
+          <button type="button" class="btn btn-ghost btn-sm hide-in-kid-lock" id="topbar-install-app-btn" title="Cài App cho iPhone, iPad, MacBook, Windows, Android" style="font-weight:800;">
+            📲 Cài App
+          </button>
           <button type="button" class="icon-btn-big ${sound.voiceEnabled ? 'is-on' : ''}" id="toggle-voice-btn" title="Bật/tắt giọng đọc Cô Trang" aria-label="Bật/tắt giọng đọc">
             ${sound.voiceEnabled ? '🔊' : '🔇'}
           </button>
@@ -808,6 +811,12 @@ function bindTopbarEvents(root) {
     });
   });
 
+  root.querySelector('#topbar-install-app-btn')?.addEventListener('click', () => {
+    sound.playTap();
+    state.bellOpen = false;
+    openInstallAppModal();
+  });
+
   const voiceBtn = root.querySelector('#toggle-voice-btn');
   if (voiceBtn) {
     voiceBtn.addEventListener('click', () => {
@@ -901,7 +910,10 @@ function renderLanding(root) {
             <div class="brand-sub">${escapeHtml((br.school_name || 'LỘ TRÌNH PHÁT TRIỂN TOÀN DIỆN 2–5 TUỔI').toUpperCase())}</div>
           </div>
         </div>
-        <button type="button" class="btn btn-primary landing-login-top" id="landing-top-login-btn">🔑 Đăng nhập</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-ghost btn-sm" id="landing-install-app-btn" style="background:rgba(255,255,255,0.92);font-weight:800;">📲 Tải App</button>
+          <button type="button" class="btn btn-primary landing-login-top" id="landing-top-login-btn">🔑 Đăng nhập</button>
+        </div>
       </header>
 
       <!-- Flagship 2-Photo Real Cô Trang Cover Showcase -->
@@ -928,6 +940,7 @@ function renderLanding(root) {
             <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:6px;">
               <button type="button" class="landing-price-link" id="hero-scroll-pricing-btn">💳 Xem bảng giá</button>
               <button type="button" class="landing-price-link" id="hero-open-voice-preview-btn">🎙️ Nghe thử 6 giọng Cô Trang</button>
+              <button type="button" class="landing-price-link" id="hero-install-app-btn">📲 Cài App (iPhone / iPad / Mac / Windows / Android)</button>
               <button type="button" class="landing-price-link" id="hero-scroll-contact-btn">💬 Nhắn tin cho Cô Trang</button>
             </div>
           </div>
@@ -1254,6 +1267,14 @@ function renderLanding(root) {
     sound.unlockFromGesture();
     sound.playTap();
     openVoiceSettingsModal();
+  });
+  root.querySelector('#landing-install-app-btn')?.addEventListener('click', () => {
+    sound.playTap();
+    openInstallAppModal();
+  });
+  root.querySelector('#hero-install-app-btn')?.addEventListener('click', () => {
+    sound.playTap();
+    openInstallAppModal();
   });
 
   const guestForm = root.querySelector('#guest-contact-form');
@@ -2398,7 +2419,25 @@ function renderPlayView(root) {
     r.start();
   };
 
-  if (game.input === 'touch' && PRO_KINDS.has(game.kind)) {
+  if (game.input === 'touch' && FUN_KINDS.has(game.kind)) {
+    mount.innerHTML = `<div class="container" style="text-align:center;padding:48px 16px;font-weight:800;color:var(--ink-500);">⏳ Đang mở trò chơi tương tác...</div>`;
+    import('./games/interactive_fun.js')
+      .then(({ InteractiveFunRunner }) => {
+        startLoadedRunner(
+          new InteractiveFunRunner(mount, {
+            game,
+            topic,
+            child,
+            onExit: () => navigate('topic', { topicId: topic.id }),
+            onComplete: handleComplete,
+          })
+        );
+      })
+      .catch(() => {
+        showToast('Không tải được trò chơi tương tác. Vui lòng thử lại!', 'error');
+        navigate('topic', { topicId: topic.id });
+      });
+  } else if (game.input === 'touch' && PRO_KINDS.has(game.kind)) {
     mount.innerHTML = `<div class="container" style="text-align:center;padding:48px 16px;font-weight:800;color:var(--ink-500);">⏳ Đang mở trò chơi tương tác...</div>`;
     import('./games/interactive_pro.js')
       .then(({ InteractiveProRunner }) => {
@@ -3394,6 +3433,139 @@ async function boot() {
     state.view = 'landing';
   }
   renderApp();
+}
+
+let deferredInstallPrompt = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+  });
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
+}
+
+function detectInstallPlatform() {
+  const ua = (navigator.userAgent || '').toLowerCase();
+  const isTouchMac = /macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1;
+  if (/iphone|ipod/.test(ua)) return 'ios';
+  if (/ipad/.test(ua) || isTouchMac) return 'ios';
+  if (/android/.test(ua)) return 'android';
+  if (/win/.test(ua)) return 'windows';
+  if (/mac/.test(ua)) return 'mac';
+  return 'other';
+}
+
+function openInstallAppModal() {
+  const modalRoot = document.getElementById('modal-root');
+  if (!modalRoot) return;
+  const plat = detectInstallPlatform();
+  const isStandalone = window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator?.standalone === true;
+  const platLabel = {
+    ios: 'iPhone / iPad',
+    android: 'Điện thoại / Máy tính bảng Android',
+    mac: 'Máy tính MacBook (macOS)',
+    windows: 'Máy tính Windows 10 / 11',
+    other: 'Thiết bị của bạn',
+  }[plat];
+
+  const close = () => { modalRoot.innerHTML = ''; };
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" id="install-app-bg">
+      <div class="modal-box" style="max-width:740px;" role="dialog" aria-modal="true" aria-label="Tải và cài đặt ứng dụng Cô Trang Kids">
+        <button type="button" class="modal-close" id="install-app-close">×</button>
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
+          <img src="/icons/icon-192.png" alt="Cô Trang Kids" style="width:60px;height:60px;border-radius:16px;box-shadow:0 6px 16px rgba(14,165,233,0.25);" />
+          <div>
+            <h2 style="font-size:1.35rem;margin:0;">📲 Cài Đặt Ứng Dụng Cô Trang Kids</h2>
+            <p style="font-size:0.86rem;color:var(--ink-500);margin:4px 0 0;">
+              Đang mở trên: <strong>${escapeHtml(platLabel)}</strong> ${isStandalone ? '• ✅ Đã cài sẵn App!' : '• Hỗ trợ đủ 5 nền tảng, mở toàn màn hình, tự cập nhật miễn phí!'}
+            </p>
+          </div>
+        </div>
+
+        ${
+          deferredInstallPrompt
+            ? `<div style="padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#DCFCE7,#E0F2FE);border:2.5px solid #22C55E;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div>
+                  <strong style="color:#065F46;font-size:0.96rem;">⚡ Cài trực tiếp 1 chạm (Khuyên dùng cho ${escapeHtml(platLabel)})</strong>
+                  <div style="font-size:0.82rem;color:#047857;">Cài ngay biểu tượng Cô Trang Kids lên màn hình chính, chạy nhanh & mượt như app gốc!</div>
+                </div>
+                <button type="button" class="btn btn-success" id="btn-pwa-install-now">📲 Cài App Ngay</button>
+              </div>`
+            : ''
+        }
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;">
+          <div style="padding:14px;border-radius:18px;background:${plat === 'ios' ? '#EFF6FF' : '#F8FAFC'};border:2.5px solid ${plat === 'ios' ? '#38BDF8' : '#E2E8F0'};">
+            <div style="font-weight:900;font-size:1rem;color:#0F172A;">📱 iPhone &amp; iPad (iOS / iPadOS)</div>
+            <p style="font-size:0.82rem;color:#475569;margin:6px 0 10px;">
+              <strong>Cách 1 (File cài đặt Apple):</strong> Tải hồ sơ bên dưới bằng Safari → bấm <em>Cho phép</em> → vào <strong>Cài đặt → Đã tải về hồ sơ → Cài đặt</strong>.<br/>
+              <strong>Cách 2 (Siêu nhanh 2 chạm):</strong> Ở Safari bấm nút <strong>Chia sẻ (⬆️) → Thêm vào MH chính</strong>.
+            </p>
+            <a class="btn btn-primary btn-sm" href="/downloads/CoTrangKids-iPhone-iPad.mobileconfig" download="CoTrangKids-iPhone-iPad.mobileconfig" style="width:100%;text-align:center;">
+              ⬇️ Tải file cài iPhone / iPad (.mobileconfig)
+            </a>
+          </div>
+
+          <div style="padding:14px;border-radius:18px;background:${plat === 'mac' ? '#EFF6FF' : '#F8FAFC'};border:2.5px solid ${plat === 'mac' ? '#38BDF8' : '#E2E8F0'};">
+            <div style="font-weight:900;font-size:1rem;color:#0F172A;">💻 Máy tính MacBook (macOS)</div>
+            <p style="font-size:0.82rem;color:#475569;margin:6px 0 10px;">
+              Ứng dụng Mac gốc (<strong>Cô Trang Kids.app</strong>) mở cửa sổ độc lập có icon riêng, hỗ trợ sẵn Camera nghiêng đầu &amp; 6 giọng AI. Giải nén → kéo vào thư mục <strong>Applications</strong> (lần đầu chuột phải chọn <em>Mở / Open</em>).
+            </p>
+            <a class="btn btn-primary btn-sm" href="/downloads/CoTrangKids-Mac.zip" download="CoTrangKids-Mac.zip" style="width:100%;text-align:center;">
+              ⬇️ Tải App MacBook (.zip • ~1MB)
+            </a>
+          </div>
+
+          <div style="padding:14px;border-radius:18px;background:${plat === 'windows' ? '#EFF6FF' : '#F8FAFC'};border:2.5px solid ${plat === 'windows' ? '#38BDF8' : '#E2E8F0'};">
+            <div style="font-weight:900;font-size:1rem;color:#0F172A;">🖥️ Máy tính Windows 10 / 11</div>
+            <p style="font-size:0.82rem;color:#475569;margin:6px 0 10px;">
+              Gói cài đặt 1 chạm không dính cảnh báo virus. Giải nén rồi nhấp đúp <strong>Cai-Dat-Co-Trang-Kids.bat</strong> để tạo biểu tượng <strong>Cô Trang Kids</strong> trên Desktop &amp; Start Menu.
+            </p>
+            <a class="btn btn-primary btn-sm" href="/downloads/CoTrangKids-Windows.zip" download="CoTrangKids-Windows.zip" style="width:100%;text-align:center;">
+              ⬇️ Tải bộ cài Windows (.zip • 61KB)
+            </a>
+          </div>
+
+          <div style="padding:14px;border-radius:18px;background:${plat === 'android' ? '#ECFDF5' : '#F8FAFC'};border:2.5px solid ${plat === 'android' ? '#22C55E' : '#E2E8F0'};">
+            <div style="font-weight:900;font-size:1rem;color:#0F172A;">🤖 Điện thoại &amp; Máy tính bảng Android</div>
+            <p style="font-size:0.82rem;color:#475569;margin:6px 0 10px;">
+              Mở trang bằng <strong>Google Chrome</strong> → bấm nút <strong>Cài App Android</strong> bên dưới (hoặc bấm dấu <strong>⋮ góc phải → Cài đặt ứng dụng</strong>) để cài WebAPK chính chủ, không cần bật nguồn không xác định!
+            </p>
+            <button type="button" class="btn btn-success btn-sm" id="btn-android-install" style="width:100%;">
+              📲 Cài App Android ngay
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  modalRoot.querySelector('#install-app-close')?.addEventListener('click', close);
+  modalRoot.querySelector('#install-app-bg')?.addEventListener('click', (e) => {
+    if (e.target.id === 'install-app-bg') close();
+  });
+  const triggerPwaInstall = async () => {
+    if (deferredInstallPrompt) {
+      try {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        if (choice?.outcome === 'accepted') {
+          showToast('🎉 Đang cài đặt biểu tượng Cô Trang Kids lên thiết bị của bạn!', 'success');
+          close();
+          return;
+        }
+      } catch {}
+    }
+    showToast('📱 Trên Chrome Android: bấm dấu ⋮ góc phải → chọn "Cài đặt ứng dụng" (hoặc "Thêm vào màn hình chính")!', 'info');
+  };
+  modalRoot.querySelector('#btn-pwa-install-now')?.addEventListener('click', triggerPwaInstall);
+  modalRoot.querySelector('#btn-android-install')?.addEventListener('click', triggerPwaInstall);
 }
 
 boot();

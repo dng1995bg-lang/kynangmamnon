@@ -454,7 +454,7 @@ class SoundManager {
         const pend = this._pendingAutoplay;
         this._pendingAutoplay = null;
         if (pend.seq === this._speechSeq) {
-          this._playEntry(pend.entry, pend.seq)
+          this._playEntry(pend.entry, pend.seq, pend.playbackRate || 1.0)
             .catch(() => false)
             .finally(() => {
               if (pend.seq === this._speechSeq && !this._pendingAutoplay) this._emitSpeechState('idle');
@@ -615,6 +615,9 @@ class SoundManager {
     }
     this._blobCache.clear();
     this._warmedPersonas?.clear();
+    try {
+      if (typeof caches !== 'undefined' && caches.delete) caches.delete('cotrang-tts-v9').catch(() => {});
+    } catch {}
   }
 
   _refreshBestLocalVoice() {
@@ -1062,17 +1065,50 @@ class SoundManager {
     this._emitSpeechState('idle');
   }
 
-  /** Tải hoặc lấy âm thanh giọng cô đã chọn từ bộ nhớ đệm (kèm cache AudioBuffer đã giải mã cho độ trễ 0ms). */
+  _persistentCacheUrl(cacheKey) {
+    const eng = this.vbeeStatus?.engine || 'local_neural';
+    const vcode = this.vbeeStatus?.profiles?.[this.personaId]?.voice_code || '';
+    return `/__tts_cache__/v9/${encodeURIComponent(eng)}/${encodeURIComponent(vcode)}/${encodeURIComponent(cacheKey)}`;
+  }
+
+  /** Đọc clip MP3 đã lưu bền vững trong CacheStorage của trình duyệt (0ms mạng sau lần tải đầu tiên!). */
+  async _readPersistentTts(cacheKey) {
+    try {
+      if (typeof caches === 'undefined' || !caches.open) return null;
+      const cache = await caches.open('cotrang-tts-v9');
+      const resp = await cache.match(this._persistentCacheUrl(cacheKey));
+      if (!resp) return null;
+      const buf = await resp.arrayBuffer();
+      if (!buf || buf.byteLength < 256) return null;
+      return { buf, ctype: resp.headers.get('content-type') || 'audio/mpeg' };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Lưu bền vững clip MP3 vào CacheStorage (chạy nền, không làm trễ phát tiếng). */
+  _writePersistentTts(cacheKey, buf, ctype) {
+    try {
+      if (typeof caches === 'undefined' || !caches.open || typeof Response === 'undefined' || !buf) return;
+      const copy = buf.slice(0);
+      const keyUrl = this._persistentCacheUrl(cacheKey);
+      caches.open('cotrang-tts-v9').then((cache) => {
+        cache.put(keyUrl, new Response(copy, { headers: { 'Content-Type': ctype || 'audio/mpeg' } })).catch(() => {});
+      }).catch(() => {});
+    } catch {}
+  }
+
+  /** Tải hoặc lấy âm thanh giọng cô đã chọn từ bộ nhớ đệm RAM / CacheStorage / máy chủ (100% trúng cache ở cả 13 mức tốc độ!). */
   async _fetchTtsUrl(
     fullText,
     rate,
     seq,
     { personaId = this.personaId, preview = false, background = false, mood = 'normal', cacheOnly = false } = {}
   ) {
-    const snapped = snapToValidRate(rate);
     const accent = this.getEnAccent();
     const effMood = mood === 'excited' || mood === 'gentle' ? mood : 'normal';
-    const effRate = effMood === 'excited' ? 0.95 : snapped;
+    // Luôn lấy bản MP3 chuẩn (0.95× / 0.90×) để trúng 100% cache đĩa Render ở MỌI mức tốc độ 0.50×–1.20×!
+    const effRate = effMood === 'gentle' ? 0.90 : 0.95;
     const cacheKey = `${personaId}|${effRate.toFixed(2)}|${effMood}|${accent}|${fullText}`;
     const cached = this._blobCache.get(cacheKey);
     if (cached) return cached;
@@ -1094,49 +1130,61 @@ class SoundManager {
     const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const job = (async () => {
       try {
-        const doPost = () =>
-          fetch('/api/tts', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              text: safeSliceTagged(fullText),
-              profile: personaId,
-              speed: effRate,
-              accent,
-              mood: effMood,
-              preview: Boolean(preview),
-              prefetch: Boolean(background),
-              cache_only: Boolean(cacheOnly),
-            }),
-            signal: ctrl?.signal,
-          });
-        let res = await doPost();
-        // Máy chủ trả 204 cho prefetch khi đang bận đọc câu chính -> bỏ qua nhẹ nhàng
-        if (res.status === 204) return null;
-        // Thử lại 1 lần nếu gặp lỗi mạng/503 tạm thời cho lời thoại chính (tránh nhảy sang giọng trình duyệt sai giọng!)
-        if (!background && (res.status === 502 || res.status === 503 || res.status === 504) && seq === this._speechSeq) {
-          await new Promise((r) => setTimeout(r, 350));
-          if (seq !== this._speechSeq) return null;
-          res = await doPost();
-        }
-        if (!res.ok) return null;
-        const ctype = res.headers?.get?.('content-type') || 'audio/wav';
         let buf = null;
         let blob = null;
-        if (!ctype.toLowerCase().startsWith('audio/')) return null;
-        if (typeof res.arrayBuffer === 'function') {
-          buf = await res.arrayBuffer();
-          if ((!background && seq !== this._speechSeq) || !buf || buf.byteLength < 256) return null;
+        let ctype = 'audio/mpeg';
+        // 1. Kiểm tra bộ nhớ đệm bền vững trên máy người dùng (0ms mạng!)
+        const diskHit = await this._readPersistentTts(cacheKey);
+        if (diskHit?.buf) {
+          buf = diskHit.buf;
+          ctype = diskHit.ctype;
           try {
             if (typeof Blob === 'function') blob = new Blob([buf], { type: ctype });
           } catch {}
         } else {
-          blob = await res.blob();
-          if ((!background && seq !== this._speechSeq) || !blob || blob.size < 256) return null;
-          try {
-            buf = await blob.arrayBuffer?.();
-          } catch {}
+          const doPost = () =>
+            fetch('/api/tts', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                text: safeSliceTagged(fullText),
+                profile: personaId,
+                speed: effRate,
+                accent,
+                mood: effMood,
+                preview: Boolean(preview),
+                prefetch: Boolean(background),
+                cache_only: Boolean(cacheOnly),
+              }),
+              signal: ctrl?.signal,
+            });
+          let res = await doPost();
+          // Máy chủ trả 204 cho prefetch khi đang bận đọc câu chính -> bỏ qua nhẹ nhàng
+          if (res.status === 204) return null;
+          // Thử lại 1 lần nếu gặp lỗi mạng/503 tạm thời cho lời thoại chính (tránh nhảy sang giọng trình duyệt sai giọng!)
+          if (!background && (res.status === 502 || res.status === 503 || res.status === 504) && seq === this._speechSeq) {
+            await new Promise((r) => setTimeout(r, 350));
+            if (seq !== this._speechSeq) return null;
+            res = await doPost();
+          }
+          if (!res.ok) return null;
+          ctype = res.headers?.get?.('content-type') || 'audio/mpeg';
+          if (!ctype.toLowerCase().startsWith('audio/')) return null;
+          if (typeof res.arrayBuffer === 'function') {
+            buf = await res.arrayBuffer();
+            if ((!background && seq !== this._speechSeq) || !buf || buf.byteLength < 256) return null;
+            try {
+              if (typeof Blob === 'function') blob = new Blob([buf], { type: ctype });
+            } catch {}
+          } else {
+            blob = await res.blob();
+            if ((!background && seq !== this._speechSeq) || !blob || blob.size < 256) return null;
+            try {
+              buf = await blob.arrayBuffer?.();
+            } catch {}
+          }
+          if (buf && buf.byteLength >= 256) this._writePersistentTts(cacheKey, buf, ctype);
         }
         if ((!background && seq !== this._speechSeq) || timedOut) return null;
         const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
@@ -1206,10 +1254,9 @@ class SoundManager {
     if (this._warmedPersonas.has(pid) || this._warmingPersonas.has(pid)) return;
     this._warmingPersonas.add(pid);
     const accent = this.getEnAccent();
-    const retryRate = snapToValidRate(Math.max(0.50, this.getRateForPersona(pid) - 0.05));
     const clips = [
       ...COACH_LINES.praise.slice(0, 4).map((t) => ({ text: t, rate: 0.95, mood: 'excited' })),
-      ...COACH_LINES.gentleRetry.slice(0, 2).map((t) => ({ text: t, rate: retryRate, mood: 'gentle' })),
+      ...COACH_LINES.gentleRetry.slice(0, 2).map((t) => ({ text: t, rate: 0.90, mood: 'gentle' })),
     ];
     // Chạy nền tuần tự bằng cache_only=true -> chỉ lấy file WAV đã tạo sẵn trên đĩa, KHÔNG BAO GIỜ chạm CPU Render!
     (async () => {
@@ -1250,14 +1297,13 @@ class SoundManager {
     return pickCoachLine(ready.length > 0 ? ready : COACH_LINES.praise);
   }
 
-  /** Chọn câu nhắc thử lại dịu dàng ưu tiên câu ĐÃ có sẵn đúng tốc độ trong RAM trình duyệt (phát tức thì 1ms!). */
+  /** Chọn câu nhắc thử lại dịu dàng ưu tiên câu ĐÃ có sẵn trong RAM trình duyệt (phát tức thì 1ms!). */
   pickReadyRetry() {
     const pid = this.personaId;
     const accent = this.getEnAccent();
-    const rate = this.getEffectiveRate(true);
     const ready = COACH_LINES.gentleRetry.filter((t) => {
       const cleaned = cleanForSpeech(t);
-      return this._blobCache.has(`${pid}|${rate.toFixed(2)}|gentle|${accent}|${cleaned}`);
+      return this._blobCache.has(`${pid}|0.90|gentle|${accent}|${cleaned}`);
     });
     return pickCoachLine(ready.length > 0 ? ready : COACH_LINES.gentleRetry);
   }
@@ -1285,13 +1331,17 @@ class SoundManager {
     const pid = personaId ? getPersonaById(personaId).id : this.personaId;
     const baseRate = this.getRateForPersona(pid);
     const effMood = mood || (excited ? 'excited' : gentle ? 'gentle' : 'normal');
-    const rate = effMood === 'excited'
+    const userRate = effMood === 'excited'
       ? 0.95
       : effMood === 'gentle'
         ? snapToValidRate(Math.max(0.50, baseRate - 0.05))
         : baseRate;
-    const cacheKey = `${pid}|${rate.toFixed(2)}|${effMood}|${this.getEnAccent()}|${joined}`;
-    return { phrases, joined, pid, rate, effMood, cacheKey };
+    const serverRate = effMood === 'gentle' ? 0.90 : 0.95;
+    const playbackRate = effMood === 'excited'
+      ? 1.0
+      : Math.max(0.52, Math.min(1.32, Number((userRate / serverRate).toFixed(3))));
+    const cacheKey = `${pid}|${serverRate.toFixed(2)}|${effMood}|${this.getEnAccent()}|${joined}`;
+    return { phrases, joined, pid, rate: userRate, serverRate, playbackRate, effMood, cacheKey };
   }
 
   /** Kiểm tra câu thoại đã có sẵn trong RAM trình duyệt hay chưa (nếu có -> hiện bảng và phát ngay 0ms!). */
@@ -1305,13 +1355,13 @@ class SoundManager {
 
   /**
    * Nạp và giải mã sẵn AudioBuffer vào RAM trước khi bật bảng câu hỏi -> xuất hiện bảng là Cô Trang đọc NGAY (0ms)!
-   * Trả về: 'ready' (đã sẵn trong RAM), 'timeout' (vẫn đang tải tiếp không hủy), hoặc 'cancelled' (đã bị ngắt/thoát).
+   * Giới hạn chờ ngắn (mặc định 1.8s) để bé không bao giờ phải đợi lâu ngay cả khi mạng chậm.
    */
-  async prepareSpeech(textOrParts, { gentle = false, excited = false, mood = null, maxWaitMs = 6500 } = {}) {
+  async prepareSpeech(textOrParts, { gentle = false, excited = false, mood = null, maxWaitMs = 1800 } = {}) {
     if (!this.voiceEnabled) return 'ready';
     const entrySeq = this._speechSeq;
     if (!this._vbeeStatusKnown && this._statusPromise) {
-      await withTimeout(this._statusPromise, 2500);
+      await withTimeout(this._statusPromise, 1500);
     }
     if (entrySeq !== this._speechSeq || !this.voiceEnabled) return 'cancelled';
     if (!this.vbeeStatus?.connected) return 'ready';
@@ -1324,7 +1374,7 @@ class SoundManager {
     this.stopSpeech();
     const seq = this._speechSeq;
     this._emitSpeechState('loading');
-    const fetchP = this._fetchTtsUrl(meta.joined, meta.rate, seq, {
+    const fetchP = this._fetchTtsUrl(meta.joined, meta.serverRate, seq, {
       personaId: meta.pid,
       background: false,
       mood: meta.effMood,
@@ -1377,7 +1427,7 @@ class SoundManager {
       });
   }
 
-  async _playViaWebAudio(entryOrBuf, seq) {
+  async _playViaWebAudio(entryOrBuf, seq, playbackRate = 1.0) {
     const isEntry = entryOrBuf && typeof entryOrBuf === 'object' && ('buf' in entryOrBuf || 'decoded' in entryOrBuf);
     const arrayBuf = isEntry ? entryOrBuf.buf : entryOrBuf;
     const preDecoded = isEntry ? entryOrBuf.decoded : null;
@@ -1408,9 +1458,13 @@ class SoundManager {
       if (seq !== this._speechSeq) return true;
       if (ctx.state !== 'running' || !decoded || decoded.duration <= 0.02) return false;
 
+      const effPlayback = Math.max(0.52, Math.min(1.32, Number(playbackRate) || 1.0));
       return await new Promise((resolve) => {
         const src = ctx.createBufferSource();
         src.buffer = decoded;
+        if (Math.abs(effPlayback - 1.0) > 0.01 && src.playbackRate) {
+          src.playbackRate.value = effPlayback;
+        }
         src.connect(this.voiceBus || this.masterGain || ctx.destination);
         let settled = false;
         let guardTimer = null;
@@ -1429,10 +1483,11 @@ class SoundManager {
         this._pendingResolves.add(cancelCb);
         src.onended = () => done(true);
         try {
-          const endTime = ctx.currentTime + decoded.duration;
+          const playDur = decoded.duration / effPlayback;
+          const endTime = ctx.currentTime + playDur;
           src.start(0);
           this._duckBgm(true);
-          guardTimer = this._later(() => done(ctx.currentTime >= endTime - 0.05), Math.ceil(decoded.duration * 1000) + 1200);
+          guardTimer = this._later(() => done(ctx.currentTime >= endTime - 0.05), Math.ceil(playDur * 1000) + 1200);
           this._emitSpeechState('playing');
           try { this._onSpeechStart?.(seq); } catch {}
         } catch {
@@ -1444,17 +1499,11 @@ class SoundManager {
     }
   }
 
-  async _playEntry(entry, seq) {
+  async _playEntry(entry, seq, playbackRate = 1.0) {
     if (!entry || seq !== this._speechSeq) return false;
-    // Play server audio through the context resumed by the user's gesture (0ms if pre-decoded).
-    if (entry.decoded || entry.buf) {
-      const playedWebAudio = await this._playViaWebAudio(entry, seq);
-      if (playedWebAudio || seq !== this._speechSeq) return playedWebAudio;
-    }
-
-    // Reuse the media element unlocked by the gesture when Web Audio fails, or fresh <audio>.
+    const effPlayback = Math.max(0.52, Math.min(1.32, Number(playbackRate) || 1.0));
+    const needsPitchStretch = Math.abs(effPlayback - 1.0) > 0.025;
     const audioUrl = typeof entry === 'string' ? entry : entry.url;
-    if (!audioUrl || typeof Audio === 'undefined') return false;
 
     const tryHtmlAudio = (audio) => new Promise((resolve) => {
       audio.muted = false;
@@ -1462,7 +1511,7 @@ class SoundManager {
       audio.src = audioUrl;
       if ('preservesPitch' in audio) audio.preservesPitch = true;
       if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
-      audio.playbackRate = 1.0;
+      audio.playbackRate = effPlayback;
 
       this._audioEl = audio;
       let settled = false;
@@ -1500,6 +1549,23 @@ class SoundManager {
       }
     }).catch(() => false);
 
+    // Khi phụ huynh chỉnh tốc độ chậm/nhanh khác 0.95×, ưu tiên HTML5 <audio preservesPitch=true> giữ cao độ tự nhiên 100%!
+    if (needsPitchStretch && audioUrl && typeof Audio !== 'undefined') {
+      if (this._sharedAudioEl) {
+        const okShared = await tryHtmlAudio(this._sharedAudioEl);
+        if (okShared || seq !== this._speechSeq) return okShared;
+      }
+      const okFresh = await tryHtmlAudio(new Audio());
+      if (okFresh || seq !== this._speechSeq) return okFresh;
+    }
+
+    // Phát trực tiếp qua Web Audio (1–2ms nếu đã giải mã sẵn trong RAM).
+    if (entry.decoded || entry.buf) {
+      const playedWebAudio = await this._playViaWebAudio(entry, seq, effPlayback);
+      if (playedWebAudio || seq !== this._speechSeq) return playedWebAudio;
+    }
+
+    if (!audioUrl || typeof Audio === 'undefined') return false;
     if (this._sharedAudioEl) {
       const okShared = await tryHtmlAudio(this._sharedAudioEl);
       if (okShared || seq !== this._speechSeq) return okShared;
@@ -1511,17 +1577,20 @@ class SoundManager {
     if (seq !== this._speechSeq) return false;
     const snapped = snapToValidRate(rate);
     const effMood = mood === 'excited' || mood === 'gentle' ? mood : 'normal';
-    const effRate = effMood === 'excited' ? 0.95 : snapped;
-    const cacheKey = `${this.personaId}|${effRate.toFixed(2)}|${effMood}|${this.getEnAccent()}|${fullText}`;
+    const serverRate = effMood === 'gentle' ? 0.90 : 0.95;
+    const playbackRate = effMood === 'excited'
+      ? 1.0
+      : Math.max(0.52, Math.min(1.32, Number((snapped / serverRate).toFixed(3))));
+    const cacheKey = `${this.personaId}|${serverRate.toFixed(2)}|${effMood}|${this.getEnAccent()}|${fullText}`;
     const instantHit = preEntry || this._blobCache.get(cacheKey);
     if (!instantHit) this._emitSpeechState('loading');
-    const entry = instantHit || (await this._fetchTtsUrl(fullText, effRate, seq, { preview, mood: effMood }));
+    const entry = instantHit || (await this._fetchTtsUrl(fullText, serverRate, seq, { preview, mood: effMood }));
     if (!entry || seq !== this._speechSeq) return false;
 
-    const played = await this._playEntry(entry, seq);
+    const played = await this._playEntry(entry, seq, playbackRate);
     if (played || seq !== this._speechSeq) return played;
     // Trình duyệt tạm chặn autoplay: lưu lại để tự phát ngay khi bé chạm màn hình + giữ trạng thái blocked!
-    this._pendingAutoplay = { entry, seq };
+    this._pendingAutoplay = { entry, seq, playbackRate };
     this._emitSpeechState('blocked');
     return false;
   }

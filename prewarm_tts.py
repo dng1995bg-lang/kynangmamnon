@@ -80,7 +80,7 @@ def main() -> None:
         if not text or k in seen:
             return
         seen.add(k)
-        data, _, err = svc.synthesize(text, profile_id=pid, speed_rate=speed, mood=mood)
+        data, _, err = svc.synthesize(text, profile_id=pid, speed_rate=speed, mood=mood, audio_format="mp3")
         if err or not data:
             failed += 1
         else:
@@ -105,7 +105,7 @@ def main() -> None:
             warm(q, pid, 0.95, "normal")
 
     print(
-        f"Pre-warmed {count} WAV cache entries (failed={failed}) for {len(VOICE_PROFILES)} voices in {time.monotonic() - t0:.1f}s.",
+        f"Pre-warmed {count} MP3 audio cache entries (failed={failed}) for {len(VOICE_PROFILES)} voices in {time.monotonic() - t0:.1f}s.",
         flush=True,
     )
 
