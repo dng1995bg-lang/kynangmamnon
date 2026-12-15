@@ -95,7 +95,7 @@ export function openCreateCustomerModal({ onCreated, showToast }) {
             </label>
             <label class="form-group">
               <span>Mật khẩu (để trống = tự sinh ngẫu nhiên)</span>
-              <input type="text" class="form-control" name="password" maxlength="128" placeholder="Để trống để tự tạo MK đẹp..." />
+              <input type="text" class="form-control" name="password" maxlength="100" placeholder="Để trống để tự tạo MK đẹp..." />
             </label>
           </div>
 
@@ -382,7 +382,7 @@ export async function openCustomerCrmModal(userId, initialTab, { onUpdated, show
             <form id="crm-pw-form" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
               <label class="form-group" style="flex:1;min-width:220px;">
                 <span>Nhập mật khẩu mới cho khách (hoặc để trống để tự sinh 10 ký tự đẹp)</span>
-                <input type="text" class="form-control" name="password" id="crm-pw-input" maxlength="128" placeholder="VD: BeBong@2026 hoặc để trống tự sinh..." />
+                <input type="text" class="form-control" name="password" id="crm-pw-input" maxlength="100" placeholder="VD: BeBong@2026 hoặc để trống tự sinh..." />
               </label>
               <button type="submit" class="btn btn-coral">🔑 Cập Nhật Mật Khẩu Mới</button>
               <button type="button" class="btn btn-primary" id="crm-pw-auto-btn">⚡ Tự Sinh MK &amp; Cấp Ngay</button>

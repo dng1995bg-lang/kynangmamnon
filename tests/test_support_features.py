@@ -437,13 +437,19 @@ class SupportFeaturesTests(unittest.TestCase):
             st_f, _ = cust.req(mth, pth, body)
             self.assertEqual(st_f, 403, f"Expected 403 for non-admin {mth} {pth}")
 
-        # 4. Admin resets customer password -> revokes old session & never logs plaintext pw in audit log
+        # 4. Admin resets customer password -> revokes old session & checkout_tokens, enforces <=100 chars, never logs plaintext pw
+        st_long, _ = admin.req("POST", f"/api/admin/users/{uid}/reset-password", {"password": "A" * 101})
+        self.assertEqual(st_long, 400)
+        old_chk_tok = self.server.db.create_checkout_token(uid)
+        self.assertIsNotNone(self.server.db.get_user_by_checkout_token(old_chk_tok))
+
         st_r, res_r = admin.req("POST", f"/api/admin/users/{uid}/reset-password", {"password": ""})
         self.assertEqual(st_r, 200, res_r)
         new_pw = res_r["temp_password"]
         self.assertNotEqual(new_pw, temp_pw)
 
-        # Old customer session is immediately revoked!
+        # Old customer session AND checkout_token are immediately revoked!
+        self.assertIsNone(self.server.db.get_user_by_checkout_token(old_chk_tok))
         st_old, old_me = cust.req("GET", "/api/auth/me")
         self.assertEqual(st_old, 200)
         self.assertFalse(old_me["authenticated"])

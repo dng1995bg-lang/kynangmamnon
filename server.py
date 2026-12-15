@@ -794,8 +794,8 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
             if err:
                 self._send_json({"error": err[1]}, status=err[0])
                 return
-            user, auth_code, auth_msg = self.server.db.authenticate_user_detailed(body.get("email"), body.get("password"))
-            if not user:
+            user, token, auth_code, auth_msg = self.server.db.login_create_session(body.get("email"), body.get("password"))
+            if not user or not token:
                 status_code = 403 if auth_code in ("pending", "expired", "trial_expired", "suspended") else 401
                 payload: Dict[str, Any] = {
                     "error": auth_msg or "Email hoặc mật khẩu chưa đúng.",
@@ -809,7 +809,6 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                         payload["payments"] = self.server.db.get_payment_config()
                 self._send_json(payload, status=status_code)
                 return
-            token = self.server.db.create_session(user["id"])
             children = self.server.db.list_children(user["id"])
             self._send_json({"user": user, "children": children}, status=200, set_cookie=token)
             return

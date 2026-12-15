@@ -64,19 +64,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // CSS / JS / Catalog JSON -> Stale-While-Revalidate (instant paint + background refresh)
+  // CSS / JS / Catalog JSON -> Stale-While-Revalidate (instant paint + background refresh kept alive via waitUntil)
   if (url.pathname.startsWith('/css/') || url.pathname.startsWith('/js/') || url.pathname.startsWith('/data/')) {
     event.respondWith(
       caches.match(req).then((cached) => {
         const net = fetch(req)
-          .then((res) => {
-            if (res.ok && res.type === 'basic') {
+          .then(async (res) => {
+            if (res && res.ok && res.type === 'basic') {
               const clone = res.clone();
-              caches.open(STATIC_CACHE).then((c) => c.put(req, clone)).catch(() => {});
+              const cache = await caches.open(STATIC_CACHE);
+              await cache.put(req, clone).catch(() => {});
             }
             return res;
           })
           .catch(() => cached);
+        event.waitUntil(net);
         return cached || net;
       })
     );

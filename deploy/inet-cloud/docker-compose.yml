@@ -14,7 +14,7 @@ services:
       TTS_THREADS: "2"
       DATA_DIR: "/app/data"
       ADMIN_EMAIL: "${ADMIN_EMAIL:-admin@vuihoccungcon.ap.vn}"
-      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-CoTrang@2026}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in deploy/inet-cloud/.env}"
     volumes:
       # Persistent SQLite DB + uploaded media + TTS MP3 cache on SSD (zero data loss on redeploy!)
       - ../../data:/app/data

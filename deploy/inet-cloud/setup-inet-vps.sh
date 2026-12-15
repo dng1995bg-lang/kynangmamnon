@@ -7,20 +7,22 @@ set -euo pipefail
 REPO_URL="https://github.com/dng1995bg-lang/kynangmamnon.git"
 APP_DIR="/opt/vuihoccungcon"
 BACKUP_DIR="/opt/vuihoccungcon-backups"
+ENV_FILE="${APP_DIR}/deploy/inet-cloud/.env"
 RESTORE_DB=""
-ADMIN_PASS="${ADMIN_PASSWORD:-CoTrang@2026}"
+EXPLICIT_ADMIN_PASS="${ADMIN_PASSWORD:-}"
+GENERATED_PASS=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --restore) RESTORE_DB="${2:-}"; shift 2 ;;
-    --admin-pass) ADMIN_PASS="${2:-}"; shift 2 ;;
+    --admin-pass) EXPLICIT_ADMIN_PASS="${2:-}"; shift 2 ;;
     *) echo "Unknown arg: $1"; exit 1 ;;
   esac
 done
 
-echo "🌸 [1/6] Cài đặt Docker, sqlite3, ufw và tạo 2GB Swap chống tràn RAM..."
+echo "🌸 [1/6] Cài đặt Docker, sqlite3, openssl, ufw và tạo 2GB Swap chống tràn RAM..."
 apt-get update -y
-apt-get install -y ca-certificates curl gnupg git sqlite3 ufw
+apt-get install -y ca-certificates curl gnupg git sqlite3 openssl ufw
 
 if ! swapon --show | grep -q '/swapfile'; then
   fallocate -l 2G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=2048
@@ -50,19 +52,45 @@ else
 fi
 mkdir -p "$APP_DIR/data/tts_cache" "$BACKUP_DIR"
 
-if [[ -n "$RESTORE_DB" && -f "$RESTORE_DB" ]]; then
-  echo "♻️ Khôi phục CSDL từ $RESTORE_DB và kiểm tra toàn vẹn..."
-  cp "$RESTORE_DB" "$APP_DIR/data/vuontoan.db"
-  sqlite3 "$APP_DIR/data/vuontoan.db" "PRAGMA integrity_check;"
+if [[ -n "$RESTORE_DB" ]]; then
+  if [[ ! -f "$RESTORE_DB" ]]; then
+    echo "❌ Không tìm thấy file sao lưu: $RESTORE_DB" >&2
+    exit 1
+  fi
+  echo "♻️ Kiểm tra toàn vẹn bản sao lưu và tạm dừng ứng dụng để khôi phục SQLite an toàn..."
+  SRC_CHECK=$(sqlite3 "$RESTORE_DB" "PRAGMA integrity_check;" | tr -d '\r\n')
+  if [[ "$SRC_CHECK" != "ok" ]]; then
+    echo "❌ File sao lưu bị lỗi toàn vẹn ($SRC_CHECK), hủy khôi phục!" >&2
+    exit 1
+  fi
+  if [[ -f "$APP_DIR/deploy/inet-cloud/docker-compose.yml" ]]; then
+    (cd "$APP_DIR/deploy/inet-cloud" && docker compose down || true)
+  fi
+  rm -f "$APP_DIR/data/vuontoan.db" "$APP_DIR/data/vuontoan.db-wal" "$APP_DIR/data/vuontoan.db-shm"
+  sqlite3 "$RESTORE_DB" ".backup '${APP_DIR}/data/vuontoan.db'"
+  DST_CHECK=$(sqlite3 "$APP_DIR/data/vuontoan.db" "PRAGMA integrity_check;" | tr -d '\r\n')
+  if [[ "$DST_CHECK" != "ok" ]]; then
+    echo "❌ CSDL sau khi khôi phục lỗi toàn vẹn ($DST_CHECK)!" >&2
+    exit 1
+  fi
+  echo "✅ Khôi phục CSDL thành công (PRAGMA integrity_check = ok)!"
 fi
 chown -R 1000:1000 "$APP_DIR/data"
 
-echo "📝 [4/6] Tạo file .env cho Docker Compose..."
-cat > "$APP_DIR/deploy/inet-cloud/.env" <<EOF
-ADMIN_EMAIL=admin@vuihoccungcon.ap.vn
-ADMIN_PASSWORD=${ADMIN_PASS}
-EOF
-chmod 600 "$APP_DIR/deploy/inet-cloud/.env"
+echo "📝 [4/6] Cấu hình .env bảo mật (không ghi đè mật khẩu cũ khi cập nhật)..."
+if [[ -n "$EXPLICIT_ADMIN_PASS" ]]; then
+  if [[ ${#EXPLICIT_ADMIN_PASS} -lt 8 || ${#EXPLICIT_ADMIN_PASS} -gt 100 ]]; then
+    echo "❌ Mật khẩu quản trị phải từ 8 đến 100 ký tự." >&2
+    exit 1
+  fi
+  umask 077
+  printf 'ADMIN_EMAIL=admin@vuihoccungcon.ap.vn\nADMIN_PASSWORD=%s\n' "$EXPLICIT_ADMIN_PASS" > "$ENV_FILE"
+elif [[ ! -f "$ENV_FILE" ]]; then
+  GENERATED_PASS="Vhc$(openssl rand -base64 15 | tr -dc 'A-Za-z0-9' | head -c 13)"
+  umask 077
+  printf 'ADMIN_EMAIL=admin@vuihoccungcon.ap.vn\nADMIN_PASSWORD=%s\n' "$GENERATED_PASS" > "$ENV_FILE"
+fi
+chmod 600 "$ENV_FILE"
 
 echo "🚀 [5/6] Build & khởi chạy Vuihoccungcon + Caddy HTTPS 24/7..."
 cd "$APP_DIR/deploy/inet-cloud"
@@ -78,6 +106,10 @@ SERVER_IP=$(curl -4 -s https://ifconfig.me || hostname -I | awk '{print $1}')
 echo ""
 echo "=================================================================="
 echo "✅ HOÀN TẤT! VUIHOCCUNGCON ĐANG CHẠY 24/7 KHÔNG BAO GIỜ NGỦ ĐÔNG!"
+if [[ -n "$GENERATED_PASS" ]]; then
+  echo "🔐 Mật khẩu Quản trị viên tự sinh (lưu ngay, chỉ hiển thị 1 lần):"
+  echo "   Email: admin@vuihoccungcon.ap.vn | Mật khẩu: ${GENERATED_PASS}"
+fi
 echo "👉 Vào iNET OneShield DNS (vuihoccungcon.ap.vn) cập nhật 2 bản ghi:"
 echo "   1) Tên: @   | Loại: A | Nội dung: ${SERVER_IP} | Bảo vệ: Tắt"
 echo "   2) Tên: www | Loại: A | Nội dung: ${SERVER_IP} | Bảo vệ: Tắt"

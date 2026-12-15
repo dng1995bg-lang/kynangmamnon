@@ -16,7 +16,7 @@ Vuihoccungcon sử dụng **Frontend HTML/CSS/JS + PWA** kết hợp **Backend P
 2. SSH vào máy chủ vừa tạo và chạy đúng 1 lệnh:
    ```bash
    curl -fsSL https://raw.githubusercontent.com/dng1995bg-lang/kynangmamnon/main/deploy/inet-cloud/setup-inet-vps.sh -o setup.sh
-   sudo bash setup.sh --admin-pass "CoTrang@2026"
+   sudo bash setup.sh --admin-pass "<MAT_KHAU_MANH_CUA_BAN>"
    ```
 3. Mở **iNET OneShield → Bản ghi DNS `vuihoccungcon.ap.vn`**, đổi bản ghi `@ A` và `www A` sang **IP của iNET Cloud Server** (vẫn tắt Proxy để Caddy cấp SSL xanh tự động, **giữ nguyên 5 dòng email `oxmail.vn`**).
 4. Truy cập **https://vuihoccungcon.ap.vn** — mở ngay tức thì (< 1 giây) 24/7 suốt 365 ngày!

@@ -1311,6 +1311,93 @@ class Database:
         user, _, _ = self.authenticate_user_detailed(email, password)
         return user
 
+    def login_create_session(
+        self, email: Any, password: Any
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str], Optional[str]]:
+        """Verify password and atomically issue session inside BEGIN IMMEDIATE,
+        rechecking password_hash & active status to eliminate concurrent reset races."""
+        email_clean = clean_str(email, 120).lower()
+        if not email_clean or not isinstance(password, str) or not password or len(password) > 100:
+            return None, None, "invalid", "Email hoặc mật khẩu chưa đúng. Vui lòng kiểm tra lại."
+        conn = self.connect()
+        try:
+            row = conn.execute("SELECT id, password_hash FROM users WHERE email = ?", (email_clean,)).fetchone()
+        finally:
+            conn.close()
+        if not row or not verify_password(password, row["password_hash"]):
+            return None, None, "invalid", "Email hoặc mật khẩu chưa đúng. Vui lòng kiểm tra lại."
+        verified_hash = row["password_hash"]
+        uid = int(row["id"])
+
+        raw_token = secrets.token_urlsafe(32)
+        now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+        now_iso = now.isoformat()
+        expires = now + datetime.timedelta(days=SESSION_TTL_DAYS)
+        conn2 = self.connect(immediate=True)
+        try:
+            conn2.execute("BEGIN IMMEDIATE")
+            fresh = conn2.execute(
+                """SELECT id, email, full_name, phone, role, approval_status, access_expires_at,
+                          is_trial, trial_used, plan_code, plan_label, screen_time_override_min,
+                          last_login_at, password_hash, created_at
+                   FROM users WHERE id = ?""",
+                (uid,),
+            ).fetchone()
+            if not fresh or not hmac.compare_digest(fresh["password_hash"], verified_hash):
+                conn2.execute("ROLLBACK")
+                return None, None, "invalid", "Mật khẩu vừa được thay đổi. Vui lòng đăng nhập lại bằng mật khẩu mới."
+            state = self.access_state(fresh)
+            if state == "pending":
+                conn2.execute("ROLLBACK")
+                return None, None, "pending", "Tài khoản của bạn đang chờ Cô Trang duyệt hoặc hoàn tất chuyển khoản VietQR để mở khóa nhé!"
+            if state == "suspended":
+                conn2.execute("ROLLBACK")
+                return None, None, "suspended", "Tài khoản này đang tạm khóa. Vui lòng liên hệ Zalo Vuihoccungcon để được hỗ trợ."
+            if state == "trial_expired":
+                exp_date = (fresh["access_expires_at"] or "")[:10]
+                conn2.execute("ROLLBACK")
+                return None, None, "trial_expired", f"Thời gian dùng thử miễn phí đã kết thúc ({exp_date}). Vui lòng nâng cấp gói học để tiếp tục mở khóa toàn bộ 260 trò chơi!"
+            if state == "access_expired":
+                exp_date = (fresh["access_expires_at"] or "")[:10]
+                conn2.execute("ROLLBACK")
+                return None, None, "expired", f"Thời hạn học của tài khoản đã hết ({exp_date}). Vui lòng gia hạn gói học để tiếp tục!"
+            conn2.execute("DELETE FROM sessions WHERE expires_at < ?", (now_iso,))
+            conn2.execute(
+                "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+                (hash_token(raw_token), uid, now_iso, expires.isoformat()),
+            )
+            conn2.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now_iso, uid))
+            bg_url = self._media_url_from_conn(conn2, f"user_bg:{uid}")
+            av_url = self._media_url_from_conn(conn2, f"user_avatar:{uid}")
+            conn2.execute("COMMIT")
+            user_dict = {
+                "id": fresh["id"],
+                "email": fresh["email"],
+                "full_name": fresh["full_name"],
+                "phone": fresh["phone"],
+                "role": fresh["role"],
+                "approval_status": fresh["approval_status"],
+                "access_expires_at": fresh["access_expires_at"],
+                "is_trial": bool(fresh["is_trial"]),
+                "trial_used": bool(fresh["trial_used"]),
+                "plan_code": fresh["plan_code"] or "",
+                "plan_label": fresh["plan_label"] or "",
+                "screen_time_override_min": fresh["screen_time_override_min"],
+                "last_login_at": now_iso,
+                "access_state": state,
+                "has_user_bg": bool(bg_url),
+                "user_bg_url": bg_url,
+                "has_user_avatar": bool(av_url),
+                "user_avatar_url": av_url,
+                "created_at": fresh["created_at"],
+            }
+            return user_dict, raw_token, None, None
+        except Exception:
+            conn2.execute("ROLLBACK")
+            raise
+        finally:
+            conn2.close()
+
     def create_session(self, user_id: int) -> str:
         raw_token = secrets.token_urlsafe(32)
         now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
@@ -1548,6 +1635,7 @@ class Database:
                     (new_status, note_clean, target_user_id),
                 )
                 conn.execute("DELETE FROM sessions WHERE user_id = ?", (target_user_id,))
+                conn.execute("DELETE FROM checkout_tokens WHERE user_id = ?", (target_user_id,))
             elif action == "revoke":
                 # Immediately expire access and mark revoked so instant24h cannot restore access without payment
                 past_iso = (now_dt - datetime.timedelta(seconds=5)).isoformat()
@@ -1702,8 +1790,8 @@ class Database:
         if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
             return None, None, "Email không hợp lệ."
         if raw_pw_str:
-            if len(raw_pw_str) < 6 or len(raw_pw_str) > 128:
-                return None, None, "Mật khẩu phải từ 6 đến 128 ký tự."
+            if len(raw_pw_str) < 6 or len(raw_pw_str) > 100:
+                return None, None, "Mật khẩu phải từ 6 đến 100 ký tự."
             final_pw = raw_pw_str
         else:
             final_pw = generate_temp_password(10)
@@ -2085,6 +2173,7 @@ class Database:
                 elif plan_action == "suspend":
                     updates["approval_status"] = "suspended"
                     conn.execute("DELETE FROM sessions WHERE user_id = ?", (target_user_id,))
+                    conn.execute("DELETE FROM checkout_tokens WHERE user_id = ?", (target_user_id,))
                     audit_diff["plan_action"] = "suspend"
                 elif plan_action == "activate":
                     updates["approval_status"] = "approved"
@@ -2122,8 +2211,8 @@ class Database:
         """Reset a customer's password, revoke all active sessions, and log audit (never logging plaintext pw)."""
         raw_pw = str(new_password or "").strip()
         if raw_pw:
-            if len(raw_pw) < 6 or len(raw_pw) > 128:
-                return None, None, "Mật khẩu mới phải từ 6 đến 128 ký tự."
+            if len(raw_pw) < 6 or len(raw_pw) > 100:
+                return None, None, "Mật khẩu mới phải từ 6 đến 100 ký tự."
             final_pw = raw_pw
             mode = "custom"
         else:
@@ -2148,6 +2237,7 @@ class Database:
                 (pw_hash, now_iso, target_user_id),
             )
             cur = conn.execute("DELETE FROM sessions WHERE user_id = ?", (target_user_id,))
+            conn.execute("DELETE FROM checkout_tokens WHERE user_id = ?", (target_user_id,))
             revoked_sessions = cur.rowcount or 0
             self._log_audit(
                 conn,
