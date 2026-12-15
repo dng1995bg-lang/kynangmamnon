@@ -1,5 +1,5 @@
 /**
- * Cô Trang Kids v4 — 6-Voice Studio Neural AI Engine + Per-Voice Slow Speed + Playful Kids BGM + Applause!
+ * Vuihoccungcon v10 — 6-Voice Studio Neural AI Engine + Per-Voice Slow Speed + Playful Kids BGM + Applause!
  *
  * Key Features:
  * - 6 Free Studio Vietnamese Neural AI Voices (5 Female + 1 Male) via /api/tts + Browser fallback
@@ -145,7 +145,7 @@ export const VOICE_PERSONAS = [
     region: 'north',
     defaultRate: 0.95,
     localPitch: 1.06,
-    sampleLine: 'Chào bé yêu! Cô Trang đây, hôm nay hai cô trò mình cùng khám phá thế giới Cô Trang Kids thật vui nhé!',
+    sampleLine: 'Chào bé yêu! Cô Trang đây, hôm nay hai cô trò mình cùng khám phá thế giới Vui Học Cùng Con thật vui nhé!',
   },
   {
     id: 'minh_quan',
@@ -210,7 +210,7 @@ export const VOICE_PERSONAS = [
     region: 'north',
     defaultRate: 0.95,
     localPitch: 1.0,
-    sampleLine: 'Ngày xửa ngày xưa trong khu vườn Cô Trang Kids xanh mát, các bạn siêu nhân đang chờ bé khám phá đấy!',
+    sampleLine: 'Ngày xửa ngày xưa trong khu vườn Vui Học Cùng Con xanh mát, các bạn siêu nhân đang chờ bé khám phá đấy!',
   },
 ];
 
@@ -446,8 +446,8 @@ class SoundManager {
   }
 
   _bindGlobalTouchUnlock() {
-    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function' || window.__ctkAudioUnlockBound) return;
-    window.__ctkAudioUnlockBound = true;
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function' || window.__vhcAudioUnlockBound) return;
+    window.__vhcAudioUnlockBound = true;
     const unlock = () => {
       this.unlockFromGesture();
       if (this._pendingAutoplay) {
@@ -616,7 +616,7 @@ class SoundManager {
     this._blobCache.clear();
     this._warmedPersonas?.clear();
     try {
-      if (typeof caches !== 'undefined' && caches.delete) caches.delete('cotrang-tts-v9').catch(() => {});
+      if (typeof caches !== 'undefined' && caches.delete) caches.delete('vuihoccungcon-tts-v10').catch(() => {});
     } catch {}
   }
 
@@ -1068,14 +1068,14 @@ class SoundManager {
   _persistentCacheUrl(cacheKey) {
     const eng = this.vbeeStatus?.engine || 'local_neural';
     const vcode = this.vbeeStatus?.profiles?.[this.personaId]?.voice_code || '';
-    return `/__tts_cache__/v9/${encodeURIComponent(eng)}/${encodeURIComponent(vcode)}/${encodeURIComponent(cacheKey)}`;
+    return `/__tts_cache__/v10/${encodeURIComponent(eng)}/${encodeURIComponent(vcode)}/${encodeURIComponent(cacheKey)}`;
   }
 
   /** Đọc clip MP3 đã lưu bền vững trong CacheStorage của trình duyệt (0ms mạng sau lần tải đầu tiên!). */
   async _readPersistentTts(cacheKey) {
     try {
       if (typeof caches === 'undefined' || !caches.open) return null;
-      const cache = await caches.open('cotrang-tts-v9');
+      const cache = await caches.open('vuihoccungcon-tts-v10');
       const resp = await cache.match(this._persistentCacheUrl(cacheKey));
       if (!resp) return null;
       const buf = await resp.arrayBuffer();
@@ -1092,7 +1092,7 @@ class SoundManager {
       if (typeof caches === 'undefined' || !caches.open || typeof Response === 'undefined' || !buf) return;
       const copy = buf.slice(0);
       const keyUrl = this._persistentCacheUrl(cacheKey);
-      caches.open('cotrang-tts-v9').then((cache) => {
+      caches.open('vuihoccungcon-tts-v10').then((cache) => {
         cache.put(keyUrl, new Response(copy, { headers: { 'Content-Type': ctype || 'audio/mpeg' } })).catch(() => {});
       }).catch(() => {});
     } catch {}

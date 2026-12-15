@@ -1,5 +1,5 @@
 /**
- * Self-Serve Pro Admin Studio — Cô Trang Kids v7 (7 Tabs):
+ * Self-Serve Pro Admin Studio — Vuihoccungcon v7 (7 Tabs):
  *  1. 👥 Học Viên, Điểm & Ảnh Riêng
  *  2. 💳 Đơn Hàng, Bảng Giá Live (Đồng Bộ Trong/Ngoài), Quyền Lợi & Khuyến Mãi
  *  3. 🏦 Ngân Hàng, Zalo & Tự Động
@@ -96,7 +96,7 @@ export async function renderAdminPortal(container, callbacks) {
   };
 
   const loadAll = async () => {
-    container.innerHTML = `<div class="container"><div class="panel-card" style="text-align:center;padding:38px;">⏳ Đang mở Studio Quản Trị Chuyên Sâu Cô Trang Kids...</div></div>`;
+    container.innerHTML = `<div class="container"><div class="panel-card" style="text-align:center;padding:38px;">⏳ Đang mở Studio Quản Trị Chuyên Sâu Vuihoccungcon...</div></div>`;
     try {
       const [uRes, pRes, cfgRes, evRes, mRes, prRes] = await Promise.all([
         api.adminListUsers(),
@@ -208,7 +208,7 @@ export async function renderAdminPortal(container, callbacks) {
         <div class="section-head">
           <div>
             <span class="pill pill-plum" style="margin-bottom:8px;">🛡️ Studio Quản Trị Chuyên Sâu • Tự Sửa Mọi Thứ Trên Web</span>
-            <h1>Trung Tâm Quản Trị ${escapeHtml(siteConfig.brand.site_title || 'Cô Trang Kids')}</h1>
+            <h1>Trung Tâm Quản Trị ${escapeHtml(siteConfig.brand.site_title || 'Vuihoccungcon')}</h1>
             <p style="color:var(--ink-500);margin-top:4px;">
               Sửa giá gói, bật/tắt dùng thử 3 ngày, đổi ảnh bìa Cô Trang, up ảnh nền riêng cho từng tài khoản, cộng điểm bé, sửa Phiếu Bé Ngoan và đăng Sự Kiện gửi thông báo phụ huynh ngay tại đây!
             </p>
@@ -1283,7 +1283,7 @@ export async function renderAdminPortal(container, callbacks) {
   /* -------------------- TAB 3: BANK, VIETQR, ZALO & AUTO MODE -------------------- */
   const paintBankTab = (body) => {
     const bank = fullConfig.bank || siteConfig.bank;
-    const sampleQr = `https://img.vietqr.io/image/${encodeURIComponent(bank.bank_bin)}-${encodeURIComponent(bank.account_no)}-compact2.png?amount=${encodeURIComponent(fullConfig.plans?.monthly?.amount || 99000)}&addInfo=CTKDEMO1&accountName=${encodeURIComponent(bank.account_name)}`;
+    const sampleQr = `https://img.vietqr.io/image/${encodeURIComponent(bank.bank_bin)}-${encodeURIComponent(bank.account_no)}-compact2.png?amount=${encodeURIComponent(fullConfig.plans?.monthly?.amount || 99000)}&addInfo=VHCDEMO1&accountName=${encodeURIComponent(bank.account_name)}`;
     const customQr = siteMedia.get('payment_qr');
 
     body.innerHTML = `
@@ -1612,7 +1612,7 @@ export async function renderAdminPortal(container, callbacks) {
     const previewCert = {
       id: 'preview',
       title: cc.cert_title || 'PHIẾU BÉ NGOAN',
-      reason: 'Hoàn thành xuất sắc thử thách học tập cùng Cô Trang Kids',
+      reason: 'Hoàn thành xuất sắc thử thách học tập cùng Vuihoccungcon',
       praise_note: cc.cert_default_note || 'Con rất ngoan, tập trung và hoàn thành xuất sắc bài học hôm nay!',
       issuer_name: cc.cert_signer_role ? `${cc.cert_signer_name || 'Cô Trang'} • ${cc.cert_signer_role}` : cc.cert_signer_name || 'Cô Trang',
       theme: 'rose',
@@ -1789,7 +1789,7 @@ export async function renderAdminPortal(container, callbacks) {
           </div>
           <div class="form-group">
             <label for="ev-location">Địa điểm</label>
-            <input id="ev-location" type="text" maxlength="140" class="form-control" placeholder="VD: Lớp Học Mầm Non Cô Trang Kids" value="${escapeHtml(editingEv?.location || '')}" />
+            <input id="ev-location" type="text" maxlength="140" class="form-control" placeholder="VD: Vuihoccungcon" value="${escapeHtml(editingEv?.location || '')}" />
           </div>
         </div>
 

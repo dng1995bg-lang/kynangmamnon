@@ -1,9 +1,9 @@
 {
-  "appId": "vn.cotrangkids.app",
-  "appName": "Cô Trang Kids",
+  "appId": "vn.vuihoccungcon.app",
+  "appName": "Vuihoccungcon",
   "webDir": "../static",
   "server": {
-    "url": "https://kynangmamnon.onrender.com",
+    "url": "https://vuihoccungcon.ap.vn",
     "cleartext": false
   },
   "ios": {

@@ -1,5 +1,5 @@
 /**
- * Vườn Toán Bé Ngoan — Cloudflare Worker (D1 SQLite OR Workers KV automatic storage).
+ * Vuihoccungcon — Cloudflare Worker (D1 SQLite OR Workers KV automatic storage).
  * Supports ALL 30 hands-free Cô Trang games, PBKDF2-SHA256 Web Crypto + timingSafeEqual auth,
  * HttpOnly Secure sessions, play_id deduplication, Same-Origin CSRF checks, and Static Assets.
  */
@@ -8,7 +8,7 @@ const SESSION_COOKIE = 'vtbn_session';
 const SESSION_TTL_SEC = 14 * 86400;
 const PBKDF2_ITERATIONS = 100000;
 const MAX_BODY_BYTES = 128 * 1024;
-const TEACHER_SIGNATURE = 'Cô Trang • Vườn Toán Bé Ngoan';
+const TEACHER_SIGNATURE = 'Cô Trang • Vuihoccungcon';
 
 const ALL_STICKER_IDS = [
   'stk-apple', 'stk-bunny', 'stk-star', 'stk-rose',
@@ -349,7 +349,7 @@ async function handleApiKv(request, env) {
   const kv = env.KV;
 
   if (method === 'GET' && path === '/api/health') {
-    return jsonResponse({ ok: true, app: 'Vườn Toán Bé Ngoan', runtime: 'cloudflare-workers-kv', version: '3.1' }, 200, request);
+    return jsonResponse({ ok: true, app: 'Vuihoccungcon', runtime: 'cloudflare-workers-kv', version: '3.1' }, 200, request);
   }
   if (method === 'GET' && path === '/api/tts/status') {
     return jsonResponse({
@@ -843,7 +843,7 @@ async function handleApiD1(request, env) {
   const db = env.DB;
 
   if (method === 'GET' && path === '/api/health') {
-    return jsonResponse({ ok: true, app: 'Vườn Toán Bé Ngoan', runtime: 'cloudflare-workers-d1', version: '3.1' }, 200, request);
+    return jsonResponse({ ok: true, app: 'Vuihoccungcon', runtime: 'cloudflare-workers-d1', version: '3.1' }, 200, request);
   }
   if (method === 'GET' && path === '/api/tts/status') {
     return jsonResponse({

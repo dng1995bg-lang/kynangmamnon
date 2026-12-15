@@ -17,12 +17,12 @@ sys.path.insert(0, str(BASE_DIR))
 from vbee_tts import VOICE_PROFILES, VbeeTTSService  # noqa: E402
 
 SAMPLE_BY_VOICE = {
-    "ngoc_huyen": "Chào bé yêu! Cô Trang đây, hôm nay hai cô trò mình cùng khám phá thế giới Cô Trang Kids thật vui nhé!",
+    "ngoc_huyen": "Chào bé yêu! Cô Trang đây, hôm nay hai cô trò mình cùng khám phá thế giới Vui Học Cùng Con thật vui nhé!",
     "minh_quan": "Xin chào bé ngoan! Chú Quang Huy sẽ đồng hành cùng con giải những câu đố siêu nhân thật thú vị hôm nay.",
     "tuong_vy": "Chào con nha! Cô Yến Nhi trò chuyện cùng con qua trò chơi nhỏ xinh này, con nghiêng đầu chọn đáp án nhé!",
     "minh_anh": "Chào bé cưng! Cô Minh Anh sẽ đọc từng câu thật chậm rãi và rõ ràng để con chọn đúng ngay nhé!",
     "thu_ha": "Bé yêu ơi, cô Thu Hà thương con lắm! Con nhìn kỹ hai bức tranh rồi nghiêng đầu về phía đáp án đúng nha!",
-    "thao_vy": "Ngày xửa ngày xưa trong khu vườn Cô Trang Kids xanh mát, các bạn siêu nhân đang chờ bé khám phá đấy!",
+    "thao_vy": "Ngày xửa ngày xưa trong khu vườn Vui Học Cùng Con xanh mát, các bạn siêu nhân đang chờ bé khám phá đấy!",
 }
 
 PRAISE_LINES = [

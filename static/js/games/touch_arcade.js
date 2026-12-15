@@ -1,6 +1,6 @@
 /**
- * Cô Trang Kids v5 — iPad & Touch-First Preschool Arcade Engine
- * Inspired by early-childhood interactive learning apps (Cô Trang Kids).
+ * Vuihoccungcon v5 — iPad & Touch-First Preschool Arcade Engine
+ * Inspired by early-childhood interactive learning apps (Vuihoccungcon).
  *
  * 6 Interactive Touch Mechanics (`kind`):
  *  - paint  : Free Drawing & Coloring Canvas with 2026 Heroes / Shapes + PNG save

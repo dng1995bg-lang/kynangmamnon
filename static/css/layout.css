@@ -959,7 +959,7 @@ select.form-control {
   }
 }
 
-/* ========== Cô Trang Kids v4: Flagship Cover, Roadmap, Per-Voice Speed & Admin ========== */
+/* ========== Vuihoccungcon v4: Flagship Cover, Roadmap, Per-Voice Speed & Admin ========== */
 .cover-flagship {
   background:
     radial-gradient(circle at 12% 10%, rgba(255, 212, 59, 0.24) 0%, transparent 42%),
@@ -1419,7 +1419,7 @@ button, a, select, input {
 }
 
 
-/* ========== Cô Trang Kids v6: Live Theme + Per-Account Background + Playful Sky ========== */
+/* ========== Vuihoccungcon v6: Live Theme + Per-Account Background + Playful Sky ========== */
 body {
   background: var(--theme-page-bg, linear-gradient(180deg, #CFEFFF 0%, #E7F7FF 45%, #FFFDF5 82%, #D7F9E1 100%));
   position: relative;
@@ -1927,7 +1927,7 @@ body.hide-sky-anim .kids-sky-backdrop {
   }
 }
 
-/* ========== Cô Trang Kids v6: Announcement Bar, Real-Photo Cover Showcase, Trial Bar, Bell, Events, Points & 6-Tab Studio ========== */
+/* ========== Vuihoccungcon v6: Announcement Bar, Real-Photo Cover Showcase, Trial Bar, Bell, Events, Points & 6-Tab Studio ========== */
 .announcement-bar {
   background: linear-gradient(90deg, #EC4899 0%, #F59E0B 50%, #38BDF8 100%);
   color: #FFFFFF;
@@ -2394,7 +2394,7 @@ body.hide-sky-anim .kids-sky-backdrop {
   }
 }
 
-/* ==================== Cô Trang Kids v7: MOET 5-Domain Hub, Smart Recommender, Focus Lock & Live Preview ==================== */
+/* ==================== Vuihoccungcon v7: MOET 5-Domain Hub, Smart Recommender, Focus Lock & Live Preview ==================== */
 
 body.kid-focus-lock .hide-in-kid-lock {
   display: none !important;

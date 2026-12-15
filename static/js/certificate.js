@@ -12,7 +12,7 @@ import { renderCertificateSvg, renderFlowerBadge, renderIconSvg } from './svg-ar
 export function buildCertRenderOptions(child = null, photoOverride = null) {
   const cc = siteConfig.certificate || {};
   return {
-    certOrg: cc.cert_org || '🌸 CÔ TRANG KIDS 🌸',
+    certOrg: cc.cert_org || '🌸 VUIHOCCUNGCON 🌸',
     certTitle: cc.cert_title || 'PHIẾU BÉ NGOAN',
     signerName: cc.cert_signer_name || 'Cô Trang',
     signerRole: cc.cert_signer_role || 'Giáo viên chủ nhiệm',

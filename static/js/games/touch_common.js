@@ -1,5 +1,5 @@
 /**
- * Shared helpers for Cô Trang Kids Touch & Interactive Pro Game Engines.
+ * Shared helpers for Vuihoccungcon Touch & Interactive Pro Game Engines.
  */
 
 export const PRO_KINDS = new Set(['puzzle', 'match', 'phonics', 'mouse', 'typing', 'story']);

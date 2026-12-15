@@ -1,6 +1,6 @@
 /**
  * Safe Screen-Time Tracker (15–20 min/session, 60 min/day) & Kid Focus Lock + Guided Access Guide
- * for Cô Trang Kids v7.
+ * for Vuihoccungcon v7.
  *
  * Honest soft healthy-habit guard inside the browser alongside OS Guided Access / Screen Time.
  */
@@ -345,7 +345,7 @@ class ScreenTimeManager {
           <div class="guided-access-box">
             <strong>📌 Mẹo khóa phím bấm trên thiết bị (chống bé chạm nhầm ra ngoài):</strong>
             <ul>
-              <li><strong>📱 iPad / iPhone (Guided Access):</strong> Cài đặt → Trợ năng → <em>Truy cập được hướng dẫn</em> → Bật. Khi vào Cô Trang Kids, bấm <strong>3 lần nút Nguồn/Home</strong> để khóa cố định trong trang học!</li>
+              <li><strong>📱 iPad / iPhone (Guided Access):</strong> Cài đặt → Trợ năng → <em>Truy cập được hướng dẫn</em> → Bật. Khi vào Vuihoccungcon, bấm <strong>3 lần nút Nguồn/Home</strong> để khóa cố định trong trang học!</li>
               <li><strong>🤖 Android (App Pinning):</strong> Cài đặt → Bảo mật → <em>Ghim màn hình (Screen Pinning)</em> để giữ bé luôn ở đúng màn hình học.</li>
               <li><strong>💻 Windows / MacBook:</strong> Bật toàn màn hình (<strong>F11</strong> trên Windows hoặc <strong>⌃⌘F</strong> trên Mac) + bật <em>Chế Độ Bé Tập Trung</em> ở trên để ẩn nút Quản trị, Đăng xuất và Nâng cấp.</li>
             </ul>

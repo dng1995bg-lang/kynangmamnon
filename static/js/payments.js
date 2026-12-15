@@ -1,5 +1,5 @@
 /**
- * Live VietQR & Zalo Payment Flow + Hard Paywall Lock Modal for Cô Trang Kids v7.
+ * Live VietQR & Zalo Payment Flow + Hard Paywall Lock Modal for Vuihoccungcon v7.
  * Reads live Admin-editable plans, prices, perks, promo banner, trial days, bank & Zalo.
  */
 
@@ -83,7 +83,7 @@ export function renderPricingSectionHtml(cfgOverride = null, opts = {}) {
             const perks =
               Array.isArray(p.perks) && p.perks.length
                 ? p.perks
-                : PLAN_PERKS[p.id] || [p.subtitle || 'Mở khóa trọn bộ 200 trò chơi Cô Trang Kids'];
+                : PLAN_PERKS[p.id] || [p.subtitle || 'Mở khóa trọn bộ 200 trò chơi Vuihoccungcon'];
             const isHighlighted = recPlanId ? p.id === recPlanId : Boolean(p.popular);
             return `
           <article class="pricing-card ${isHighlighted ? 'is-popular' : ''}">
@@ -215,7 +215,7 @@ export async function openPaymentCheckoutModal({
       const ext = blob.type.includes('jpeg') ? 'jpg' : 'png';
       const file = new File([blob], `vietqr-cotrang-kids.${ext}`, { type: blob.type || 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'Mã VietQR Cô Trang Kids' });
+        await navigator.share({ files: [file], title: 'Mã VietQR Vuihoccungcon' });
         return;
       }
       const url = URL.createObjectURL(blob);
@@ -241,7 +241,7 @@ export async function openPaymentCheckoutModal({
     const planMeta = plansList.find((p) => p.id === selectedPlan) || plansList[0] || DEFAULT_PLANS[1];
     const qrSrc = order?.vietqr_url || bank.static_qr_url || '/images/vietqr-bidv.jpg';
     const amountFmt = order?.price_label || planMeta.price_label;
-    const code = order?.code || 'CTK...';
+    const code = order?.code || 'VHC...';
     const zaloPhone = bank.zalo_phone || '0355346135';
     const zaloUrl = bank.zalo_url || `https://zalo.me/${zaloPhone}`;
     const zaloText = `Chào Cô Trang! Mình vừa chuyển khoản ${amountFmt} (${planMeta.name}) cho tài khoản ${userEmail || userName}. Mã đơn: ${code}. Nhờ cô kích hoạt giúp bé nhé!`;
@@ -258,7 +258,7 @@ export async function openPaymentCheckoutModal({
 
     modalRoot.innerHTML = `
       <div class="modal-backdrop" id="pay-modal-bg">
-        <div class="modal-box pay-modal-box" role="dialog" aria-modal="true" aria-label="Thanh toán VietQR Cô Trang Kids">
+        <div class="modal-box pay-modal-box" role="dialog" aria-modal="true" aria-label="Thanh toán VietQR Vuihoccungcon">
           ${locked ? '' : `<button type="button" class="modal-close" id="pay-modal-close" aria-label="Đóng">×</button>`}
 
           ${lockBannerHtml}
@@ -266,7 +266,7 @@ export async function openPaymentCheckoutModal({
           <div style="text-align:center;margin-bottom:14px;">
             <span class="pill pill-sun">💳 Thanh Toán VietQR Siêu Nhanh • ${escapeHtml(bank.bank_short || 'BIDV')}</span>
             <h2 style="font-size:1.48rem;margin-top:6px;">
-              ${locked ? 'Nâng Cấp Gói Học Để Tiếp Tục' : 'Kích Hoạt Tài Khoản Cô Trang Kids'}
+              ${locked ? 'Nâng Cấp Gói Học Để Tiếp Tục' : 'Kích Hoạt Tài Khoản Vuihoccungcon'}
             </h2>
             ${userEmail ? `<p style="font-size:0.86rem;color:var(--ink-500);font-weight:700;">Tài khoản: <strong>${escapeHtml(userEmail)}</strong> ${userName ? `(${escapeHtml(userName)})` : ''}</p>` : ''}
           </div>

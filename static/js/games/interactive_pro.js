@@ -1,5 +1,5 @@
 /**
- * Cô Trang Kids v7 — Interactive Pro Game Engine (iPad, iPhone, Windows & MacBook)
+ * Vuihoccungcon v7 — Interactive Pro Game Engine (iPad, iPhone, Windows & MacBook)
  * Inspired by Bimi Boo, Vkids, Timpy, KidsUP, Monkey Junior, Duolingo ABC,
  * Lingokids, ICANKid, Khan Academy Kids, Basic Mouse Skills & Typing Fingers.
  *

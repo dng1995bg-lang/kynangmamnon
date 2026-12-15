@@ -1,5 +1,5 @@
 /**
- * Cô Trang Kids v6:
+ * Vuihoccungcon v6:
  *  - School Events Calendar & Parent Announcements Page + Detail Modal + RSVP
  *  - Bonus Points & Rank Ladder Modal + Daily Check-In
  *  - Per-Account Background & Photo Avatar Customizer Modal (Parent & Child)
@@ -143,7 +143,7 @@ export function renderEventsPage(container, state, callbacks) {
             <span class="pill pill-pink" style="margin-bottom:8px;">📅 Lịch Sự Kiện &amp; Thông Báo Lớp Cô Trang</span>
             <h1>Sự Kiện &amp; Tin Tức Cho Phụ Huynh</h1>
             <p style="color:var(--ink-500);margin-top:4px;">
-              Cập nhật lịch lễ hội, cuộc thi vẽ tranh, hoạt động ngoại khóa và thông báo quan trọng từ Cô Trang Kids.
+              Cập nhật lịch lễ hội, cuộc thi vẽ tranh, hoạt động ngoại khóa và thông báo quan trọng từ Vuihoccungcon.
             </p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">

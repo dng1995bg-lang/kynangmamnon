@@ -1,5 +1,5 @@
 /**
- * Cô Trang Kids — 10-Template Preschool Game Pack (82 New Games for Ages 2–5).
+ * Vuihoccungcon — 10-Template Preschool Game Pack (82 New Games for Ages 2–5).
  * Every single round follows the strict hands-free 2-choice contract:
  * { prompt, speakPrompt, hint, correctExplain, questionHtml | renderQuestion, leftChoice, rightChoice, correctSide }
  */

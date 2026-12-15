@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Cô Trang Kids — Phát Triển Toàn Diện (2–5 Tuổi)",
-  "short_name": "Cô Trang Kids",
-  "description": "230 trò chơi giáo dục mầm non chuẩn 5 lĩnh vực Bộ GD&ĐT, 6 giọng đọc AI tiếng Việt & chuẩn Anh–Anh, phiếu bé ngoan sinh động.",
+  "name": "Vuihoccungcon — Vui Học Cùng Con (2–5 Tuổi)",
+  "short_name": "Vuihoccungcon",
+  "description": "230 trò chơi giáo dục mầm non chuẩn 5 lĩnh vực Bộ GD&ĐT tại vuihoccungcon.ap.vn, 6 giọng đọc AI tiếng Việt & chuẩn Anh–Anh, phiếu bé ngoan sinh động.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

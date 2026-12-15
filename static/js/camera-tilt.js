@@ -1,5 +1,5 @@
 /**
- * Hands-Free Webcam Head-Tilt Controller for Preschoolers (2-5yo) — Cô Trang Kids v4.
+ * Hands-Free Webcam Head-Tilt Controller for Preschoolers (2-5yo) — Vuihoccungcon v4.
  *
  * Ergonomics upgrades (per Claude Pro + Codex architecture):
  * - Native 4:3 wide camera stage mapping (264x198 desktop / 220x165 mobile — no cramped circle crop!)

@@ -57,7 +57,7 @@ export function renderParentDashboard(container, state, callbacks) {
       <div class="section-head">
         <div>
           <span class="pill pill-plum" style="margin-bottom:8px;">
-            ${user.role === 'admin' ? '👑 Quản Trị Viên • Cô Trang Kids' : user.role === 'teacher' ? '👩‍🏫 Tài khoản Giáo Viên Mầm Non' : '👨‍👩‍👧 Tài khoản Phụ Huynh'}
+            ${user.role === 'admin' ? '👑 Quản Trị Viên • Vuihoccungcon' : user.role === 'teacher' ? '👩‍🏫 Tài khoản Giáo Viên Mầm Non' : '👨‍👩‍👧 Tài khoản Phụ Huynh'}
           </span>
           <h1>Góc Phụ Huynh &amp; Giáo Viên</h1>
           <p style="color:var(--ink-500);margin-top:4px;">
@@ -410,7 +410,7 @@ export function openChildFormModal(existingChild, callbacks) {
         callbacks.showToast(`Đã cập nhật hồ sơ ${payload.name}!`, 'success');
       } else {
         const res = await api.createChild(payload);
-        callbacks.showToast(`Chào mừng ${payload.name} đến với Cô Trang Kids!`, 'success');
+        callbacks.showToast(`Chào mừng ${payload.name} đến với Vuihoccungcon!`, 'success');
         if (res.child) callbacks.setActiveChildId(res.child.id);
       }
       close();

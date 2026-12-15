@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build genuine cross-platform installers & app icons for Cô Trang Kids:
+"""Build genuine cross-platform installers & app icons for Vuihoccungcon (vuihoccungcon.ap.vn):
   - High-res PNG icons (512, 192, 180, 256, 64, 32) -> static/icons/
-  - MacBook native WKWebView app (Cô Trang Kids.app) -> static/downloads/CoTrangKids-Mac.zip & installers/
-  - Windows 10/11 1-click installer + .ico          -> static/downloads/CoTrangKids-Windows.zip & installers/
-  - iPhone & iPad Apple WebClip profile             -> static/downloads/CoTrangKids-iPhone-iPad.mobileconfig & installers/
+  - MacBook native WKWebView app (Vuihoccungcon.app)-> static/downloads/Vuihoccungcon-Mac.zip & installers/
+  - Windows 10/11 1-click installer + .ico          -> static/downloads/Vuihoccungcon-Windows.zip & installers/
+  - iPhone & iPad Apple WebClip profile             -> static/downloads/Vuihoccungcon-iPhone-iPad.mobileconfig & installers/
   - Android / iOS Capacitor & TWA build templates   -> mobile_project/
 """
 
@@ -27,7 +27,7 @@ ICONS_DIR = STATIC_DIR / "icons"
 DOWNLOADS_DIR = STATIC_DIR / "downloads"
 INSTALLERS_DIR = BASE_DIR / "installers"
 MOBILE_DIR = BASE_DIR / "mobile_project"
-APP_URL = os.environ.get("APP_PUBLIC_URL", "https://kynangmamnon.onrender.com").rstrip("/")
+APP_URL = os.environ.get("APP_PUBLIC_URL", "https://vuihoccungcon.ap.vn").rstrip("/")
 
 
 ICON_SWIFT = r"""
@@ -160,14 +160,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDe
             backing: .buffered,
             defer: false
         )
-        window.title = "Cô Trang Kids — Phát Triển Toàn Diện (2–5 Tuổi)"
+        window.title = "Vuihoccungcon — Vui Học Cùng Con (2–5 Tuổi)"
         window.minSize = NSSize(width: 820, height: 600)
         window.center()
 
         webView = WKWebView(frame: rect, configuration: cfg)
         webView.uiDelegate = self
         webView.navigationDelegate = self
-        webView.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15 CoTrangKidsMac/9.0"
+        webView.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15 VuihoccungconMac/10.0"
         window.contentView = webView
 
         setupMenus()
@@ -183,9 +183,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDe
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "Tải lại trang", action: #selector(reloadPage), keyEquivalent: "r")
-        appMenu.addItem(withTitle: "Về trang chủ Cô Trang Kids", action: #selector(goHome), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Về trang chủ Vuihoccungcon", action: #selector(goHome), keyEquivalent: "h")
         appMenu.addItem(NSMenuItem.separator())
-        appMenu.addItem(withTitle: "Thoát Cô Trang Kids", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Thoát Vuihoccungcon", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         mainMenu.addItem(appItem)
         NSApp.mainMenu = mainMenu
@@ -206,7 +206,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDe
         type: WKMediaCaptureType,
         decisionHandler: @escaping (WKPermissionDecision) -> Void
     ) {
-        if origin.protocol == "https" && origin.host == "kynangmamnon.onrender.com" {
+        if origin.protocol == "https" && (origin.host == "vuihoccungcon.ap.vn" || origin.host == "www.vuihoccungcon.ap.vn") {
             decisionHandler(.grant)
         } else {
             decisionHandler(.prompt)
@@ -281,7 +281,7 @@ def build_mac_app(tmp_dir: Path) -> Path:
     icns_path = tmp_dir / "AppIcon.icns"
     subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(icns_path)], check=True)
 
-    app_bundle = tmp_dir / "Co Trang Kids.app"
+    app_bundle = tmp_dir / "Vuihoccungcon.app"
     contents = app_bundle / "Contents"
     macos_dir = contents / "MacOS"
     res_dir = contents / "Resources"
@@ -291,7 +291,7 @@ def build_mac_app(tmp_dir: Path) -> Path:
 
     swift_src = tmp_dir / "mac_app.swift"
     swift_src.write_text(MAC_APP_SWIFT.replace("__APP_URL__", APP_URL), encoding="utf-8")
-    bin_path = macos_dir / "CoTrangKids"
+    bin_path = macos_dir / "Vuihoccungcon"
     subprocess.run(
         ["swiftc", "-O", "-framework", "Cocoa", "-framework", "WebKit", str(swift_src), "-o", str(bin_path)],
         check=True,
@@ -299,26 +299,26 @@ def build_mac_app(tmp_dir: Path) -> Path:
 
     info_plist = {
         "CFBundleDevelopmentRegion": "vi",
-        "CFBundleDisplayName": "Cô Trang Kids",
-        "CFBundleExecutable": "CoTrangKids",
+        "CFBundleDisplayName": "Vuihoccungcon",
+        "CFBundleExecutable": "Vuihoccungcon",
         "CFBundleIconFile": "AppIcon",
-        "CFBundleIdentifier": "vn.cotrangkids.mac",
+        "CFBundleIdentifier": "vn.vuihoccungcon.mac",
         "CFBundleInfoDictionaryVersion": "6.0",
-        "CFBundleName": "Cô Trang Kids",
+        "CFBundleName": "Vuihoccungcon",
         "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": "9.0",
-        "CFBundleVersion": "9.0.0",
+        "CFBundleShortVersionString": "10.0",
+        "CFBundleVersion": "10.0.0",
         "LSMinimumSystemVersion": "12.0",
         "NSHighResolutionCapable": True,
-        "NSCameraUsageDescription": "Cô Trang Kids dùng camera để bé nghiêng đầu chọn đáp án.",
-        "NSMicrophoneUsageDescription": "Cô Trang Kids dùng âm thanh để hỗ trợ học tập cho bé.",
+        "NSCameraUsageDescription": "Vuihoccungcon dùng camera để bé nghiêng đầu chọn đáp án.",
+        "NSMicrophoneUsageDescription": "Vuihoccungcon dùng âm thanh để hỗ trợ học tập cho bé.",
     }
     with open(contents / "Info.plist", "wb") as f:
         plistlib.dump(info_plist, f)
 
     subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(app_bundle)], check=True)
 
-    out_zip = DOWNLOADS_DIR / "CoTrangKids-Mac.zip"
+    out_zip = DOWNLOADS_DIR / "Vuihoccungcon-Mac.zip"
     if out_zip.exists():
         out_zip.unlink()
     subprocess.run(
@@ -332,7 +332,7 @@ def build_mac_app(tmp_dir: Path) -> Path:
 
 def build_windows_installer(tmp_dir: Path) -> Path:
     icon_out = tmp_dir / "pngs"
-    ico_path = tmp_dir / "CoTrangKids.ico"
+    ico_path = tmp_dir / "Vuihoccungcon.ico"
     build_ico(
         [(256, icon_out / "icon-256.png"), (64, icon_out / "icon-64.png"), (32, icon_out / "icon-32.png")],
         ico_path,
@@ -341,14 +341,14 @@ def build_windows_installer(tmp_dir: Path) -> Path:
     bat_install = (
         "@echo off\r\n"
         "chcp 65001 >nul\r\n"
-        "title Cai Dat Co Trang Kids cho Windows\r\n"
+        "title Cai Dat Vuihoccungcon cho Windows\r\n"
         "echo ======================================================\r\n"
-        "echo    CAI DAT UNG DUNG CO TRANG KIDS CHO WINDOWS 10 / 11\r\n"
+        "echo    CAI DAT UNG DUNG VUIHOCCUNGCON CHO WINDOWS 10 / 11\r\n"
         "echo ======================================================\r\n"
-        "set \"APPDIR=%LOCALAPPDATA%\\CoTrangKids\"\r\n"
+        "set \"APPDIR=%LOCALAPPDATA%\\Vuihoccungcon\"\r\n"
         "if not exist \"%APPDIR%\" mkdir \"%APPDIR%\"\r\n"
-        "copy /Y \"%~dp0CoTrangKids.ico\" \"%APPDIR%\\CoTrangKids.ico\" >nul\r\n"
-        "copy /Y \"%~dp0Go-Bo-Co-Trang-Kids.bat\" \"%APPDIR%\\Go-Bo-Co-Trang-Kids.bat\" >nul\r\n"
+        "copy /Y \"%~dp0Vuihoccungcon.ico\" \"%APPDIR%\\Vuihoccungcon.ico\" >nul\r\n"
+        "copy /Y \"%~dp0Go-Bo-Vuihoccungcon.bat\" \"%APPDIR%\\Go-Bo-Vuihoccungcon.bat\" >nul\r\n"
         f"set \"APPURL={APP_URL}\"\r\n"
         "set \"BROWSER=\"\r\n"
         "if exist \"%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe\" set \"BROWSER=%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe\"\r\n"
@@ -366,16 +366,16 @@ def build_windows_installer(tmp_dir: Path) -> Path:
         "  \"$desk = [Environment]::GetFolderPath('Desktop'); \" ^\r\n"
         "  \"$start = [Environment]::GetFolderPath('Programs'); \" ^\r\n"
         "  \"foreach ($dir in @($desk, $start)) { \" ^\r\n"
-        "  \"  $sc = $ws.CreateShortcut((Join-Path $dir 'Co Trang Kids.lnk')); \" ^\r\n"
+        "  \"  $sc = $ws.CreateShortcut((Join-Path $dir 'Vuihoccungcon.lnk')); \" ^\r\n"
         "  \"  $sc.TargetPath = '%BROWSER%'; \" ^\r\n"
         f"  \"  $sc.Arguments = '--app={APP_URL} --window-size=1240,820'; \" ^\r\n"
-        "  \"  $sc.IconLocation = '%APPDIR%\\CoTrangKids.ico,0'; \" ^\r\n"
-        "  \"  $sc.Description = 'Co Trang Kids - Phat Trien Toan Dien 2-5 Tuoi'; \" ^\r\n"
+        "  \"  $sc.IconLocation = '%APPDIR%\\Vuihoccungcon.ico,0'; \" ^\r\n"
+        "  \"  $sc.Description = 'Vuihoccungcon - Vui Hoc Cung Con 2-5 Tuoi'; \" ^\r\n"
         "  \"  $sc.Save(); \" ^\r\n"
         "  \"}\"\r\n"
         "echo.\r\n"
-        "echo [OK] Da cai dat xong bieu tuong Co Trang Kids len Desktop va Start Menu!\r\n"
-        "echo Dang mo ung dung Co Trang Kids...\r\n"
+        "echo [OK] Da cai dat xong bieu tuong Vuihoccungcon len Desktop va Start Menu!\r\n"
+        "echo Dang mo ung dung Vuihoccungcon...\r\n"
         f"start \"\" \"%BROWSER%\" --app={APP_URL} --window-size=1240,820\r\n"
         "timeout /t 3 >nul\r\n"
     )
@@ -383,27 +383,27 @@ def build_windows_installer(tmp_dir: Path) -> Path:
     bat_uninstall = (
         "@echo off\r\n"
         "chcp 65001 >nul\r\n"
-        "powershell -NoProfile -Command \"Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Co Trang Kids.lnk'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'Co Trang Kids.lnk')\"\r\n"
-        "echo Da go bo bieu tuong Co Trang Kids!\r\n"
+        "powershell -NoProfile -Command \"Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Vuihoccungcon.lnk'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'Vuihoccungcon.lnk')\"\r\n"
+        "echo Da go bo bieu tuong Vuihoccungcon!\r\n"
         "pause\r\n"
     )
 
     readme = (
-        "HƯỚNG DẪN CÀI ĐẶT CÔ TRANG KIDS TRÊN WINDOWS 10 / 11\r\n"
+        "HƯỚNG DẪN CÀI ĐẶT VUIHOCCUNGCON TRÊN WINDOWS 10 / 11\r\n"
         "=====================================================\r\n"
-        "1. Giải nén file CoTrangKids-Windows.zip\r\n"
-        "2. Nhấp đúp file: Cai-Dat-Co-Trang-Kids.bat\r\n"
-        "3. Ứng dụng Cô Trang Kids (có icon riêng, mở toàn màn hình không thanh trình duyệt)\r\n"
+        "1. Giải nén file Vuihoccungcon-Windows.zip\r\n"
+        "2. Nhấp đúp file: Cai-Dat-Vuihoccungcon.bat\r\n"
+        "3. Ứng dụng Vuihoccungcon (có icon riêng, mở toàn màn hình không thanh trình duyệt)\r\n"
         "   sẽ tự xuất hiện trên màn hình Desktop và Start Menu!\r\n"
-        "4. Muốn gỡ bỏ: nhấp đúp file Go-Bo-Co-Trang-Kids.bat.\r\n"
+        "4. Muốn gỡ bỏ: nhấp đúp file Go-Bo-Vuihoccungcon.bat.\r\n"
     )
 
-    out_zip = DOWNLOADS_DIR / "CoTrangKids-Windows.zip"
+    out_zip = DOWNLOADS_DIR / "Vuihoccungcon-Windows.zip"
     with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("CoTrangKids-Windows/Cai-Dat-Co-Trang-Kids.bat", bat_install.encode("utf-8"))
-        zf.writestr("CoTrangKids-Windows/Go-Bo-Co-Trang-Kids.bat", bat_uninstall.encode("utf-8"))
-        zf.writestr("CoTrangKids-Windows/Huong-Dan-Cai-Dat.txt", readme.encode("utf-8-sig"))
-        zf.write(ico_path, "CoTrangKids-Windows/CoTrangKids.ico")
+        zf.writestr("Vuihoccungcon-Windows/Cai-Dat-Vuihoccungcon.bat", bat_install.encode("utf-8"))
+        zf.writestr("Vuihoccungcon-Windows/Go-Bo-Vuihoccungcon.bat", bat_uninstall.encode("utf-8"))
+        zf.writestr("Vuihoccungcon-Windows/Huong-Dan-Cai-Dat.txt", readme.encode("utf-8-sig"))
+        zf.write(ico_path, "Vuihoccungcon-Windows/Vuihoccungcon.ico")
     shutil.copy2(out_zip, INSTALLERS_DIR / out_zip.name)
     print(f"✓ Built Windows 1-Click Installer: {out_zip.name} ({out_zip.stat().st_size // 1024} KB)")
     return out_zip
@@ -418,27 +418,27 @@ def build_ios_mobileconfig(tmp_dir: Path) -> Path:
                 "Icon": icon_bytes,
                 "IgnoreManifestScope": False,
                 "IsRemovable": True,
-                "Label": "Cô Trang Kids",
-                "PayloadDescription": "Cài ứng dụng Cô Trang Kids toàn màn hình lên iPhone và iPad.",
-                "PayloadDisplayName": "Cô Trang Kids",
-                "PayloadIdentifier": "vn.cotrangkids.webclip.v9",
+                "Label": "Vuihoccungcon",
+                "PayloadDescription": "Cài ứng dụng Vuihoccungcon toàn màn hình lên iPhone và iPad.",
+                "PayloadDisplayName": "Vuihoccungcon",
+                "PayloadIdentifier": "vn.vuihoccungcon.webclip.v10",
                 "PayloadType": "com.apple.webClip.managed",
-                "PayloadUUID": "7E3C12A1-4429-4A88-9F10-112233445566",
+                "PayloadUUID": "7E3C12A1-4429-4A88-9F10-112233445599",
                 "PayloadVersion": 1,
                 "Precomposed": True,
                 "URL": f"{APP_URL}/",
             }
         ],
-        "PayloadDescription": "Hồ sơ cài biểu tượng ứng dụng Cô Trang Kids (230 trò chơi, 6 giọng AI) lên màn hình chính iPhone / iPad.",
-        "PayloadDisplayName": "Cô Trang Kids App (iPhone & iPad)",
-        "PayloadIdentifier": "vn.cotrangkids.profile.v9",
-        "PayloadOrganization": "Cô Trang Kids",
+        "PayloadDescription": "Hồ sơ cài biểu tượng ứng dụng Vuihoccungcon (230 trò chơi, 6 giọng AI) lên màn hình chính iPhone / iPad.",
+        "PayloadDisplayName": "Vuihoccungcon App (iPhone & iPad)",
+        "PayloadIdentifier": "vn.vuihoccungcon.profile.v10",
+        "PayloadOrganization": "Vuihoccungcon",
         "PayloadRemovalDisallowed": False,
         "PayloadType": "Configuration",
-        "PayloadUUID": "A1B2C3D4-5566-4777-8899-AABBCCDDEEFF",
+        "PayloadUUID": "A1B2C3D4-5566-4777-8899-AABBCCDDEE99",
         "PayloadVersion": 1,
     }
-    out_cfg = DOWNLOADS_DIR / "CoTrangKids-iPhone-iPad.mobileconfig"
+    out_cfg = DOWNLOADS_DIR / "Vuihoccungcon-iPhone-iPad.mobileconfig"
     with open(out_cfg, "wb") as f:
         plistlib.dump(profile, f)
     shutil.copy2(out_cfg, INSTALLERS_DIR / out_cfg.name)
@@ -449,8 +449,8 @@ def build_ios_mobileconfig(tmp_dir: Path) -> Path:
 def build_mobile_project_templates() -> None:
     MOBILE_DIR.mkdir(parents=True, exist_ok=True)
     cap_cfg = {
-        "appId": "vn.cotrangkids.app",
-        "appName": "Cô Trang Kids",
+        "appId": "vn.vuihoccungcon.app",
+        "appName": "Vuihoccungcon",
         "webDir": "../static",
         "server": {"url": APP_URL, "cleartext": False},
         "ios": {"contentInset": "automatic"},
@@ -460,10 +460,10 @@ def build_mobile_project_templates() -> None:
         json.dumps(cap_cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     twa_cfg = {
-        "packageId": "vn.cotrangkids.twa",
+        "packageId": "vn.vuihoccungcon.twa",
         "host": APP_URL.replace("https://", "").replace("http://", ""),
-        "name": "Cô Trang Kids",
-        "launcherName": "Cô Trang Kids",
+        "name": "Vuihoccungcon",
+        "launcherName": "Vuihoccungcon",
         "display": "standalone",
         "themeColor": "#38BDF8",
         "backgroundColor": "#F0F9FF",
@@ -474,13 +474,13 @@ def build_mobile_project_templates() -> None:
     (MOBILE_DIR / "twa-manifest.json").write_text(
         json.dumps(twa_cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    guide = f"""# Đóng gói file .APK (Android CH Play) & .IPA (iPhone/iPad App Store)
+    guide = f"""# Đóng gói file .APK (Android CH Play) & .IPA (iPhone/iPad App Store) cho Vuihoccungcon
 
-Trang web **Cô Trang Kids** ({APP_URL}) đã tích hợp sẵn **PWA App + File cài đặt trực tiếp**:
+Trang web **Vuihoccungcon** ({APP_URL}) đã tích hợp sẵn **PWA App + File cài đặt trực tiếp**:
 - **Android:** Mở {APP_URL} bằng Chrome → bấm nút **📲 Cài App** ngay trên trang (cài thành WebAPK như app thật trong 3 giây, không bị cảnh báo nguồn lạ).
-- **iPhone / iPad:** Tải file `CoTrangKids-iPhone-iPad.mobileconfig` (hoặc bấm Chia sẻ → Thêm vào MH chính trong Safari).
-- **MacBook:** Giải nén `CoTrangKids-Mac.zip` và kéo `Cô Trang Kids.app` vào thư mục Applications.
-- **Windows:** Giải nén `CoTrangKids-Windows.zip` và nhấp đúp `Cai-Dat-Co-Trang-Kids.bat`.
+- **iPhone / iPad:** Tải file `Vuihoccungcon-iPhone-iPad.mobileconfig` (hoặc bấm Chia sẻ → Thêm vào MH chính trong Safari).
+- **MacBook:** Giải nén `Vuihoccungcon-Mac.zip` và kéo `Vuihoccungcon.app` vào thư mục Applications.
+- **Windows:** Giải nén `Vuihoccungcon-Windows.zip` và nhấp đúp `Cai-Dat-Vuihoccungcon.bat`.
 
 ## Khi bạn muốn đưa lên Google Play (.AAB/.APK) hoặc Apple App Store (.IPA)
 1. **Android (.APK / .AAB) bằng Bubblewrap (miễn phí, cần cài Node.js + Java JDK + Android SDK):**

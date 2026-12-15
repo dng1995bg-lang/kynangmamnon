@@ -1,33 +1,27 @@
-# 🌸 Vườn Toán Bé Ngoan — Học Toán Tư Duy Mầm Non 4–5 Tuổi
+# 🌸 Vuihoccungcon — Học Vui Toàn Diện Cho Bé 2–5 Tuổi
 
-Nền tảng web học toán mầm non chuẩn chương trình 4–5 tuổi với **6 chủ đề – 18 trò chơi tương tác**, âm thanh & giọng đọc tiếng Việt, hệ thống **Phiếu Bé Ngoan** (tải PNG / in trực tiếp / tùy chỉnh lời khen), bộ sưu tập **24 Sticker**, và **Góc Phụ Huynh & Giáo Viên**.
+**Website chính thức:** https://vuihoccungcon.ap.vn
 
-## 📚 Chương trình 6 Chủ Đề (18 Trò Chơi)
-1. **Số & Lượng (Phạm vi 10):** Đếm Quả Vườn Xanh (chạm đếm thành tiếng 1–10), Bỏ Kẹo Vào Giỏ, Cân So Sánh Nhiều – Ít – Bằng Nhau.
-2. **Tách & Gộp (Phạm vi 5):** Chia Bánh Cho Hai Bạn, Cỗ Máy Gộp Số Diệu Kỳ, Ngôi Nhà Số Bí Ẩn.
-3. **Toán Tư Duy & Logic:** Tìm Bạn Khác Biệt, Phân Loại Về Đúng Giỏ, Thám Tử Suy Luận 2 Dấu Hiệu & Bóng Hình.
-4. **Kích Thước & Đo Lường:** Thám Tử Kích Thước, Xếp Hàng Theo Thứ Tự, Đo Bằng Khối Vuông.
-5. **Thời Gian & Sinh Hoạt:** Một Ngày Của Bé (Sáng–Trưa–Chiều–Tối), Câu Chuyện Trước–Sau, Đồng Hồ Giờ Đúng & Lịch Tuần.
-6. **Quy Luật & Ma Trận:** Đoàn Tàu Quy Luật (ABAB/AABB/ABC), Ma Trận 2×2 Kỳ Diệu, Ma Trận 3×3 & Sudoku Hình Ảnh.
+Nền tảng giáo dục mầm non chuẩn chương trình Bộ GD&ĐT (2–5 tuổi) với **230 trò chơi tương tác** đa lĩnh vực (Toán tư duy, Ngôn ngữ Việt–Anh chuẩn Anh–Anh & Anh–Mỹ, Nhận thức – Thế giới quanh bé, Sáng tạo – Vẽ & Lái xe iPad, Cảm xúc – Kỹ năng sống, Nghiêng đầu qua Camera không chạm máy), **6 giọng đọc AI tiếng Việt** siêu tốc dạng MP3 (13 mức tốc độ chậm riêng `0.50x`–`1.20x`) cùng **5 bản nhạc nền trẻ em**, hệ thống **Phiếu Bé Ngoan** tùy chỉnh ảnh & lời khen, sự kiện phụ huynh, quản lý gói học & mã giảm giá.
 
-## 🚀 Cách Khởi Động & Truy Cập
-Không cần cài thêm Node.js hay thư viện bên ngoài — chạy trực tiếp bằng Python 3 có sẵn trên macOS:
+## 📚 5 Lĩnh Vực Chuẩn Mầm Non (230 Trò Chơi • 2–5 Tuổi)
+1. **Toán Tư Duy & Logic:** Số & lượng phạm vi 10, tách gộp phạm vi 5, kích thước, thời gian, quy luật & ma trận 2×2 / 3×3.
+2. **Ngôn Ngữ Việt – Anh:** Nhận diện bảng chữ cái tiếng Việt, đánh vần sớm, từ vựng tiếng Anh chuẩn phát âm bản xứ Anh–Anh (UK) / Anh–Mỹ (US).
+3. **Thế Giới Quanh Bé:** Động vật, hoa quả, phương tiện giao thông, nghề nghiệp, màu sắc & hình khối.
+4. **Sáng Tạo & Vận Động Tinh (Tối ưu iPad / Cảm ứng):** Tô màu, vẽ nét, cho thú cưng ăn, hứng hoa quả, trang trí, trồng vườn, gõ trống nhịp điệu, lái xe vượt chướng ngại vật.
+5. **Kỹ Năng Sống & Thao Tác Máy Tính / Camera:** Chơi bằng nghiêng đầu qua Camera (2 đáp án không cần chạm máy tính) hoặc chạm cảm ứng mượt mà trên iPhone, iPad, Android, Mac, Windows.
 
-- **Chế độ mở ra mạng ngoài (4G/5G/Internet + Wi-Fi nội bộ):**
-  Nhấp đúp vào tệp `start-public.command` (tự bật server `0.0.0.0:8088` và tạo link HTTPS công khai `https://....trycloudflare.com` qua Cloudflare Tunnel).
-- **Chế độ chỉ chạy trong máy / cùng Wi-Fi:**
-  Nhấp đúp `start.command` hoặc chạy:
-  ```bash
-  cd /Users/admin/Desktop/vietphanmem
-  python3 server.py
-  ```
-- Truy cập nội bộ: **http://127.0.0.1:8088** (hoặc IP LAN trên cùng Wi-Fi, ví dụ `http://192.168.1.204:8088`).
+## 📱 Cài Đặt Ứng Dụng Trên Mọi Thiết Bị
+- **iPhone / iPad:** Tải hồ sơ cài đặt nhanh tại `/downloads/Vuihoccungcon-iPhone-iPad.mobileconfig` (hoặc Safari → Chia sẻ → Thêm vào Màn hình chính).
+- **MacBook / iMac (macOS):** Tải ứng dụng gốc tại `/downloads/Vuihoccungcon-Mac.zip` (`Vuihoccungcon.app`).
+- **Windows:** Tải bộ cài nhanh tại `/downloads/Vuihoccungcon-Windows.zip` (`Cai-Dat-Vuihoccungcon.bat`).
+- **Android:** Mở https://vuihoccungcon.ap.vn bằng Chrome → **Cài đặt ứng dụng (PWA)** hoặc đóng gói APK/AAB từ thư mục `mobile_project/`.
 
-## 🔐 Tài Khoản Dùng Thử Có Sẵn
-- **Phụ huynh mẫu (có sẵn 2 hồ sơ: Bé Bông 4 tuổi & Bé Bin 5 tuổi):**
-  - Email: `phuhuynh@vuontoan.vn`
-  - Mật khẩu: `123456`
-- **Giáo viên mầm non (Lớp Chồi A – 3 học sinh mẫu):**
-  - Email: `giaovien@vuontoan.vn`
-  - Mật khẩu: `123456`
-- Hoặc chọn tab **"Tạo tài khoản mới"** để tự đăng ký tài khoản riêng.
+## 🚀 Khởi Chạy Cục Bộ (Phát Triển)
+```bash
+python3 server.py --host 0.0.0.0 --port 8088
+```
+Truy cập nội bộ: **http://127.0.0.1:8088**
+
+## 🔐 Tài Khoản Quản Trị
+- Truy cập https://vuihoccungcon.ap.vn → chọn **Đăng nhập** với tài khoản quản trị (`admin@vuihoccungcon.ap.vn`) để tùy biến thương hiệu, ảnh bìa, bảng giá gói học, mã giảm giá, phiếu bé ngoan, sự kiện và duyệt học viên.

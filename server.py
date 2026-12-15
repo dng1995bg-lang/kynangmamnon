@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Vườn Toán Bé Ngoan — Hardened HTTP & REST API Server.
+Vuihoccungcon (vuihoccungcon.ap.vn) — Hardened HTTP & REST API Server.
 Zero external dependencies — Python 3 stdlib ThreadingHTTPServer with:
 - Strict JSON framing & size limits (413/400/415)
 - Same-Origin validation on state-changing endpoints
@@ -142,7 +142,7 @@ class AppHTTPServer(http.server.ThreadingHTTPServer):
 
 
 class RequestHandler(http.server.BaseHTTPRequestHandler):
-    server_version = "VuonToanBeNgoan/2.1"
+    server_version = "Vuihoccungcon/10.0"
 
     def setup(self) -> None:
         self.request.settimeout(SOCKET_TIMEOUT_SEC)
@@ -454,7 +454,7 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
         path = parsed.path
 
         if path == "/api/health":
-            self._send_json({"ok": True, "app": "Cô Trang Kids", "version": "7.0"})
+            self._send_json({"ok": True, "app": "Vuihoccungcon", "domain": "vuihoccungcon.ap.vn", "version": "10.0"})
             return
 
         if path == "/api/site-config":
@@ -720,7 +720,7 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                         "trial_started": True,
                         "trial_days": t_days,
                         "pending_approval": False,
-                        "message": f"🎉 Chào mừng gia đình! Bé được dùng thử MIỄN PHÍ {t_days} ngày trọn bộ 128 trò chơi Cô Trang Kids!",
+                        "message": f"🎉 Chào mừng gia đình! Bé được dùng thử MIỄN PHÍ {t_days} ngày trọn bộ 230 trò chơi Vuihoccungcon!",
                         "user": user,
                         "children": children,
                         "checkout_token": checkout_token,
@@ -867,7 +867,7 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 issuer_name=(
                     body.get("issuer_name")
                     if isinstance(body.get("issuer_name"), str) and body.get("issuer_name").strip()
-                    else f"Cô Trang Kids • {user['full_name']}"
+                    else f"Vuihoccungcon • {user['full_name']}"
                 ),
                 cert_theme=body.get("cert_theme") if isinstance(body.get("cert_theme"), str) else None,
                 praise_note=body.get("praise_note") if isinstance(body.get("praise_note"), str) else None,
@@ -958,12 +958,12 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
             # Strict fixed preview allowlist so anonymous/inactive callers can preview the 6 voices
             # without exposing arbitrary TTS synthesis or burning paid quota.
             _PREVIEW_SAMPLES = {
-                "Chào bé yêu! Cô Trang đây, hôm nay hai cô trò mình cùng khám phá thế giới Cô Trang Kids thật vui nhé!",
+                "Chào bé yêu! Cô Trang đây, hôm nay hai cô trò mình cùng khám phá thế giới Vui Học Cùng Con thật vui nhé!",
                 "Xin chào bé ngoan! Chú Quang Huy sẽ đồng hành cùng con giải những câu đố siêu nhân thật thú vị hôm nay.",
                 "Chào con nha! Cô Yến Nhi trò chuyện cùng con qua trò chơi nhỏ xinh này, con nghiêng đầu chọn đáp án nhé!",
                 "Chào bé cưng! Cô Minh Anh sẽ đọc từng câu thật chậm rãi và rõ ràng để con chọn đúng ngay nhé!",
                 "Bé yêu ơi, cô Thu Hà thương con lắm! Con nhìn kỹ hai bức tranh rồi nghiêng đầu về phía đáp án đúng nha!",
-                "Ngày xửa ngày xưa trong khu vườn Cô Trang Kids xanh mát, các bạn siêu nhân đang chờ bé khám phá đấy!",
+                "Ngày xửa ngày xưa trong khu vườn Vui Học Cùng Con xanh mát, các bạn siêu nhân đang chờ bé khám phá đấy!",
                 "Xin chào bé yêu! Đây là giọng HN - Ngọc Lan.",
                 "Xin chào bé yêu! Đây là giọng HN - Quang Huy.",
                 "Xin chào bé yêu! Đây là giọng SG - Yến Nhi.",
@@ -1766,14 +1766,14 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
 def run_server(host: str = "0.0.0.0", port: int = 8088, db_path: Optional[Path] = None) -> None:
     db = Database(db_path=db_path)
     server = AppHTTPServer((host, port), RequestHandler, db=db)
-    print(f"🌸 Vườn Toán Bé Ngoan đang chạy trên cổng {port} (bind {host}):")
+    print(f"🌸 Vuihoccungcon đang chạy trên cổng {port} (bind {host}):")
     print(f"   • Trên máy này: http://127.0.0.1:{port}")
     print("   Nhấn Ctrl+C để dừng máy chủ.")
     sys.stdout.flush()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\nĐã dừng máy chủ Vườn Toán Bé Ngoan.")
+        print("\nĐã dừng máy chủ Vuihoccungcon.")
     finally:
         server.server_close()
 

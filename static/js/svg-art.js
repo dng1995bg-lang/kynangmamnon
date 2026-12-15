@@ -991,7 +991,7 @@ export function renderCertificateSvg(cert, childName, customBgUrl = null, option
   const dateStr = formatDateVN(cert.awarded_at) || formatDateVN(new Date().toISOString());
   const opts = options && typeof options === 'object' ? options : {};
 
-  const rawOrg = String(opts.certOrg || '🌸 CÔ TRANG KIDS 🌸').trim();
+  const rawOrg = String(opts.certOrg || '🌸 VUIHOCCUNGCON 🌸').trim();
   const orgSize = rawOrg.length > 28 ? 16 : rawOrg.length > 22 ? 19 : 22;
 
   const rawTitle = String(cert.title || opts.certTitle || 'PHIẾU BÉ NGOAN').trim();
@@ -1007,7 +1007,7 @@ export function renderCertificateSvg(cert, childName, customBgUrl = null, option
     ? opts.signerRole
       ? `${opts.signerName} • ${opts.signerRole}`
       : opts.signerName
-    : 'Cô Trang Kids';
+    : 'Vuihoccungcon';
   const rawIssuer = String(cert.issuer_name || defaultSigner).trim();
   const issuerSize = rawIssuer.length > 32 ? 14 : rawIssuer.length > 24 ? 16 : 19;
 

@@ -1,4 +1,4 @@
-"""Customer messages (guestbook -> Admin inbox) and promo / voucher codes for Cô Trang Kids.
+"""Customer messages (guestbook -> Admin inbox) and promo / voucher codes for Vuihoccungcon.
 
 All functions take the main `Database` object (db.py) so they reuse its SQLite connection
 settings. Tables are created lazily and idempotently.

@@ -1,6 +1,6 @@
 /**
  * Client-Side Media Store, Live Site Config Store (with Instant Cross-View & Cross-Tab Sync)
- * & One-Click Image Optimizer for Cô Trang Kids v7 Self-Serve Preschool CMS.
+ * & One-Click Image Optimizer for Vuihoccungcon v7 Self-Serve Preschool CMS.
  */
 
 import { api } from './api.js';
@@ -82,15 +82,15 @@ export const DEFAULT_PUBLIC_CONFIG = {
     static_qr_url: '/images/vietqr-bidv.jpg',
   },
   brand: {
-    site_title: 'Cô Trang Kids',
-    hero_badge: '🌸 Lớp Học Mầm Non Cô Trang • 2–5 Tuổi • Chuẩn 5 Lĩnh Vực Bộ GD&ĐT',
-    hero_title: 'Hãy để bé phát triển toàn diện nhất cùng Cô Trang Kids',
+    site_title: 'Vuihoccungcon',
+    hero_badge: '🌸 Vuihoccungcon • 2–5 Tuổi • Chuẩn 5 Lĩnh Vực Bộ GD&ĐT',
+    hero_title: 'Hãy để bé phát triển toàn diện nhất cùng Vuihoccungcon',
     hero_subtitle:
-      '200 trò chơi chuẩn Bộ GD&ĐT (88 trò cảm ứng iPad/iPhone/Windows/Mac + 112 trò Camera nghiêng đầu) cùng 6 giọng đọc dịu dàng của Cô Trang — học vui không quảng cáo!',
+      '230 trò chơi chuẩn Bộ GD&ĐT (118 trò cảm ứng tương tác iPad/iPhone/Windows/Mac + 112 trò Camera nghiêng đầu) cùng 6 giọng đọc AI dịu dàng — học vui không quảng cáo!',
     teacher_name: 'Cô Trang',
-    teacher_title: 'Giáo viên mầm non tận tâm • Người sáng lập Cô Trang Kids',
-    school_name: 'Lớp Học Mầm Non Cô Trang Kids',
-    announcement_bar: '🎉 Tặng ngay 3 ngày dùng thử miễn phí toàn bộ 200 trò chơi chuẩn Bộ GD&ĐT cho bé 2–5 tuổi (iPad, iPhone, Windows & MacBook)!',
+    teacher_title: 'Giáo viên mầm non tận tâm • Người sáng lập Vuihoccungcon',
+    school_name: 'Vuihoccungcon',
+    announcement_bar: '🎉 Tặng ngay 3 ngày dùng thử miễn phí toàn bộ 230 trò chơi chuẩn Bộ GD&ĐT cho bé 2–5 tuổi (iPad, iPhone, Windows & MacBook)!',
     theme_preset: 'sky_pastel',
     bg_overlay_opacity: 20,
     bg_fit: 'cover',
@@ -107,7 +107,7 @@ export const DEFAULT_PUBLIC_CONFIG = {
     show_roadmap: true,
     font_scale: 100,
     card_radius: 'round',
-    footer_text: 'Cô Trang Kids • 200 trò chơi giáo dục sớm chuẩn 5 lĩnh vực Bộ GD&ĐT • Không quảng cáo',
+    footer_text: 'Vuihoccungcon • 200 trò chơi giáo dục sớm chuẩn 5 lĩnh vực Bộ GD&ĐT • Không quảng cáo',
   },
   safety: {
     session_limit_min: 20,
@@ -119,7 +119,7 @@ export const DEFAULT_PUBLIC_CONFIG = {
   revision: 0,
   certificate: {
     cert_title: 'PHIẾU BÉ NGOAN',
-    cert_org: 'LỚP HỌC MẦM NON CÔ TRANG KIDS',
+    cert_org: 'VUIHOCCUNGCON',
     cert_signer_name: 'Cô Trang',
     cert_signer_role: 'Giáo viên chủ nhiệm',
     cert_default_note: 'Con rất ngoan, tập trung và hoàn thành xuất sắc bài học hôm nay!',

@@ -1,5 +1,5 @@
 /**
- * Master Curriculum Definition — Cô Trang Kids (Toàn diện cho bé 2–5 tuổi)
+ * Master Curriculum Definition — Vuihoccungcon (Toàn diện cho bé 2–5 tuổi)
  * 4 Chặng lộ trình (2–3t, 3–4t, 4–5t, 5t+) × 12 Thế giới học tập = 112 Trò chơi nghiêng đầu 2 đáp án!
  * Single source of truth generated from static/data/games_catalog.json.
  */
@@ -33,7 +33,7 @@ export const CERT_THEMES = {
   rose: {
     id: 'rose',
     name: 'Hoa Hồng Chăm Ngoan',
-    tag: 'Cô Trang Kids',
+    tag: 'Vuihoccungcon',
     border: '#FF5DA2',
     accent: '#E11D48',
     bg1: '#FFF5F8',

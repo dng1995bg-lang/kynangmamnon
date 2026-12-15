@@ -1,5 +1,5 @@
 /**
- * Main SPA Application Controller — Cô Trang Kids v7
+ * Main SPA Application Controller — Vuihoccungcon v7
  * - Flagship Cover Page + Smart Device/Goal/Budget Recommender + Instant Live Price Sync
  * - 5 MOET Domains (Bộ GD&ĐT) × 16 Learning Worlds = 200 Games (88 iPad/PC Interactive + 112 Camera 2-Choice)
  * - Safe Screen-Time (15–20 min/session, 60 min/day) & Kid Focus Lock + Guided Access Guide
@@ -565,7 +565,7 @@ async function startGame(gameId) {
 function renderTopbar() {
   const child = getActiveChild();
   const isAdmin = state.user?.role === 'admin';
-  const brandTitle = siteConfig.brand?.site_title || 'Cô Trang Kids';
+  const brandTitle = siteConfig.brand?.site_title || 'Vuihoccungcon';
   const unread = state.eventsData?.unread_count || 0;
   const recentEvs = (state.eventsData?.events || []).slice(0, 5);
   const canCustomMedia = isAdmin || siteConfig.points?.allow_parent_custom_bg !== false || siteConfig.points?.allow_parent_avatar_upload !== false;
@@ -906,7 +906,7 @@ function renderLanding(root) {
             <img src="${escapeHtml(siteMedia.getTeacherAvatar())}" alt="${escapeHtml(br.site_title)}" style="width:100%;height:100%;object-fit:cover;object-position:center top;" />
           </div>
           <div>
-            <div class="brand-title">${escapeHtml(br.site_title || 'Cô Trang Kids')}</div>
+            <div class="brand-title">${escapeHtml(br.site_title || 'Vuihoccungcon')}</div>
             <div class="brand-sub">${escapeHtml((br.school_name || 'LỘ TRÌNH PHÁT TRIỂN TOÀN DIỆN 2–5 TUỔI').toUpperCase())}</div>
           </div>
         </div>
@@ -920,9 +920,9 @@ function renderLanding(root) {
       <div class="container" style="padding-top:4px;padding-bottom:10px;">
         <section class="co-trang-showcase ${coverBg ? 'has-cover-bg' : ''} anim-pop" ${coverBg ? `style="background-image:url('${escapeHtml(coverBg)}');"` : ''}>
           <div>
-            <div class="hero-eyebrow">${escapeHtml(br.hero_badge || '🌸 Lớp Học Mầm Non Cô Trang • 2–5 Tuổi')}</div>
+            <div class="hero-eyebrow">${escapeHtml(br.hero_badge || '🌸 Vuihoccungcon • 2–5 Tuổi')}</div>
             <h1 class="hero-title cover-main-title" style="margin-top:10px;">
-              ${escapeHtml(br.hero_title || 'Hãy để bé phát triển toàn diện nhất cùng Cô Trang Kids')}
+              ${escapeHtml(br.hero_title || 'Hãy để bé phát triển toàn diện nhất cùng Vuihoccungcon')}
             </h1>
             <div class="landing-icon-facts" aria-label="Điểm nổi bật">
               <span><b>🎮</b>${ALL_GAMES.length} trò chơi</span>
@@ -1228,7 +1228,7 @@ function renderLanding(root) {
       </section>
 
       <footer class="landing-footer">
-        🌸 <strong>${escapeHtml(br.site_title || 'Cô Trang Kids')}</strong>
+        🌸 <strong>${escapeHtml(br.site_title || 'Vuihoccungcon')}</strong>
         ${bank.support_facebook ? ` • <a href="${escapeHtml(bank.support_facebook)}" target="_blank" rel="noopener" style="color:var(--sky-600);font-weight:900;">Facebook Lớp Học</a>` : ''}
       </footer>
     </div>
@@ -1424,7 +1424,7 @@ function renderLanding(root) {
       const password = root.querySelector('#login-password').value;
       try {
         const res = await api.login(email, password);
-        await handleAuthSuccess(res, `Chào mừng ${res.user.full_name} đến với ${siteConfig.brand.site_title || 'Cô Trang Kids'}!`);
+        await handleAuthSuccess(res, `Chào mừng ${res.user.full_name} đến với ${siteConfig.brand.site_title || 'Vuihoccungcon'}!`);
       } catch (err) {
         sound.playRetry();
         if (err.data?.checkout_token) {
@@ -3475,12 +3475,12 @@ function openInstallAppModal() {
   const close = () => { modalRoot.innerHTML = ''; };
   modalRoot.innerHTML = `
     <div class="modal-backdrop" id="install-app-bg">
-      <div class="modal-box" style="max-width:740px;" role="dialog" aria-modal="true" aria-label="Tải và cài đặt ứng dụng Cô Trang Kids">
+      <div class="modal-box" style="max-width:740px;" role="dialog" aria-modal="true" aria-label="Tải và cài đặt ứng dụng Vuihoccungcon">
         <button type="button" class="modal-close" id="install-app-close">×</button>
         <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
-          <img src="/icons/icon-192.png" alt="Cô Trang Kids" style="width:60px;height:60px;border-radius:16px;box-shadow:0 6px 16px rgba(14,165,233,0.25);" />
+          <img src="/icons/icon-192.png" alt="Vuihoccungcon" style="width:60px;height:60px;border-radius:16px;box-shadow:0 6px 16px rgba(14,165,233,0.25);" />
           <div>
-            <h2 style="font-size:1.35rem;margin:0;">📲 Cài Đặt Ứng Dụng Cô Trang Kids</h2>
+            <h2 style="font-size:1.35rem;margin:0;">📲 Cài Đặt Ứng Dụng Vuihoccungcon</h2>
             <p style="font-size:0.86rem;color:var(--ink-500);margin:4px 0 0;">
               Đang mở trên: <strong>${escapeHtml(platLabel)}</strong> ${isStandalone ? '• ✅ Đã cài sẵn App!' : '• Hỗ trợ đủ 5 nền tảng, mở toàn màn hình, tự cập nhật miễn phí!'}
             </p>
@@ -3492,7 +3492,7 @@ function openInstallAppModal() {
             ? `<div style="padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#DCFCE7,#E0F2FE);border:2.5px solid #22C55E;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
                 <div>
                   <strong style="color:#065F46;font-size:0.96rem;">⚡ Cài trực tiếp 1 chạm (Khuyên dùng cho ${escapeHtml(platLabel)})</strong>
-                  <div style="font-size:0.82rem;color:#047857;">Cài ngay biểu tượng Cô Trang Kids lên màn hình chính, chạy nhanh & mượt như app gốc!</div>
+                  <div style="font-size:0.82rem;color:#047857;">Cài ngay biểu tượng Vuihoccungcon lên màn hình chính, chạy nhanh & mượt như app gốc!</div>
                 </div>
                 <button type="button" class="btn btn-success" id="btn-pwa-install-now">📲 Cài App Ngay</button>
               </div>`
@@ -3506,7 +3506,7 @@ function openInstallAppModal() {
               <strong>Cách 1 (File cài đặt Apple):</strong> Tải hồ sơ bên dưới bằng Safari → bấm <em>Cho phép</em> → vào <strong>Cài đặt → Đã tải về hồ sơ → Cài đặt</strong>.<br/>
               <strong>Cách 2 (Siêu nhanh 2 chạm):</strong> Ở Safari bấm nút <strong>Chia sẻ (⬆️) → Thêm vào MH chính</strong>.
             </p>
-            <a class="btn btn-primary btn-sm" href="/downloads/CoTrangKids-iPhone-iPad.mobileconfig" download="CoTrangKids-iPhone-iPad.mobileconfig" style="width:100%;text-align:center;">
+            <a class="btn btn-primary btn-sm" href="/downloads/Vuihoccungcon-iPhone-iPad.mobileconfig" download="Vuihoccungcon-iPhone-iPad.mobileconfig" style="width:100%;text-align:center;">
               ⬇️ Tải file cài iPhone / iPad (.mobileconfig)
             </a>
           </div>
@@ -3514,9 +3514,9 @@ function openInstallAppModal() {
           <div style="padding:14px;border-radius:18px;background:${plat === 'mac' ? '#EFF6FF' : '#F8FAFC'};border:2.5px solid ${plat === 'mac' ? '#38BDF8' : '#E2E8F0'};">
             <div style="font-weight:900;font-size:1rem;color:#0F172A;">💻 Máy tính MacBook (macOS)</div>
             <p style="font-size:0.82rem;color:#475569;margin:6px 0 10px;">
-              Ứng dụng Mac gốc (<strong>Cô Trang Kids.app</strong>) mở cửa sổ độc lập có icon riêng, hỗ trợ sẵn Camera nghiêng đầu &amp; 6 giọng AI. Giải nén → kéo vào thư mục <strong>Applications</strong> (lần đầu chuột phải chọn <em>Mở / Open</em>).
+              Ứng dụng Mac gốc (<strong>Vuihoccungcon.app</strong>) mở cửa sổ độc lập có icon riêng, hỗ trợ sẵn Camera nghiêng đầu &amp; 6 giọng AI. Giải nén → kéo vào thư mục <strong>Applications</strong> (lần đầu chuột phải chọn <em>Mở / Open</em>).
             </p>
-            <a class="btn btn-primary btn-sm" href="/downloads/CoTrangKids-Mac.zip" download="CoTrangKids-Mac.zip" style="width:100%;text-align:center;">
+            <a class="btn btn-primary btn-sm" href="/downloads/Vuihoccungcon-Mac.zip" download="Vuihoccungcon-Mac.zip" style="width:100%;text-align:center;">
               ⬇️ Tải App MacBook (.zip • ~1MB)
             </a>
           </div>
@@ -3524,9 +3524,9 @@ function openInstallAppModal() {
           <div style="padding:14px;border-radius:18px;background:${plat === 'windows' ? '#EFF6FF' : '#F8FAFC'};border:2.5px solid ${plat === 'windows' ? '#38BDF8' : '#E2E8F0'};">
             <div style="font-weight:900;font-size:1rem;color:#0F172A;">🖥️ Máy tính Windows 10 / 11</div>
             <p style="font-size:0.82rem;color:#475569;margin:6px 0 10px;">
-              Gói cài đặt 1 chạm không dính cảnh báo virus. Giải nén rồi nhấp đúp <strong>Cai-Dat-Co-Trang-Kids.bat</strong> để tạo biểu tượng <strong>Cô Trang Kids</strong> trên Desktop &amp; Start Menu.
+              Gói cài đặt 1 chạm không dính cảnh báo virus. Giải nén rồi nhấp đúp <strong>Cai-Dat-Vuihoccungcon.bat</strong> để tạo biểu tượng <strong>Vuihoccungcon</strong> trên Desktop &amp; Start Menu.
             </p>
-            <a class="btn btn-primary btn-sm" href="/downloads/CoTrangKids-Windows.zip" download="CoTrangKids-Windows.zip" style="width:100%;text-align:center;">
+            <a class="btn btn-primary btn-sm" href="/downloads/Vuihoccungcon-Windows.zip" download="Vuihoccungcon-Windows.zip" style="width:100%;text-align:center;">
               ⬇️ Tải bộ cài Windows (.zip • 61KB)
             </a>
           </div>
@@ -3556,7 +3556,7 @@ function openInstallAppModal() {
         const choice = await deferredInstallPrompt.userChoice;
         deferredInstallPrompt = null;
         if (choice?.outcome === 'accepted') {
-          showToast('🎉 Đang cài đặt biểu tượng Cô Trang Kids lên thiết bị của bạn!', 'success');
+          showToast('🎉 Đang cài đặt biểu tượng Vuihoccungcon lên thiết bị của bạn!', 'success');
           close();
           return;
         }

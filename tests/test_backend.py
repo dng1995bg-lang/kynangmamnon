@@ -85,7 +85,7 @@ class CoTrangKidsV4Tests(unittest.TestCase):
         status, data = c.req("GET", "/api/health")
         self.assertEqual(status, 200)
         self.assertTrue(data["ok"])
-        self.assertEqual(data["version"], "7.0")
+        self.assertEqual(data["version"], "10.0")
 
         st_sc, sc = c.req("GET", "/api/site-config")
         self.assertEqual(st_sc, 200)
@@ -99,13 +99,13 @@ class CoTrangKidsV4Tests(unittest.TestCase):
 
         status_html, html = c.req("GET", "/")
         self.assertEqual(status_html, 200)
-        self.assertIn("Cô Trang Kids", html)
+        self.assertIn("Vuihoccungcon", html)
         self.assertNotIn("phuhuynh@vuontoan.vn", html)
 
     def test_02_admin_approval_time_quota_and_session_revocation(self):
         # Temporarily disable free trial to verify strict pending-approval mode
         admin = HttpClient(self.port)
-        st_adm, adm_data = admin.req("POST", "/api/auth/login", {"email": "admin@cotrangkids.vn", "password": "CoTrang@2026"})
+        st_adm, adm_data = admin.req("POST", "/api/auth/login", {"email": "admin@vuihoccungcon.ap.vn", "password": "CoTrang@2026"})
         self.assertEqual(st_adm, 200)
         self.assertEqual(adm_data["user"]["role"], "admin")
         st_off, _ = admin.req("PUT", "/api/admin/site-config", {"trial": {"enabled": False}})
@@ -235,8 +235,8 @@ class CoTrangKidsV4Tests(unittest.TestCase):
                 self.assertIsNone(u_demo)
                 self.assertEqual(code_demo, "suspended")
                 # Admin password must have synced to ADMIN_PASSWORD env!
-                self.assertIsNone(db2.authenticate_user("admin@cotrangkids.vn", "CoTrang@2026"))
-                self.assertIsNotNone(db2.authenticate_user("admin@cotrangkids.vn", "NewStrongPass!99"))
+                self.assertIsNone(db2.authenticate_user("admin@vuihoccungcon.ap.vn", "CoTrang@2026"))
+                self.assertIsNotNone(db2.authenticate_user("admin@vuihoccungcon.ap.vn", "NewStrongPass!99"))
             finally:
                 os.environ.pop("ADMIN_PASSWORD", None)
 
@@ -355,9 +355,9 @@ globalThis.navigator = { userAgent: "" };
   const certSvg = renderCertificateSvg({
     id: 99,
     title: "Phiếu Bé Ngoan Siêu Nhân Toàn Diện",
-    reason: "Hoàn thành 112 trò chơi Cô Trang Kids xuất sắc",
+    reason: "Hoàn thành 112 trò chơi Vuihoccungcon xuất sắc",
     praise_note: "Bé Bông \u0007 rất chăm ngoan & thông minh <3! Cô Trang và bố mẹ tự hào lắm!",
-    issuer_name: "Cô Trang • Cô Trang Kids",
+    issuer_name: "Vuihoccungcon • Cô Trang",
     theme: "crown",
     flowers: 3,
     awarded_at: "2026-12-12T00:00:00Z",
@@ -376,7 +376,7 @@ globalThis.navigator = { userAgent: "" };
         svg_str = out.split("CERT_SVG_START\n")[1].split("\nCERT_SVG_END")[0]
         parsed_svg = ET.fromstring(svg_str)
         self.assertTrue(parsed_svg.tag.endswith("svg"))
-        self.assertIn("CÔ TRANG KIDS", svg_str)
+        self.assertIn("VUIHOCCUNGCON", svg_str)
 
     def test_06_v5_payments_webhook_and_media_cms(self):
         # 1. Public payment config exposes 99k / 399k / 999k & BIDV 2562236522 + Zalo 0355346135
@@ -389,7 +389,7 @@ globalThis.navigator = { userAgent: "" };
         self.assertEqual(cfg["bank"]["zalo_phone"], "0355346135")
 
         admin = HttpClient(self.port)
-        st_adm, _ = admin.req("POST", "/api/auth/login", {"email": "admin@cotrangkids.vn", "password": "CoTrang@2026"})
+        st_adm, _ = admin.req("POST", "/api/auth/login", {"email": "admin@vuihoccungcon.ap.vn", "password": "CoTrang@2026"})
         self.assertEqual(st_adm, 200)
         # Turn off trial briefly so buyer starts pending and tests instant24h report unlock
         admin.req("PUT", "/api/admin/site-config", {"trial": {"enabled": False}})
@@ -489,7 +489,7 @@ globalThis.navigator = { userAgent: "" };
 
     def test_07_v6_trial_paywall_live_config_points_events_and_scoped_media(self):
         admin = HttpClient(self.port)
-        st_adm, _ = admin.req("POST", "/api/auth/login", {"email": "admin@cotrangkids.vn", "password": "CoTrang@2026"})
+        st_adm, _ = admin.req("POST", "/api/auth/login", {"email": "admin@vuihoccungcon.ap.vn", "password": "CoTrang@2026"})
         self.assertEqual(st_adm, 200)
 
         # 1. Default 3-day Free Trial registration issues session cookie immediately!
@@ -654,7 +654,7 @@ globalThis.navigator = { userAgent: "" };
     def test_08_v7_deep_cms_price_sync_backup_rollback_and_safety(self):
         pub = HttpClient(self.port)
         admin = HttpClient(self.port)
-        st_adm, _ = admin.req("POST", "/api/auth/login", {"email": "admin@cotrangkids.vn", "password": "CoTrang@2026"})
+        st_adm, _ = admin.req("POST", "/api/auth/login", {"email": "admin@vuihoccungcon.ap.vn", "password": "CoTrang@2026"})
         self.assertEqual(st_adm, 200)
 
         parent = HttpClient(self.port)
@@ -699,7 +699,7 @@ globalThis.navigator = { userAgent: "" };
                     "show_pricing": True,
                     "font_scale": 110,
                     "card_radius": "pill",
-                    "footer_text": "Cô Trang Kids v7 Official",
+                    "footer_text": "Vuihoccungcon v10 Official",
                 },
                 "safety": {
                     "session_limit_min": 15,

@@ -777,39 +777,39 @@
 			<key>IsRemovable</key>
 			<true/>
 			<key>Label</key>
-			<string>Cô Trang Kids</string>
+			<string>Vuihoccungcon</string>
 			<key>PayloadDescription</key>
-			<string>Cài ứng dụng Cô Trang Kids toàn màn hình lên iPhone và iPad.</string>
+			<string>Cài ứng dụng Vuihoccungcon toàn màn hình lên iPhone và iPad.</string>
 			<key>PayloadDisplayName</key>
-			<string>Cô Trang Kids</string>
+			<string>Vuihoccungcon</string>
 			<key>PayloadIdentifier</key>
-			<string>vn.cotrangkids.webclip.v9</string>
+			<string>vn.vuihoccungcon.webclip.v10</string>
 			<key>PayloadType</key>
 			<string>com.apple.webClip.managed</string>
 			<key>PayloadUUID</key>
-			<string>7E3C12A1-4429-4A88-9F10-112233445566</string>
+			<string>7E3C12A1-4429-4A88-9F10-112233445599</string>
 			<key>PayloadVersion</key>
 			<integer>1</integer>
 			<key>Precomposed</key>
 			<true/>
 			<key>URL</key>
-			<string>https://kynangmamnon.onrender.com/</string>
+			<string>https://vuihoccungcon.ap.vn/</string>
 		</dict>
 	</array>
 	<key>PayloadDescription</key>
-	<string>Hồ sơ cài biểu tượng ứng dụng Cô Trang Kids (230 trò chơi, 6 giọng AI) lên màn hình chính iPhone / iPad.</string>
+	<string>Hồ sơ cài biểu tượng ứng dụng Vuihoccungcon (230 trò chơi, 6 giọng AI) lên màn hình chính iPhone / iPad.</string>
 	<key>PayloadDisplayName</key>
-	<string>Cô Trang Kids App (iPhone &amp; iPad)</string>
+	<string>Vuihoccungcon App (iPhone &amp; iPad)</string>
 	<key>PayloadIdentifier</key>
-	<string>vn.cotrangkids.profile.v9</string>
+	<string>vn.vuihoccungcon.profile.v10</string>
 	<key>PayloadOrganization</key>
-	<string>Cô Trang Kids</string>
+	<string>Vuihoccungcon</string>
 	<key>PayloadRemovalDisallowed</key>
 	<false/>
 	<key>PayloadType</key>
 	<string>Configuration</string>
 	<key>PayloadUUID</key>
-	<string>A1B2C3D4-5566-4777-8899-AABBCCDDEEFF</string>
+	<string>A1B2C3D4-5566-4777-8899-AABBCCDDEE99</string>
 	<key>PayloadVersion</key>
 	<integer>1</integer>
 </dict>

@@ -1,5 +1,5 @@
 /**
- * Cô Trang Kids v7.3 — Màn chơi 4 đáp án (bé 4–5 tuổi, không dùng camera).
+ * Vuihoccungcon v7.3 — Màn chơi 4 đáp án (bé 4–5 tuổi, không dùng camera).
  *
  * - Dùng lại toàn bộ câu hỏi của GameSessionRunner (prompt, hình minh hoạ, gợi ý, lời khen)
  * - Mỗi câu có 4 thẻ đáp án lớn A/B/C/D: đáp án đúng + đáp án sai gốc + 2 đáp án sai bổ sung (extraChoices)

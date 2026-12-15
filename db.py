@@ -56,7 +56,7 @@ VALID_CERT_THEMES = {
 }
 
 CROCKFORD_ALPHA = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
-ORDER_CODE_RE = re.compile(r"\bCTK[2-9A-HJ-NP-Z]{6}\b", re.IGNORECASE)
+ORDER_CODE_RE = re.compile(r"\b(?:VHC|CTK)[2-9A-HJ-NP-Z]{6}\b", re.IGNORECASE)
 
 VALID_THEME_PRESETS = (
     "sky_pastel",
@@ -242,13 +242,13 @@ def build_default_site_config() -> Dict[str, Any]:
         },
         "bank": get_bank_config(),
         "brand": {
-            "site_title": "Cô Trang Kids",
-            "hero_badge": "🌸 Lớp Học Mầm Non Cô Trang • 2–5 Tuổi • Chuẩn 5 Lĩnh Vực Bộ GD&ĐT",
-            "hero_title": "Hãy để bé phát triển toàn diện nhất cùng Cô Trang Kids",
-            "hero_subtitle": f"{total_games} trò chơi chuẩn Bộ GD&ĐT cho iPad, iPhone, Windows & MacBook — Toán tư duy, Tiếng Việt, Song ngữ Anh–Việt, Vẽ Crayola, Ghép hình & Luyện Chuột/Phím cùng 6 giọng đọc dịu dàng của Cô Trang!",
+            "site_title": "Vuihoccungcon",
+            "hero_badge": "🌸 Vuihoccungcon • 2–5 Tuổi • Chuẩn 5 Lĩnh Vực Bộ GD&ĐT",
+            "hero_title": "Hãy để bé phát triển toàn diện nhất cùng Vuihoccungcon",
+            "hero_subtitle": f"{total_games} trò chơi chuẩn Bộ GD&ĐT cho iPad, iPhone, Windows & MacBook — Toán tư duy, Tiếng Việt, Song ngữ Anh–Việt, Vẽ sáng tạo, Ghép hình & Luyện Chuột/Phím cùng 6 giọng đọc AI dịu dàng!",
             "teacher_name": "Cô Trang",
-            "teacher_title": "Giáo viên mầm non tận tâm • Người sáng lập Cô Trang Kids",
-            "school_name": "Lớp Học Mầm Non Cô Trang Kids",
+            "teacher_title": "Giáo viên mầm non tận tâm • Người sáng lập Vuihoccungcon",
+            "school_name": "Vuihoccungcon — Vui Học Cùng Con",
             "announcement_bar": f"🎉 Tặng ngay 3 ngày dùng thử miễn phí toàn bộ {total_games} trò chơi không quảng cáo cho bé 2–5 tuổi!",
             "theme_preset": "sky_pastel",
             "bg_overlay_opacity": 20,
@@ -257,7 +257,7 @@ def build_default_site_config() -> Dict[str, Any]:
         },
         "certificate": {
             "cert_title": "PHIẾU BÉ NGOAN",
-            "cert_org": "LỚP HỌC MẦM NON CÔ TRANG KIDS",
+            "cert_org": "VUIHOCCUNGCON",
             "cert_signer_name": "Cô Trang",
             "cert_signer_role": "Giáo viên chủ nhiệm",
             "cert_default_note": "Con rất ngoan, tập trung và hoàn thành xuất sắc bài học hôm nay!",
@@ -277,7 +277,7 @@ def build_default_site_config() -> Dict[str, Any]:
             "show_roadmap": True,
             "font_scale": 100,
             "card_radius": "round",
-            "footer_text": f"Lớp Học Mầm Non Cô Trang Kids • {total_games} trò chơi chuẩn Bộ GD&ĐT cho iPad, iPhone, Windows & MacBook",
+            "footer_text": f"Vuihoccungcon (vuihoccungcon.ap.vn) • {total_games} trò chơi chuẩn Bộ GD&ĐT cho iPad, iPhone, Windows & MacBook",
         },
         "safety": {
             "session_limit_min": 20,
@@ -398,6 +398,7 @@ class Database:
         self._cfg_cache: Optional[Dict[str, Any]] = None
         self._init_schema()
         self._ensure_admin_account()
+        self._migrate_brand_v10()
         if self.seed_demo:
             self._seed_demo_data()
 
@@ -707,11 +708,11 @@ class Database:
                                (title, category, event_date, event_time, location, summary, content, pinned, notify_parents, created_at, updated_at)
                                VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)""",
                             (
-                                "🌸 Chào Mừng Năm Học Mới & Thử Thách Vẽ Tranh Cùng Cô Trang Kids!",
+                                "🌸 Chào Mừng Năm Học Mới & Thử Thách Vẽ Tranh Cùng Vuihoccungcon!",
                                 "festival",
                                 upcoming_date,
                                 "08:30 - 11:00",
-                                "Lớp Học Mầm Non Cô Trang Kids & Trực tuyến trên ứng dụng",
+                                "Vuihoccungcon (vuihoccungcon.ap.vn) • Trực tuyến trên ứng dụng",
                                 "Bé tham gia vẽ tranh & hoàn thành 3 trò chơi mỗi ngày để nhận ngay +50 điểm thưởng và Phiếu Bé Ngoan Xuất Sắc!",
                                 "Thân gửi Quý Phụ Huynh và các bé yêu,\n\nCô Trang trân trọng thông báo tuần lễ khai giảng trực tuyến kết hợp thử thách sáng tạo tại Xưởng Vẽ iPad & Vườn Toán.\n\n• Mỗi bé hoàn thành 3 trò chơi sẽ được cộng thêm điểm thưởng và nhận Phiếu Bé Ngoan có chữ ký Cô Trang.\n• Ba mẹ có thể nhấn nút 'Bé sẽ tham gia' bên dưới để Cô Trang chuẩn bị quà sao ngoan cho các con nhé!",
                                 now_iso,
@@ -739,18 +740,33 @@ class Database:
             conn.close()
 
     def _ensure_admin_account(self) -> None:
-        """Always ensure the Cô Trang Kids admin account exists and syncs ADMIN_PASSWORD env when configured."""
-        admin_email = clean_str(os.environ.get("ADMIN_EMAIL", "admin@cotrangkids.vn"), 120).lower()
+        """Always ensure the Vuihoccungcon admin account exists and syncs ADMIN_PASSWORD env when configured."""
+        admin_email = clean_str(os.environ.get("ADMIN_EMAIL", "admin@vuihoccungcon.ap.vn"), 120).lower()
         env_pw = os.environ.get("ADMIN_PASSWORD")
         admin_pw = env_pw if env_pw else "CoTrang@2026"
-        admin_name = clean_str(os.environ.get("ADMIN_NAME", "Cô Trang (Quản trị)"), 80)
+        admin_name = clean_str(os.environ.get("ADMIN_NAME", "Quản trị Vuihoccungcon"), 80)
         now = utc_now_iso()
         conn = self.connect(immediate=True)
         try:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute("SELECT id, role, password_hash FROM users WHERE email = ?", (admin_email,)).fetchone()
+            if not row:
+                # Only migrate legacy default admin email (@cotrangkids.vn / @vuontoan.vn) — never rename custom admin emails!
+                legacy_admin = conn.execute(
+                    "SELECT id, email, role, password_hash FROM users WHERE role = 'admin' AND (email LIKE '%@cotrangkids.vn' OR email LIKE '%@vuontoan.vn') ORDER BY id ASC LIMIT 1"
+                ).fetchone()
+                if legacy_admin:
+                    conn.execute("UPDATE users SET email = ? WHERE id = ?", (admin_email, legacy_admin["id"]))
+                    row = legacy_admin
             if row:
-                if env_pw and not verify_password(env_pw, row["password_hash"]):
+                # Security: never silently promote a non-admin account with its existing password/sessions!
+                if row["role"] != "admin":
+                    conn.execute(
+                        "UPDATE users SET role = 'admin', approval_status = 'approved', access_expires_at = NULL, password_hash = ? WHERE id = ?",
+                        (hash_password(admin_pw), row["id"]),
+                    )
+                    conn.execute("DELETE FROM sessions WHERE user_id = ?", (row["id"],))
+                elif env_pw and not verify_password(env_pw, row["password_hash"]):
                     conn.execute(
                         "UPDATE users SET role = 'admin', approval_status = 'approved', access_expires_at = NULL, password_hash = ? WHERE id = ?",
                         (hash_password(env_pw), row["id"]),
@@ -782,6 +798,73 @@ class Database:
         except Exception:
             conn.execute("ROLLBACK")
             raise
+        finally:
+            conn.close()
+
+    def _migrate_brand_v10(self) -> None:
+        """One-shot idempotent migration updating legacy stored site_config & seeded events to Vuihoccungcon
+        without altering custom pricing, bank details, promo codes, or uploaded media."""
+        if self.get_setting("brand_migration_v10", "") == "1":
+            return
+        old_re = re.compile(
+            r"Lớp Học Mầm Non Cô Trang Kids|LỚP HỌC MẦM NON CÔ TRANG KIDS|Lớp Học Mầm Non Cô Trang|Cô Trang Kids|CÔ TRANG KIDS|CoTrangKids|cotrangkids|kynangmamnon|Vườn Toán Bé Ngoan",
+            re.IGNORECASE,
+        )
+
+        def swap_brand(val: str) -> str:
+            if not isinstance(val, str) or not old_re.search(val):
+                return val
+            out = val
+            # Replace full domain URLs FIRST before generic brand words!
+            out = re.sub(r"cotrangkids\.vn|kynangmamnon\.onrender\.com", "vuihoccungcon.ap.vn", out, flags=re.IGNORECASE)
+            out = re.sub(r"LỚP HỌC MẦM NON CÔ TRANG KIDS|CÔ TRANG KIDS", "VUIHOCCUNGCON", out)
+            out = re.sub(r"Lớp Học Mầm Non Cô Trang Kids|Lớp Học Mầm Non Cô Trang", "Vuihoccungcon", out, flags=re.IGNORECASE)
+            out = re.sub(r"Cô Trang Kids|CoTrangKids|Vườn Toán Bé Ngoan", "Vuihoccungcon", out, flags=re.IGNORECASE)
+            out = re.sub(r"cotrangkids|kynangmamnon", "vuihoccungcon", out, flags=re.IGNORECASE)
+            return out
+
+        cfg_ok = True
+        raw_cfg = self.get_setting("site_config", "")
+        if raw_cfg:
+            try:
+                cur = self._merge_site_config_raw(raw_cfg)
+                patch: Dict[str, Any] = {}
+                for sec in ("brand", "certificate", "display", "safety"):
+                    if isinstance(cur.get(sec), dict):
+                        sec_patch = {}
+                        for k, v in cur[sec].items():
+                            if isinstance(v, str):
+                                nv = swap_brand(v)
+                                if nv != v:
+                                    sec_patch[k] = nv
+                        if sec_patch:
+                            patch[sec] = sec_patch
+                if patch:
+                    saved, serr = self.save_site_config(patch, save_backup=True)
+                    if serr or not saved:
+                        cfg_ok = False
+            except Exception:
+                cfg_ok = False
+
+        conn = self.connect(immediate=True)
+        try:
+            with conn:
+                rows = conn.execute("SELECT id, title, location, summary, content FROM school_events").fetchall()
+                for r in rows:
+                    nt = swap_brand(r["title"] or "")
+                    nl = swap_brand(r["location"] or "")
+                    ns = swap_brand(r["summary"] or "")
+                    nc = swap_brand(r["content"] or "")
+                    if (nt, nl, ns, nc) != (r["title"] or "", r["location"] or "", r["summary"] or "", r["content"] or ""):
+                        conn.execute(
+                            "UPDATE school_events SET title = ?, location = ?, summary = ?, content = ?, updated_at = ? WHERE id = ?",
+                            (nt, nl, ns, nc, utc_now_iso(), r["id"]),
+                        )
+                if cfg_ok:
+                    conn.execute(
+                        "INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('brand_migration_v10', '1', ?)",
+                        (utc_now_iso(),),
+                    )
         finally:
             conn.close()
 
@@ -848,7 +931,7 @@ class Database:
                     "Phiếu Bé Ngoan Xuất Sắc",
                     "Hoàn thành trò chơi Đếm Quả Vườn Xanh (5/5 ngay lần đầu)",
                     "Bé Bông đếm số trong phạm vi 10 rất rõ ràng và tự tin! Cả nhà khen bé nhé!",
-                    "Cô Trang • Vườn Toán Bé Ngoan",
+                    "Cô Trang • Vuihoccungcon",
                     "rose", 3,
                 ),
                 (
@@ -856,7 +939,7 @@ class Database:
                     "Phiếu Bé Ngoan Thông Minh",
                     "Hoàn thành trò chơi Chia Bánh Cho Hai Bạn (Tách số phạm vi 5)",
                     "Bé tách nhóm đồ vật rất khéo léo và biết chia sẻ cùng bạn bè!",
-                    "Vườn Toán Bé Ngoan • Thầy Gấu Nâu",
+                    "Vuihoccungcon • Thầy Gấu Nâu",
                     "star", 3,
                 ),
                 (
@@ -864,7 +947,7 @@ class Database:
                     "Phiếu Bé Ngoan Siêu Tư Duy",
                     "Hoàn thành xuất sắc Đoàn Tàu Quy Luật",
                     "Bé phát hiện quy luật lặp lại cực nhanh! Chúc bé luôn chăm ngoan học giỏi!",
-                    "Mẹ Minh Anh & Vườn Toán Bé Ngoan",
+                    "Mẹ Minh Anh & Vuihoccungcon",
                     "garden", 3,
                 ),
             ]
@@ -914,7 +997,7 @@ class Database:
                     "Phiếu Bé Ngoan Vương Miện Vàng",
                     "Chinh phục Ma Trận 2×2 Kỳ Diệu với điểm tuyệt đối 5/5",
                     "Bé Bin có tư duy hàng ngang - cột dọc tuyệt vời! Xứng đáng nhận Vương Miện Toán Học!",
-                    "Vườn Toán Bé Ngoan • Cú Mèo Thông Thái",
+                    "Vuihoccungcon • Cú Mèo Thông Thái",
                     "crown", 3, now,
                 ),
             )
@@ -1146,7 +1229,7 @@ class Database:
             if state == "pending":
                 return None, "pending", "Tài khoản của bạn đang chờ Cô Trang duyệt hoặc hoàn tất chuyển khoản VietQR để mở khóa nhé!"
             if state == "suspended":
-                return None, "suspended", "Tài khoản này đang tạm khóa. Vui lòng liên hệ Zalo Cô Trang Kids để được hỗ trợ."
+                return None, "suspended", "Tài khoản này đang tạm khóa. Vui lòng liên hệ Zalo Vuihoccungcon để được hỗ trợ."
             if state == "trial_expired":
                 exp_date = (row["access_expires_at"] or "")[:10]
                 return None, "trial_expired", f"Thời gian dùng thử miễn phí đã kết thúc ({exp_date}). Vui lòng nâng cấp gói học để tiếp tục mở khóa toàn bộ 128 trò chơi!"
@@ -1716,8 +1799,8 @@ class Database:
         yesterday = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
 
         chosen_theme = cert_theme if cert_theme in VALID_CERT_THEMES else WORLD_THEME_MAP.get(topic_id, "rose")
-        title_clean = clean_str(game_title, 80) or "Trò chơi Cô Trang Kids"
-        issuer_clean = clean_str(issuer_name, 80) or "Cô Trang • Cô Trang Kids"
+        title_clean = clean_str(game_title, 80) or "Trò chơi Vuihoccungcon"
+        issuer_clean = clean_str(issuer_name, 80) or "Vuihoccungcon • Cô Trang"
 
         conn = self.connect(immediate=True)
         try:
@@ -2739,7 +2822,7 @@ class Database:
                 return None, "Không tìm thấy tài khoản."
             if u["approval_status"] in ("suspended", "rejected"):
                 conn.execute("ROLLBACK")
-                return None, "Tài khoản đang bị tạm khóa. Vui lòng liên hệ Zalo Cô Trang Kids."
+                return None, "Tài khoản đang bị tạm khóa. Vui lòng liên hệ Zalo Vuihoccungcon."
             original_amount = live_amount
             applied_code = None
             if promo_code:
@@ -2770,7 +2853,7 @@ class Database:
 
             code = ""
             for _ in range(12):
-                cand = "CTK" + "".join(secrets.choice(CROCKFORD_ALPHA) for _ in range(6))
+                cand = "VHC" + "".join(secrets.choice(CROCKFORD_ALPHA) for _ in range(6))
                 taken = conn.execute("SELECT 1 FROM payment_orders WHERE code = ?", (cand,)).fetchone()
                 if not taken:
                     code = cand

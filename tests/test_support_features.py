@@ -17,7 +17,7 @@ from db import Database  # noqa: E402
 from server import AppHTTPServer, RequestHandler  # noqa: E402
 from test_backend import HttpClient  # noqa: E402
 
-ADMIN = {"email": "admin@cotrangkids.vn", "password": "CoTrang@2026"}
+ADMIN = {"email": "admin@vuihoccungcon.ap.vn", "password": "CoTrang@2026"}
 
 
 class SupportFeaturesTests(unittest.TestCase):
@@ -182,7 +182,7 @@ class SupportFeaturesTests(unittest.TestCase):
             "POST",
             "/api/tts",
             {
-                "text": "Chào bé yêu! Cô Trang đây, hôm nay hai cô trò mình cùng khám phá thế giới Cô Trang Kids thật vui nhé!",
+                "text": "Chào bé yêu! Cô Trang đây, hôm nay hai cô trò mình cùng khám phá thế giới Vui Học Cùng Con thật vui nhé!",
                 "profile": "ngoc_huyen",
                 "preview": True,
             },
@@ -293,10 +293,10 @@ class SupportFeaturesTests(unittest.TestCase):
         sw_body = r_sw.read().decode("utf-8")
         self.assertEqual(r_sw.status, 200)
         self.assertIn("no-store", r_sw.getheader("Cache-Control") or "")
-        self.assertIn("cotrang-static-", sw_body)
+        self.assertIn("vuihoccungcon-static-", sw_body)
 
         # 3. Genuine downloadable installers for Mac, Windows, iPhone/iPad
-        for path in ("/downloads/CoTrangKids-Mac.zip", "/downloads/CoTrangKids-Windows.zip"):
+        for path in ("/downloads/Vuihoccungcon-Mac.zip", "/downloads/Vuihoccungcon-Windows.zip"):
             conn.request("GET", path)
             rz = conn.getresponse()
             zbytes = rz.read()
@@ -304,13 +304,15 @@ class SupportFeaturesTests(unittest.TestCase):
             with zipfile.ZipFile(io.BytesIO(zbytes), "r") as zf:
                 self.assertGreater(len(zf.namelist()), 0)
 
-        conn.request("GET", "/downloads/CoTrangKids-iPhone-iPad.mobileconfig")
+        conn.request("GET", "/downloads/Vuihoccungcon-iPhone-iPad.mobileconfig")
         ri = conn.getresponse()
         ibytes = ri.read()
         self.assertEqual(ri.status, 200)
         plist = plistlib.loads(ibytes)
         self.assertEqual(plist["PayloadContent"][0]["PayloadType"], "com.apple.webClip.managed")
         self.assertTrue(plist["PayloadContent"][0]["FullScreen"])
+        self.assertEqual(plist["PayloadContent"][0]["Label"], "Vuihoccungcon")
+        self.assertIn("vuihoccungcon.ap.vn", plist["PayloadContent"][0]["URL"])
         conn.close()
 
         # 4. MP3 TTS response is compact (< 45 KB for a short sentence) when lameenc is available
@@ -337,6 +339,43 @@ class SupportFeaturesTests(unittest.TestCase):
         kinds = {g.get("kind") for g in cat["games"] if g.get("kind")}
         for k in ("feed_pet", "catch_basket", "dress_build", "garden_grow", "rhythm_drums"):
             self.assertIn(k, kinds)
+
+    def test_11_vuihoccungcon_brand_parity_and_db_migration(self):
+        import json
+        import tempfile
+        import prewarm_tts
+        from db import Database, ORDER_CODE_RE
+
+        root = Path(__file__).resolve().parent.parent
+        srv_src = (root / "server.py").read_text(encoding="utf-8")
+        aud_src = (root / "static/js/audio.js").read_text(encoding="utf-8")
+        # 3-way sample parity: prewarm_tts == server.py _PREVIEW_SAMPLES == audio.js sampleLine
+        for pid, line in prewarm_tts.SAMPLE_BY_VOICE.items():
+            self.assertIn(line, srv_src, f"Missing preview sample in server.py for {pid}")
+            self.assertIn(line, aud_src, f"Missing preview sample in audio.js for {pid}")
+        # Payment regex supports both new VHC and legacy CTK orders
+        self.assertIsNotNone(ORDER_CODE_RE.search("Thanh toan VHC234567"))
+        self.assertIsNotNone(ORDER_CODE_RE.search("Thanh toan CTK234567"))
+        # Legacy DB migration upgrades stored 'Cô Trang Kids' brand while preserving custom prices
+        with tempfile.TemporaryDirectory() as td:
+            db_path = Path(td) / "legacy.db"
+            d1 = Database(db_path)
+            d1.save_site_config({
+                "plans": {"monthly": {"amount": 123000}},
+                "brand": {"site_title": "Cô Trang Kids", "hero_title": "Học cùng Cô Trang Kids"},
+                "certificate": {"cert_org": "LỚP HỌC MẦM NON CÔ TRANG KIDS"},
+            })
+            # Reset migration flag to simulate upgrading an existing Render DB
+            c = d1.connect(immediate=True)
+            with c:
+                c.execute("DELETE FROM site_settings WHERE key = 'brand_migration_v10'")
+            c.close()
+            d2 = Database(db_path)
+            cfg = d2.get_site_config()
+            self.assertEqual(cfg["brand"]["site_title"], "Vuihoccungcon")
+            self.assertIn("Vuihoccungcon", cfg["brand"]["hero_title"])
+            self.assertEqual(cfg["certificate"]["cert_org"], "VUIHOCCUNGCON")
+            self.assertEqual(cfg["plans"]["monthly"]["amount"], 123000)
 
 
 class SixVoicesTests(unittest.TestCase):

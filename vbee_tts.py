@@ -1130,7 +1130,7 @@ class VbeeTTSService:
             return None, "Hết thời gian chờ file âm thanh từ Vbee."
 
         try:
-            req = urllib.request.Request(audio_link, headers={"User-Agent": "VuonToanBeNgoan/3.1"})
+            req = urllib.request.Request(audio_link, headers={"User-Agent": "Vuihoccungcon/10.0"})
             with urllib.request.urlopen(req, timeout=10.0) as resp:
                 mp3_bytes = resp.read(MAX_AUDIO_BYTES + 1)
                 if len(mp3_bytes) > MAX_AUDIO_BYTES or len(mp3_bytes) < 256:

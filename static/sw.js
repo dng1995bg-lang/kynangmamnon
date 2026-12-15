@@ -1,5 +1,6 @@
-// Cô Trang Kids v9.0 Service Worker — Fast Repeat Loads + PWA Installability
-const STATIC_CACHE = 'cotrang-static-v9.0';
+// Vuihoccungcon v10.0 Service Worker — Fast Repeat Loads + PWA Installability
+const STATIC_CACHE = 'vuihoccungcon-static-v10.0';
+const KEEP_CACHES = new Set([STATIC_CACHE, 'vuihoccungcon-tts-v10']);
 const CORE_SHELL = [
   '/',
   '/?source=pwa',
@@ -21,7 +22,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k.startsWith('cotrang-static-') && k !== STATIC_CACHE)
+          .filter((k) => (k.startsWith('vuihoccungcon-') || k.startsWith('cotrang-')) && !KEEP_CACHES.has(k))
           .map((k) => caches.delete(k))
       )
     ).then(() => self.clients.claim())
@@ -33,10 +34,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Never intercept API or installer downloads
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/downloads/')) return;
 
-  // Icons & static images: cache-first (instant!)
   if (url.pathname.startsWith('/icons/') || url.pathname.endsWith('.png') || url.pathname.endsWith('.svg')) {
     event.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
@@ -50,7 +49,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML/JS/CSS: network-first (always fresh after Render deploy, fast fallback when offline!)
   event.respondWith(
     fetch(req)
       .then((res) => {

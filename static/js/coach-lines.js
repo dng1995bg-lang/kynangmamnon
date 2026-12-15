@@ -5,7 +5,7 @@
  */
 
 export const TEACHER_NAME = 'Cô Trang';
-export const TEACHER_SIGNATURE = 'Cô Trang • Cô Trang Kids';
+export const TEACHER_SIGNATURE = 'Vuihoccungcon • Cô Trang';
 
 export const VN_NUMBERS = [
   'không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín', 'mười', 'mười một', 'mười hai',
@@ -21,11 +21,11 @@ export function numberToWordVN(n) {
 
 export const COACH_LINES = {
   greetings: [
-    (name) => `Chào ${name} yêu của cô nhé. Cô Trang đây... Hôm nay, mình cùng đến Cô Trang Kids, để khám phá các siêu nhân, và chơi thật nhiều trò chơi vui nha!`,
-    (name) => `Cô Trang chào ${name} ngoan nè. Ở Cô Trang Kids, có siêu nhân, có bạn Thỏ Mây Bông, và có nhiều trò chơi đang đợi con đó. Mình cùng bắt đầu nhé!`,
+    (name) => `Chào ${name} yêu của cô nhé. Cô Trang đây... Hôm nay, mình cùng đến Vui Học Cùng Con, để khám phá các siêu nhân, và chơi thật nhiều trò chơi vui nha!`,
+    (name) => `Cô Trang chào ${name} ngoan nè. Ở Vui Học Cùng Con, có siêu nhân, có bạn Thỏ Mây Bông, và có nhiều trò chơi đang đợi con đó. Mình cùng bắt đầu nhé!`,
     (name) => `Ôi, ${name} của cô đến rồi này. Mình chơi với nhau một chút nha, từ từ thôi, không vội đâu con.`,
-    (name) => `Xin chào ${name} đáng yêu. Cô Trang rất vui khi gặp con... Hôm nay, mình cùng khám phá siêu nhân, và các trò chơi vui ở Cô Trang Kids nhé!`,
-    (name) => `Chào buổi học vui nè, ${name} ơi. Con ngồi thật thoải mái, hít một hơi thật nhẹ... rồi mình cùng vào thế giới trò chơi của Cô Trang Kids nha!`,
+    (name) => `Xin chào ${name} đáng yêu. Cô Trang rất vui khi gặp con... Hôm nay, mình cùng khám phá siêu nhân, và các trò chơi vui ở Vui Học Cùng Con nhé!`,
+    (name) => `Chào buổi học vui nè, ${name} ơi. Con ngồi thật thoải mái, hít một hơi thật nhẹ... rồi mình cùng vào thế giới trò chơi của Vui Học Cùng Con nha!`,
   ],
   calibrateStart: 'Cô Trang đang nhìn thấy con rồi nè. Con ngồi thẳng đầu một xíu thôi, để cô căn giữa cho con nhé!',
   calibrateDone: 'Giỏi quá, cô căn xong rồi nè! Bây giờ, con nghiêng đầu sang trái, hoặc sang phải, để chọn đáp án nha!',
@@ -58,7 +58,7 @@ export const COACH_LINES = {
       ? `Woa, hoan hô ${name}! Xuất sắc quá đi mất! Cô Trang thưởng cho con Phiếu Bé Ngoan ba bông hoa rực rỡ nè!`
       : `Hoan hô ${name} siêu giỏi! Con hoàn thành xuất sắc rồi, cô Trang tặng con Phiếu Bé Ngoan thật đẹp nè!`,
   voiceTestSample:
-    'Xin chào bố mẹ và bé yêu. Cô là cô Trang, giáo viên mầm non của Cô Trang Kids... Hãy để bé phát triển toàn diện nhất. Mình cùng khám phá siêu nhân, và chơi thật nhiều trò chơi vui nhé!',
+    'Xin chào bố mẹ và bé yêu. Cô là cô Trang, giáo viên mầm non của Vui Học Cùng Con... Hãy để bé phát triển toàn diện nhất. Mình cùng khám phá siêu nhân, và chơi thật nhiều trò chơi vui nhé!',
 };
 
 export function pickCoachLine(list) {

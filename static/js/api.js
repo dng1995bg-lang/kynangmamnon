@@ -1,5 +1,5 @@
 /**
- * REST API Client for Cô Trang Kids v7 backend.
+ * REST API Client for Vuihoccungcon v7 backend.
  */
 
 async function request(url, options = {}) {

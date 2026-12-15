@@ -1,12 +1,12 @@
 {
-  "packageId": "vn.cotrangkids.twa",
-  "host": "kynangmamnon.onrender.com",
-  "name": "Cô Trang Kids",
-  "launcherName": "Cô Trang Kids",
+  "packageId": "vn.vuihoccungcon.twa",
+  "host": "vuihoccungcon.ap.vn",
+  "name": "Vuihoccungcon",
+  "launcherName": "Vuihoccungcon",
   "display": "standalone",
   "themeColor": "#38BDF8",
   "backgroundColor": "#F0F9FF",
   "startUrl": "/",
-  "iconUrl": "https://kynangmamnon.onrender.com/icons/icon-512.png",
-  "maskableIconUrl": "https://kynangmamnon.onrender.com/icons/icon-512.png"
+  "iconUrl": "https://vuihoccungcon.ap.vn/icons/icon-512.png",
+  "maskableIconUrl": "https://vuihoccungcon.ap.vn/icons/icon-512.png"
 }

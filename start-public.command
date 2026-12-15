@@ -6,7 +6,7 @@ if [ ! -x "$CLOUDFLARED" ]; then
 fi
 
 LAN_IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null)
-echo "🌸 Đang khởi động Vườn Toán Bé Ngoan (chế độ mở ra mạng ngoài)..."
+echo "🌸 Đang khởi động Vuihoccungcon (chế độ mở ra mạng ngoài)..."
 python3 server.py &
 SERVER_PID=$!
 trap "kill $SERVER_PID 2>/dev/null" EXIT
