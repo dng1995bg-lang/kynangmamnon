@@ -60,6 +60,20 @@
       "domain": "moet_physical"
     },
     {
+      "id": "pok_playroom",
+      "title": "Phòng Chơi Montessori Diệu Kỳ (Kiểu Pok Pok)",
+      "subtitle": "30 đồ chơi tương tác cảm ứng: Nấu ăn, Bảng bận rộn, Thị trấn, Hộp nhạc, Xứ tuyết & Vũ trụ, Khủng long",
+      "ageTag": "2–5 tuổi",
+      "color": "#10B981",
+      "bg": "#ECFDF5",
+      "icon": "🧸",
+      "theme": "star",
+      "featured": true,
+      "touchWorld": true,
+      "desc": "30 hộp đồ chơi mở tương tác nhẹ nhàng lấy cảm hứng Pok Pok Montessori: không áp lực sai, phản hồi âm thanh & chuyển động xúc giác tức thì cho iPad, iPhone, Mac & Windows!",
+      "domain": "moet_aesthetic"
+    },
+    {
       "id": "touch_arcade",
       "title": "Xưởng Vẽ, Lái Xe & Cảm Ứng iPad",
       "subtitle": "Vẽ tô màu, Tập tô chữ, Lái xe chọn xe, Đập bóng, Kéo thả & Đàn cầu vồng",
@@ -5996,6 +6010,756 @@
       },
       "domain": "moet_social",
       "goal": "memory",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-cook-soup",
+      "topicId": "pok_playroom",
+      "title": "Bếp Nấu Súp Cầu Vồng Thơm Lừng",
+      "shortDesc": "Rửa rau củ, cho vào nồi sôi sùng sục, khuấy đều và dọn súp mời bạn Thỏ Trắng!",
+      "skillTag": "Nấu ăn Montessori",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "carrot",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_cooking",
+      "params": {
+        "pack": "rainbow_soup"
+      },
+      "domain": "moet_social",
+      "goal": "life",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-cook-pizza",
+      "topicId": "pok_playroom",
+      "title": "Bếp Làm Bánh Pizza Mini Nóng Hổi",
+      "shortDesc": "Nhào bột, phết sốt cà chua, rải phô mai, nướng vàng giòn và mời bạn Gấu Nâu!",
+      "skillTag": "Sáng tạo nhà bếp",
+      "stage": 2,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "cake",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_cooking",
+      "params": {
+        "pack": "mini_pizza"
+      },
+      "domain": "moet_aesthetic",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-cook-smoothie",
+      "topicId": "pok_playroom",
+      "title": "Quầy Sinh Tố Hoa Quả Tươi Mát",
+      "shortDesc": "Chọn dâu chuối cam, đổ sữa tươi, bật máy xay rì rầm và tặng bạn Capybara!",
+      "skillTag": "Phối hợp tay–mắt",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "strawberry",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_cooking",
+      "params": {
+        "pack": "fruit_smoothie"
+      },
+      "domain": "moet_physical",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-cook-cake",
+      "topicId": "pok_playroom",
+      "title": "Bếp Nướng Bánh Kem Sinh Nhật Lung Linh",
+      "shortDesc": "Trộn bột, nướng bánh xốp, phết kem hồng, cắm nến sáng và hát chúc mừng!",
+      "skillTag": "Sáng tạo nghệ thuật",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "cake",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_cooking",
+      "params": {
+        "pack": "birthday_cake"
+      },
+      "domain": "moet_aesthetic",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-cook-noodles",
+      "topicId": "pok_playroom",
+      "title": "Bếp Mì Ý & Mì Trộn Thần Kỳ",
+      "shortDesc": "Luộc mì mềm, vớt ráo nước, trộn sốt cà chua béo ngậy và dọn mời bạn Mèo Con!",
+      "skillTag": "Trình tự nhân–quả",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "medium",
+      "hero": "cat",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_cooking",
+      "params": {
+        "pack": "magic_noodles"
+      },
+      "domain": "moet_cognitive",
+      "goal": "life",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-busy-lights",
+      "topicId": "pok_playroom",
+      "title": "Bảng Công Tắc & Đèn Màu Bừng Sáng",
+      "shortDesc": "Gạt công tắc, bấm nút phát sáng đèn ấm và thắp sáng cầu vồng trên bảng bận rộn!",
+      "skillTag": "Khám phá STEM sớm",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "sun",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_busyboard",
+      "params": {
+        "pack": "switches_lights"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-busy-gears",
+      "topicId": "pok_playroom",
+      "title": "Xưởng Bánh Răng Quay Liên Hoàn",
+      "shortDesc": "Chạm & xoay các bánh răng nhiều màu ăn khớp để làm quay cối xay gió kỳ diệu!",
+      "skillTag": "Cơ học & chuyển động",
+      "stage": 2,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "robot",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_busyboard",
+      "params": {
+        "pack": "spinning_gears"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-busy-popit",
+      "topicId": "pok_playroom",
+      "title": "Bảng Bong Bóng Pop-it & Khóa Kéo Diệu Kỳ",
+      "shortDesc": "Bóp nổ bong bóng cầu vồng êm tai rồi kéo khóa mở túi tìm ngôi sao lấp lánh!",
+      "skillTag": "Vận động tinh & giác quan",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 4,
+      "difficulty": "easy",
+      "hero": "rainbow",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_busyboard",
+      "params": {
+        "pack": "popit_zipper"
+      },
+      "domain": "moet_physical",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-busy-house",
+      "topicId": "pok_playroom",
+      "title": "Ngôi Nhà Chuông Cửa & Đồng Hồ Kính Coong",
+      "shortDesc": "Bấm chuông gọi thú cưng thò đầu chào, xoay kim đồng hồ nghe tiếng chuông vui!",
+      "skillTag": "Khám phá đời sống",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "house",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_busyboard",
+      "params": {
+        "pack": "doorbell_clock"
+      },
+      "domain": "moet_social",
+      "goal": "life",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-busy-magnet",
+      "topicId": "pok_playroom",
+      "title": "Bảng Nam Châm & Bi Lăn Vật Lý Nhí",
+      "shortDesc": "Dùng nam châm hút sao sắt, kéo cần thả bi lăn qua ống tạo âm thanh vui tai!",
+      "skillTag": "Tư duy vật lý STEM",
+      "stage": 3,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "medium",
+      "hero": "star",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_busyboard",
+      "params": {
+        "pack": "magnet_lab"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-town-traffic",
+      "topicId": "pok_playroom",
+      "title": "Thị Trấn Xanh & Đèn Giao Thông Thông Minh",
+      "shortDesc": "Bấm đèn xanh đỏ vàng điều khiển xe buýt chạy đúng luật và vẫy chào bạn nhỏ!",
+      "skillTag": "An toàn giao thông",
+      "stage": 2,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "bus",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_town",
+      "params": {
+        "pack": "eco_traffic"
+      },
+      "domain": "moet_social",
+      "goal": "life",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-town-train",
+      "topicId": "pok_playroom",
+      "title": "Ga Tàu Hỏa Xuyên Rừng Còi Tu Tu",
+      "shortDesc": "Đón khách thú cưng, kéo cần gạt đường ray và thổi còi cho tàu hỏa chạy bon bon!",
+      "skillTag": "Lắp ghép & vận hành",
+      "stage": 2,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "train",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_town",
+      "params": {
+        "pack": "forest_train"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-town-fire",
+      "topicId": "pok_playroom",
+      "title": "Trạm Cứu Hỏa Anh Hùng Phun Nước Mát",
+      "shortDesc": "Bấm chuông báo động, mở cửa gara, lái xe cứu hỏa và phun tia nước lấp lánh!",
+      "skillTag": "Nghề nghiệp & giúp đỡ",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "firetruck",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_town",
+      "params": {
+        "pack": "fire_station"
+      },
+      "domain": "moet_social",
+      "goal": "life",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-town-carwash",
+      "topicId": "pok_playroom",
+      "title": "Trạm Rửa Xe Bọt Tuyết Sạch Bóng",
+      "shortDesc": "Phun xà phòng bong bóng, xoay chổi mềm, xả nước sạch và sấy xe sáng loáng!",
+      "skillTag": "Tương tác đa bước",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "car",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_town",
+      "params": {
+        "pack": "bubble_carwash"
+      },
+      "domain": "moet_physical",
+      "goal": "life",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-town-daynight",
+      "topicId": "pok_playroom",
+      "title": "Thành Phố Ngày & Đêm Mặt Trời – Mặt Trăng",
+      "shortDesc": "Chạm mặt trời đổi sang ban đêm lung linh, bật đèn nhà cửa và gọi mây tưới hoa!",
+      "skillTag": "Thiên nhiên ngày đêm",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "moon",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_town",
+      "params": {
+        "pack": "day_night_city"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-music-xylo",
+      "topicId": "pok_playroom",
+      "title": "Đàn Gỗ Cầu Vồng Pentatonic Êm Dịu",
+      "shortDesc": "Gõ 6 thanh gỗ cầu vồng tạo hợp âm luôn êm tai và hòa tấu nhịp điệu cùng Cô Trang!",
+      "skillTag": "Cảm thụ âm nhạc",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "rainbow",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_musicbox",
+      "params": {
+        "pack": "rainbow_xylo"
+      },
+      "domain": "moet_aesthetic",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-music-blobs",
+      "topicId": "pok_playroom",
+      "title": "Dàn Hợp Xướng Thú Bông Nhún Nhảy",
+      "shortDesc": "Chạm các bạn thú bông dễ thương để cất giọng ngân nga bản hòa ca rừng xanh!",
+      "skillTag": "Âm nhạc & tiết tấu",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "bear",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_musicbox",
+      "params": {
+        "pack": "forest_blobs"
+      },
+      "domain": "moet_aesthetic",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-music-hero",
+      "topicId": "pok_playroom",
+      "title": "Bàn Phối Nhạc Ánh Sáng Siêu Nhân Nhí",
+      "shortDesc": "Bấm các phím ánh sáng pha trộn giai điệu điện tử êm dịu và pháo hoa lấp lánh!",
+      "skillTag": "Sáng tạo giai điệu",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "hero-bolt",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_musicbox",
+      "params": {
+        "pack": "hero_synth"
+      },
+      "domain": "moet_aesthetic",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-music-bells",
+      "topicId": "pok_playroom",
+      "title": "Đàn Chuông Thủy Tinh Gió Mùa Xuân",
+      "shortDesc": "Rung 6 quả chuông pha lê trong trẻo làm cánh hoa và bướm xinh bay theo nhạc!",
+      "skillTag": "Thính giác tinh tế",
+      "stage": 2,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "flower",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_musicbox",
+      "params": {
+        "pack": "crystal_bells"
+      },
+      "domain": "moet_aesthetic",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-music-ocean",
+      "topicId": "pok_playroom",
+      "title": "Dàn Nhạc Đáy Đại Dương Cá Voi & Sao Biển",
+      "shortDesc": "Gõ vỏ sò, thổi bong bóng nước và nghe chú cá voi hát khúc ca biển xanh êm đềm!",
+      "skillTag": "Khám phá âm thanh",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "whale",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_musicbox",
+      "params": {
+        "pack": "ocean_band"
+      },
+      "domain": "moet_aesthetic",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-ws-snowman",
+      "topicId": "pok_playroom",
+      "title": "Xứ Tuyết Đắp Người Tuyết Mùa Đông",
+      "shortDesc": "Lăn cầu tuyết trắng, đội mũ len, quấn khăn đỏ, gắn mũi cà rốt và gọi tuyết rơi!",
+      "skillTag": "Sáng tạo mùa đông",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "snowman",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_winter_space",
+      "params": {
+        "pack": "winter_snowman"
+      },
+      "domain": "moet_aesthetic",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-ws-xmas",
+      "topicId": "pok_playroom",
+      "title": "Trang Trí Cây Thông Mùa Đông Rực Rỡ",
+      "shortDesc": "Treo quả châu màu sắc, ruy băng, thắp đèn lấp lánh và gắn ngôi sao đỉnh cây!",
+      "skillTag": "Thẩm mỹ & sắp xếp",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "star",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_winter_space",
+      "params": {
+        "pack": "winter_tree"
+      },
+      "domain": "moet_aesthetic",
+      "goal": "art",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-ws-rocket",
+      "topicId": "pok_playroom",
+      "title": "Phóng Tên Lửa Khám Phá Sao Hỏa",
+      "shortDesc": "Lắp thân tên lửa, nạp năng lượng sao, đếm ngược 3-2-1 rồi phóng vút lên vũ trụ!",
+      "skillTag": "Khám phá vũ trụ",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "rocket",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_winter_space",
+      "params": {
+        "pack": "mars_rocket"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-ws-station",
+      "topicId": "pok_playroom",
+      "title": "Trạm Vũ Trụ Phi Hành Gia Bay Lơ Lửng",
+      "shortDesc": "Chạm hành tinh xoay tròn, bật vệ tinh và giúp phi hành gia nhí nhặt sao băng!",
+      "skillTag": "Khoa học không gian",
+      "stage": 3,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "medium",
+      "hero": "rocket",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_winter_space",
+      "params": {
+        "pack": "space_station"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-ws-constellation",
+      "topicId": "pok_playroom",
+      "title": "Thắp Sáng Chòm Sao Băng & Trăng Khuyết",
+      "shortDesc": "Chạm nối 5 ngôi sao lấp lánh vẽ nên chòm sao kỳ diệu trên bầu trời đêm êm dịu!",
+      "skillTag": "Quan sát & nối hình",
+      "stage": 2,
+      "minAge": 3,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "moon",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_winter_space",
+      "params": {
+        "pack": "star_sky"
+      },
+      "domain": "moet_cognitive",
+      "goal": "math",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-dn-eggs",
+      "topicId": "pok_playroom",
+      "title": "Thung Lũng Ấp Trứng Khủng Long Con",
+      "shortDesc": "Gõ nhẹ làm nứt vỏ trứng, chào đón khủng long con nở ra và cho bé ăn lá tươi!",
+      "skillTag": "Thế giới khủng long",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "dino",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_dino_nature",
+      "params": {
+        "pack": "dino_hatch"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-dn-bugs",
+      "topicId": "pok_playroom",
+      "title": "Khu Vườn Bọ Rùa & Bướm Xinh Khám Phá",
+      "shortDesc": "Tưới sương sớm đánh thức bông hoa, chạm bọ rùa và ngắm đàn bướm tung cánh!",
+      "skillTag": "Thiên nhiên quanh bé",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "butterfly",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_dino_nature",
+      "params": {
+        "pack": "meadow_bugs"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-dn-pond",
+      "topicId": "pok_playroom",
+      "title": "Ao Sen Chú Ếch Nhảy & Đàn Cá Vàng",
+      "shortDesc": "Chạm mặt nước tạo sóng lăn tăn, giúp chú ếch nhảy lá sen và cho cá vàng ăn!",
+      "skillTag": "Quan sát thiên nhiên",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "duck",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_dino_nature",
+      "params": {
+        "pack": "frog_pond"
+      },
+      "domain": "moet_cognitive",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-dn-island",
+      "topicId": "pok_playroom",
+      "title": "Đảo Rùa Biển Xanh & Nhặt Vỏ Sò Ngũ Sắc",
+      "shortDesc": "Xới cát tìm vỏ sò lấp lánh, tiễn chú rùa biển con về sóng xanh đại dương!",
+      "skillTag": "Bảo vệ thiên nhiên",
+      "stage": 2,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "whale",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_dino_nature",
+      "params": {
+        "pack": "turtle_island"
+      },
+      "domain": "moet_social",
+      "goal": "science",
+      "devices": [
+        "tablet",
+        "phone",
+        "pc"
+      ]
+    },
+    {
+      "id": "pok-dn-farm",
+      "topicId": "pok_playroom",
+      "title": "Nông Trại Sáng Sớm Bò Sữa & Gà Con",
+      "shortDesc": "Đánh thức gà trống gáy vang, cho bò ăn cỏ non, nhặt trứng và tưới rau xanh!",
+      "skillTag": "Yêu thương động vật",
+      "stage": 1,
+      "minAge": 2,
+      "maxAge": 5,
+      "difficulty": "easy",
+      "hero": "cat",
+      "engine": "touch",
+      "input": "touch",
+      "kind": "pok_dino_nature",
+      "params": {
+        "pack": "happy_farm"
+      },
+      "domain": "moet_social",
+      "goal": "life",
       "devices": [
         "tablet",
         "phone",

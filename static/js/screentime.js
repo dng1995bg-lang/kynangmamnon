@@ -21,6 +21,7 @@ function storageKey(childId) {
 class ScreenTimeManager {
   constructor() {
     this.childId = null;
+    this.userDailyOverrideMin = null;
     this.sessionSec = 0;
     this.dailySec = 0;
     this.extraSessionSec = 0;
@@ -96,11 +97,18 @@ class ScreenTimeManager {
     } catch {}
   }
 
+  setUserOverride(minutes) {
+    const n = Number(minutes);
+    this.userDailyOverrideMin = Number.isFinite(n) && n >= 5 && n <= 300 ? Math.round(n) : null;
+    this._emit();
+  }
+
   getLimits() {
     const s = siteConfig.safety || {};
+    const dailyBase = this.userDailyOverrideMin ?? (Number(s.daily_limit_min) || 60);
     return {
       sessionMin: Math.max(5, Math.min(60, Number(s.session_limit_min) || 20)),
-      dailyMin: Math.max(10, Math.min(240, Number(s.daily_limit_min) || 60)),
+      dailyMin: Math.max(5, Math.min(300, dailyBase)),
       enableKidLock: s.enable_kid_lock !== false,
       breakText:
         s.break_reminder_text ||

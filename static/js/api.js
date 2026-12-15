@@ -117,8 +117,20 @@ export const api = {
   uploadMyMedia: (slot, blob) => uploadBinary(`/api/me/media/${encodeURIComponent(slot)}`, blob),
   deleteMyMedia: (slot) => request(`/api/me/media/${encodeURIComponent(slot)}`, { method: 'DELETE' }),
 
-  // Admin: Users, Trial, Points, Payments, Site Config, Events & Full Media CMS
+  // Admin: Users, Pro CRM, Password Reset, Trial, Points, Payments, Site Config, Events & Full Media CMS
   adminListUsers: () => request('/api/admin/users', { method: 'GET' }),
+  adminCreateUser: (payload) => request('/api/admin/users', { method: 'POST', body: payload }),
+  adminGetUserDetail: (userId) => request(`/api/admin/users/${userId}`, { method: 'GET' }),
+  adminUpdateUserProfile: (userId, payload) =>
+    request(`/api/admin/users/${userId}`, { method: 'PATCH', body: payload }),
+  adminResetUserPassword: (userId, password = '') =>
+    request(`/api/admin/users/${userId}/reset-password`, { method: 'POST', body: { password } }),
+  adminCreateChildForUser: (userId, payload) =>
+    request(`/api/admin/users/${userId}/children`, { method: 'POST', body: payload }),
+  adminUpdateChildForUser: (userId, childId, payload) =>
+    request(`/api/admin/users/${userId}/children/${childId}`, { method: 'PATCH', body: payload }),
+  adminDeleteChildForUser: (userId, childId) =>
+    request(`/api/admin/users/${userId}/children/${childId}`, { method: 'DELETE' }),
   adminUpdateAccess: (userId, payload) =>
     request(`/api/admin/users/${userId}/access`, { method: 'POST', body: payload }),
   adminDeleteUser: (userId) => request(`/api/admin/users/${userId}`, { method: 'DELETE' }),

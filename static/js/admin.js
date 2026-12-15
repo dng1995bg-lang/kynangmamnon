@@ -10,6 +10,12 @@
  */
 
 import { api } from './api.js';
+import {
+  buildRenewalReminderText,
+  buildZaloLink,
+  openCreateCustomerModal,
+  openCustomerCrmModal,
+} from './admin-crm.js';
 import { sound } from './audio.js';
 import { ALL_GAMES, TOPICS, escapeHtml, formatDateVN } from './curriculum.js';
 import { EVENT_CATEGORIES, renderChildAvatarHtml } from './events.js';
@@ -670,18 +676,20 @@ export async function renderAdminPortal(container, callbacks) {
     });
   };
 
-  /* -------------------- TAB 1: USERS, TRIALS, PER-ACCOUNT MEDIA & CHILD POINTS -------------------- */
+  /* -------------------- TAB 1: USERS, PRO CRM, PASSWORD RESET, TRIALS, MEDIA & POINTS -------------------- */
   const paintUsersTab = (body) => {
-    const stats = userData.stats || { total: 0, pending: 0, trial: 0, active: 0, expired: 0, suspended: 0 };
+    const stats = userData.stats || { total: 0, pending: 0, trial: 0, active: 0, expired: 0, suspended: 0, expiring_soon: 0, lifetime: 0 };
     const allUsers = userData.users || [];
     const q = query.trim().toLowerCase();
     const filtered = allUsers.filter((u) => {
       if (filter === 'pending' && u.access_state !== 'pending') return false;
       if (filter === 'trial' && (!u.is_trial || u.is_expired)) return false;
+      if (filter === 'expiring' && !u.expiring_soon) return false;
+      if (filter === 'lifetime' && !u.is_lifetime) return false;
       if (filter === 'active' && (u.access_state !== 'ok' || u.role === 'admin')) return false;
       if (filter === 'expired' && !u.is_expired) return false;
       if (filter === 'suspended' && u.access_state !== 'suspended') return false;
-      if (q && !`${u.full_name} ${u.email} ${u.phone || ''} ${u.children_summary || ''}`.toLowerCase().includes(q)) return false;
+      if (q && !`${u.full_name} ${u.email} ${u.phone || ''} ${u.plan_label || ''} ${u.admin_note || ''} ${u.children_summary || ''}`.toLowerCase().includes(q)) return false;
       return true;
     });
     const defaultDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
@@ -689,35 +697,50 @@ export async function renderAdminPortal(container, callbacks) {
 
     body.innerHTML = `
       <div class="dash-grid">
-        <div class="kpi-card" style="border-color:#F59E0B;background:#FFFBEB;">
-          <div class="kpi-label">🎁 Đang Dùng Thử</div>
-          <div class="kpi-value" style="color:#B45309;">${stats.trial || 0}</div>
-        </div>
         <div class="kpi-card" style="border-color:#86EFAC;background:#F4FFF8;">
           <div class="kpi-label">✅ Đang Hoạt Động</div>
           <div class="kpi-value" style="color:#047857;">${stats.active}</div>
+        </div>
+        <div class="kpi-card" style="border-color:#F59E0B;background:#FFFBEB;">
+          <div class="kpi-label">⚠️ Sắp Hết Hạn (≤7ng)</div>
+          <div class="kpi-value" style="color:#B45309;">${stats.expiring_soon || 0}</div>
         </div>
         <div class="kpi-card" style="border-color:#FDBA74;">
           <div class="kpi-label">⌛ Hết Hạn / Hết Thử</div>
           <div class="kpi-value" style="color:#C2410C;">${stats.expired}</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">👥 Tổng Học Viên</div>
+          <div class="kpi-label">👥 Tổng Học Viên (${stats.lifetime || 0} VIP)</div>
           <div class="kpi-value" style="color:#1D4ED8;">${stats.total}</div>
         </div>
       </div>
 
       <div class="panel-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <div>
+            <h2 style="font-size:1.18rem;">👥 Quản Trị Tài Khoản &amp; Chăm Sóc Khách Hàng (CRM)</h2>
+            <p style="font-size:0.83rem;color:var(--ink-500);margin-top:2px;">
+              Tạo hộ tài khoản, cấp lại mật khẩu khi khách quên (tự soạn tin Zalo), sửa hồ sơ/gói/giới hạn phút học, xem lịch sử chơi &amp; xuất Excel CSV.
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-success btn-sm" id="admin-crm-create-btn">➕ Tạo Tài Khoản Khách</button>
+            <a href="/api/admin/users/export.csv" download="vuihoccungcon-khach-hang.csv" class="btn btn-sky btn-sm" style="text-decoration:none;">📥 Xuất Excel (CSV)</a>
+          </div>
+        </div>
+
         <div class="admin-toolbar">
           <div class="admin-filter-tabs">
             <button type="button" class="stage-filter-pill ${filter === 'all' ? 'active' : ''}" data-af="all">Tất cả (${allUsers.length})</button>
+            <button type="button" class="stage-filter-pill ${filter === 'expiring' ? 'active' : ''}" data-af="expiring">⚠️ Sắp hết hạn (${stats.expiring_soon || 0})</button>
             <button type="button" class="stage-filter-pill ${filter === 'trial' ? 'active' : ''}" data-af="trial">🎁 Dùng thử (${stats.trial || 0})</button>
             <button type="button" class="stage-filter-pill ${filter === 'pending' ? 'active' : ''}" data-af="pending">⏳ Chờ duyệt (${stats.pending})</button>
             <button type="button" class="stage-filter-pill ${filter === 'active' ? 'active' : ''}" data-af="active">✅ Đang học (${stats.active})</button>
+            <button type="button" class="stage-filter-pill ${filter === 'lifetime' ? 'active' : ''}" data-af="lifetime">♾️ Vĩnh viễn (${stats.lifetime || 0})</button>
             <button type="button" class="stage-filter-pill ${filter === 'expired' ? 'active' : ''}" data-af="expired">⌛ Hết hạn (${stats.expired})</button>
             <button type="button" class="stage-filter-pill ${filter === 'suspended' ? 'active' : ''}" data-af="suspended">🔒 Khóa (${stats.suspended})</button>
           </div>
-          <input type="search" id="admin-search-input" class="form-control admin-search-input" placeholder="🔍 Tìm tên phụ huynh, tên bé, email, SĐT..." value="${escapeHtml(query)}" />
+          <input type="search" id="admin-search-input" class="form-control admin-search-input" placeholder="🔍 Tìm tên phụ huynh, tên bé, email, SĐT, gói, ghi chú..." value="${escapeHtml(query)}" />
         </div>
 
         ${
@@ -743,12 +766,25 @@ export async function renderAdminPortal(container, callbacks) {
                           <div class="admin-user-meta">
                             <span>📧 ${escapeHtml(u.email)}</span>
                             ${u.phone ? `<span>📞 ${escapeHtml(u.phone)}</span>` : ''}
+                            ${u.plan_label ? `<span>📦 <strong>${escapeHtml(u.plan_label)}</strong></span>` : ''}
+                            ${u.screen_time_override_min ? `<span>⏰ ${u.screen_time_override_min}p/ngày</span>` : ''}
+                            <span>🎮 ${u.total_plays || 0} ván • ⭐ ${u.total_stars || 0} sao</span>
+                            ${u.paid_total_vnd > 0 ? `<span>💰 ${formatVndClient(u.paid_total_vnd)}</span>` : ''}
                             <span>📅 Đăng ký: ${formatDateVN(u.created_at)}</span>
+                            ${u.last_login_at ? `<span>🕒 Vào gần nhất: ${formatDateVN(u.last_login_at)}</span>` : ''}
                           </div>
-                          <div class="admin-user-expiry">⏱️ Hạn mức học: ${renderExpiryInfo(u)}</div>
+                          <div class="admin-user-expiry">
+                            ⏱️ Hạn mức học: ${renderExpiryInfo(u)}
+                            ${u.expiring_soon ? '<span class="pill" style="background:#FEF3C7;color:#B45309;font-size:0.72rem;padding:2px 8px;margin-left:6px;">⚠️ Sắp hết hạn</span>' : ''}
+                          </div>
+                          ${u.admin_note ? `<div style="margin-top:4px;font-size:0.8rem;color:#475569;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:8px;padding:4px 8px;">📝 <strong>Ghi chú:</strong> ${escapeHtml(u.admin_note)}</div>` : ''}
                         </div>
                       </div>
-                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+                        <button type="button" class="btn btn-primary btn-sm" data-crm-open="${u.id}" data-crm-tab="profile" style="font-size:0.76rem;padding:5px 9px;">✏️ Sửa Hồ Sơ &amp; Gói</button>
+                        ${u.role !== 'admin' ? `<button type="button" class="btn btn-coral btn-sm" data-crm-open="${u.id}" data-crm-tab="password" style="font-size:0.76rem;padding:5px 9px;">🔑 Đổi / Cấp MK</button>` : ''}
+                        <button type="button" class="btn btn-ghost btn-sm" data-crm-open="${u.id}" data-crm-tab="history" style="font-size:0.76rem;padding:5px 9px;">📋 Lịch sử</button>
+                        ${u.role !== 'admin' ? `<button type="button" class="btn btn-sun btn-sm" data-crm-zalo="${u.id}" style="font-size:0.76rem;padding:5px 9px;" title="Sao chép tin nhắc gia hạn / chăm sóc & mở Zalo">💬 Zalo</button>` : ''}
                         <label class="btn btn-ghost btn-sm" style="cursor:pointer;font-size:0.76rem;padding:5px 9px;" title="Up ảnh nền riêng cho tài khoản này">
                           🌄 Nền riêng
                           <input type="file" accept="image/png,image/jpeg,image/webp" data-acct-upload="user_bg:${u.id}" style="display:none;" />
@@ -838,6 +874,52 @@ export async function renderAdminPortal(container, callbacks) {
         }
       </div>
     `;
+
+    body.querySelector('#admin-crm-create-btn')?.addEventListener('click', () => {
+      sound.playTap();
+      openCreateCustomerModal({
+        showToast: callbacks.showToast,
+        onCreated: (res) => {
+          if (res?.stats && res?.users) {
+            userData = { stats: res.stats, users: res.users };
+            syncAdminBadge();
+            paint();
+          }
+        },
+      });
+    });
+
+    body.querySelectorAll('[data-crm-open]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        sound.playTap();
+        openCustomerCrmModal(Number(btn.dataset.crmOpen), btn.dataset.crmTab || 'profile', {
+          showToast: callbacks.showToast,
+          onUpdated: (res) => {
+            if (res?.stats && res?.users) {
+              userData = { stats: res.stats, users: res.users };
+              syncAdminBadge();
+              paint();
+            }
+          },
+        });
+      })
+    );
+
+    body.querySelectorAll('[data-crm-zalo]').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        const u = allUsers.find((x) => x.id === Number(btn.dataset.crmZalo));
+        if (!u) return;
+        const msg = buildRenewalReminderText(u);
+        try {
+          await navigator.clipboard?.writeText(msg);
+          callbacks.showToast('📋 Đã copy mẫu tin nhắn chăm sóc / gia hạn sẵn sàng dán vào Zalo!', 'success');
+        } catch {
+          window.prompt('Copy tin nhắn gửi Zalo:', msg);
+        }
+        const zUrl = buildZaloLink(u.phone);
+        if (zUrl) window.open(zUrl, '_blank', 'noopener');
+      })
+    );
 
     body.querySelectorAll('[data-af]').forEach((btn) =>
       btn.addEventListener('click', () => {

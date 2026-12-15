@@ -137,8 +137,8 @@ export const VOICE_PERSONAS = [
   {
     id: 'ngoc_huyen',
     category: 'Giải trí',
-    name: 'HN - Ngọc Lan',
-    subtitle: 'Nữ Miền Bắc • Tươi vui, ngọt ngào (Cô Trang)',
+    name: 'Cô Trang',
+    subtitle: 'Nữ Miền Bắc • Tươi vui, ngọt ngào (Giọng chính)',
     icon: '🌸',
     accentColor: '#FF5DA2',
     gender: 'female',

@@ -357,7 +357,7 @@ async function handleApiKv(request, env) {
       can_configure: false,
       source: env.VBEE_APP_ID && env.VBEE_TOKEN ? 'env' : 'none',
       profiles: [
-        { id: 'ngoc_huyen', category: 'Giải trí', name: 'HN - Ngọc Lan', subtitle: 'Nữ Miền Bắc • Tươi vui, ngọt ngào (Cô Trang)', gender: 'female', region: 'north' },
+        { id: 'ngoc_huyen', category: 'Giải trí', name: 'Cô Trang', subtitle: 'Nữ Miền Bắc • Tươi vui, ngọt ngào (Giọng chính)', gender: 'female', region: 'north' },
         { id: 'minh_quan', category: 'Bình luận', name: 'HN - Quang Huy', subtitle: 'Nam Miền Bắc • Ấm áp, rõ ràng, rành mạch', gender: 'male', region: 'north' },
         { id: 'tuong_vy', category: 'Trò chuyện', name: 'SG - Yến Nhi', subtitle: 'Nữ Miền Nam • Trò chuyện nhẹ nhàng, gần gũi', gender: 'female', region: 'south' },
         { id: 'minh_anh', category: 'Nói chuyện', name: 'HN - Minh Anh', subtitle: 'Nữ Miền Bắc • Nói chuyện tự nhiên, rõ từng chữ', gender: 'female', region: 'north' },
@@ -851,7 +851,7 @@ async function handleApiD1(request, env) {
       can_configure: false,
       source: env.VBEE_APP_ID && env.VBEE_TOKEN ? 'env' : 'none',
       profiles: [
-        { id: 'ngoc_huyen', category: 'Giải trí', name: 'HN - Ngọc Lan', subtitle: 'Nữ Miền Bắc • Tươi vui, ngọt ngào (Cô Trang)', gender: 'female', region: 'north' },
+        { id: 'ngoc_huyen', category: 'Giải trí', name: 'Cô Trang', subtitle: 'Nữ Miền Bắc • Tươi vui, ngọt ngào (Giọng chính)', gender: 'female', region: 'north' },
         { id: 'minh_quan', category: 'Bình luận', name: 'HN - Quang Huy', subtitle: 'Nam Miền Bắc • Ấm áp, rõ ràng, rành mạch', gender: 'male', region: 'north' },
         { id: 'tuong_vy', category: 'Trò chuyện', name: 'SG - Yến Nhi', subtitle: 'Nữ Miền Nam • Trò chuyện nhẹ nhàng, gần gũi', gender: 'female', region: 'south' },
         { id: 'minh_anh', category: 'Nói chuyện', name: 'HN - Minh Anh', subtitle: 'Nữ Miền Bắc • Nói chuyện tự nhiên, rõ từng chữ', gender: 'female', region: 'north' },

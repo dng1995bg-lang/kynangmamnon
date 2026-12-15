@@ -38,7 +38,7 @@ import { TEACHER_NAME, TEACHER_SIGNATURE, enSay } from './coach-lines.js';
 import { GameSessionRunner } from './games/engine.js';
 import { QuadChoiceRunner } from './games/quad_runner.js';
 import { TouchArcadeRunner } from './games/touch_arcade.js';
-import { PRO_KINDS, FUN_KINDS } from './games/touch_common.js';
+import { PRO_KINDS, FUN_KINDS, POK_KINDS } from './games/touch_common.js';
 import { buildNumberGameRounds } from './games/numbers.js';
 import { buildSplitMergeRounds } from './games/split_merge.js';
 import { buildThinkingRounds } from './games/thinking.js';
@@ -1612,6 +1612,7 @@ const SIMPLE_GROUPS = [
 
 function renderSimpleHub(root) {
   const child = getActiveChild();
+  screenTime.setUserOverride(state.user?.screen_time_override_min);
   screenTime.setChild(child?.id);
   sound.warmCoreClips();
   const progressMap = new Map((state.dashboard?.progress || []).map((p) => [p.game_id, p]));
@@ -1787,6 +1788,7 @@ function renderHubView(root) {
     return;
   }
   const child = getActiveChild();
+  screenTime.setUserOverride(state.user?.screen_time_override_min);
   screenTime.setChild(child?.id);
   sound.warmCoreClips();
   const progressMap = new Map((state.dashboard?.progress || []).map((p) => [p.game_id, p]));
@@ -2405,6 +2407,7 @@ function renderPlayView(root) {
   };
 
   const mountSeq = ++state.playMountSeq;
+  screenTime.setUserOverride(state.user?.screen_time_override_min);
   screenTime.setChild(child?.id);
 
   let runner = null;
@@ -2419,7 +2422,25 @@ function renderPlayView(root) {
     r.start();
   };
 
-  if (game.input === 'touch' && FUN_KINDS.has(game.kind)) {
+  if (game.input === 'touch' && POK_KINDS.has(game.kind)) {
+    mount.innerHTML = `<div class="container" style="text-align:center;padding:48px 16px;font-weight:800;color:var(--ink-500);">🧸 Đang mở Phòng Chơi Montessori...</div>`;
+    import('./games/pokpok_playroom.js')
+      .then(({ PokPokPlayroomRunner }) => {
+        startLoadedRunner(
+          new PokPokPlayroomRunner(mount, {
+            game,
+            topic,
+            child,
+            onExit: () => navigate('topic', { topicId: topic.id }),
+            onComplete: handleComplete,
+          })
+        );
+      })
+      .catch(() => {
+        showToast('Không tải được trò chơi Montessori. Vui lòng thử lại!', 'error');
+        navigate('topic', { topicId: topic.id });
+      });
+  } else if (game.input === 'touch' && FUN_KINDS.has(game.kind)) {
     mount.innerHTML = `<div class="container" style="text-align:center;padding:48px 16px;font-weight:800;color:var(--ink-500);">⏳ Đang mở trò chơi tương tác...</div>`;
     import('./games/interactive_fun.js')
       .then(({ InteractiveFunRunner }) => {

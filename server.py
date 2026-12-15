@@ -142,7 +142,7 @@ class AppHTTPServer(http.server.ThreadingHTTPServer):
 
 
 class RequestHandler(http.server.BaseHTTPRequestHandler):
-    server_version = "Vuihoccungcon/10.0"
+    server_version = "Vuihoccungcon/11.0"
 
     def setup(self) -> None:
         self.request.settimeout(SOCKET_TIMEOUT_SEC)
@@ -437,7 +437,7 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
     def do_HEAD(self) -> None:
         parsed = urllib.parse.urlsplit(self.path)
         path = parsed.path
-        if path == "/api/health":
+        if path in ("/api/health", "/healthz"):
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self._send_security_headers()
@@ -453,8 +453,8 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
         parsed = urllib.parse.urlsplit(self.path)
         path = parsed.path
 
-        if path == "/api/health":
-            self._send_json({"ok": True, "app": "Vuihoccungcon", "domain": "vuihoccungcon.ap.vn", "version": "10.0"})
+        if path in ("/api/health", "/healthz"):
+            self._send_json({"ok": True, "app": "Vuihoccungcon", "domain": "vuihoccungcon.ap.vn", "version": "11.0"})
             return
 
         if path == "/api/site-config":
@@ -552,6 +552,48 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json({"error": "Chỉ Quản trị viên (Cô Trang) mới có quyền truy cập mục này."}, status=403)
                 return
             self._send_json(self.server.db.admin_list_users())
+            return
+
+        if path == "/api/admin/users/export.csv":
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if user.get("role") != "admin":
+                self._send_json({"error": "Chỉ Quản trị viên mới có quyền xuất dữ liệu khách hàng."}, status=403)
+                return
+            if not self.server.auth_limiter.allow(f"csv_export:{user['id']}"):
+                self._send_json({"error": "Xuất CSV quá nhanh. Vui lòng đợi 1 phút."}, status=429)
+                return
+            csv_bytes = self.server.db.admin_export_users_csv()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="vuihoccungcon-khach-hang.csv"')
+            self.send_header("Content-Length", str(len(csv_bytes)))
+            self.send_header("Cache-Control", "no-store")
+            self._send_security_headers()
+            self.end_headers()
+            self.wfile.write(csv_bytes)
+            return
+
+        m_admin_u_detail = re.fullmatch(r"/api/admin/users/(\d+)", path)
+        if m_admin_u_detail:
+            uid = _valid_id(m_admin_u_detail.group(1))
+            if uid is None:
+                self._send_json({"error": "Mã tài khoản không hợp lệ."}, status=400)
+                return
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if user.get("role") != "admin":
+                self._send_json({"error": "Chỉ Quản trị viên mới có quyền xem chi tiết khách hàng."}, status=403)
+                return
+            detail = self.server.db.admin_get_user_detail(uid)
+            if not detail:
+                self._send_json({"error": "Không tìm thấy tài khoản."}, status=404)
+                return
+            self._send_json(detail)
             return
 
         if path == "/api/admin/payments":
@@ -964,7 +1006,7 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 "Chào bé cưng! Cô Minh Anh sẽ đọc từng câu thật chậm rãi và rõ ràng để con chọn đúng ngay nhé!",
                 "Bé yêu ơi, cô Thu Hà thương con lắm! Con nhìn kỹ hai bức tranh rồi nghiêng đầu về phía đáp án đúng nha!",
                 "Ngày xửa ngày xưa trong khu vườn Vui Học Cùng Con xanh mát, các bạn siêu nhân đang chờ bé khám phá đấy!",
-                "Xin chào bé yêu! Đây là giọng HN - Ngọc Lan.",
+                "Xin chào bé yêu! Đây là giọng Cô Trang.",
                 "Xin chào bé yêu! Đây là giọng HN - Quang Huy.",
                 "Xin chào bé yêu! Đây là giọng SG - Yến Nhi.",
                 "Xin chào bé yêu! Đây là giọng HN - Minh Anh.",
@@ -1030,6 +1072,79 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(audio_bytes)
+            return
+
+        if path == "/api/admin/users":
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if user.get("role") != "admin":
+                self._send_json({"error": "Chỉ Quản trị viên mới có quyền tạo tài khoản khách hàng."}, status=403)
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            created, temp_pw, cerr = self.server.db.admin_create_user(user["id"], body, ip=client_ip)
+            if cerr or not created:
+                self._send_json({"error": cerr or "Không thể tạo tài khoản."}, status=400)
+                return
+            self._send_json({"user": created, "temp_password": temp_pw, **self.server.db.admin_list_users()}, status=201)
+            return
+
+        m_admin_pw = re.fullmatch(r"/api/admin/users/(\d+)/reset-password", path)
+        if m_admin_pw:
+            uid = _valid_id(m_admin_pw.group(1))
+            if uid is None:
+                self._send_json({"error": "Mã tài khoản không hợp lệ."}, status=400)
+                return
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if user.get("role") != "admin":
+                self._send_json({"error": "Chỉ Quản trị viên mới có quyền đổi mật khẩu khách hàng."}, status=403)
+                return
+            if not self.server.auth_limiter.allow(f"adm_pw:{user['id']}"):
+                self._send_json({"error": "Đổi mật khẩu quá nhiều lần. Vui lòng đợi 1 phút."}, status=429)
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            new_pw = body.get("password") if isinstance(body.get("password"), str) else ""
+            updated, final_pw, rerr = self.server.db.admin_reset_user_password(
+                user["id"], uid, new_password=new_pw, ip=client_ip
+            )
+            if rerr or not updated:
+                self._send_json({"error": rerr or "Không thể đổi mật khẩu."}, status=400)
+                return
+            self._send_json({"user": updated, "temp_password": final_pw, **self.server.db.admin_list_users()})
+            return
+
+        m_admin_add_child = re.fullmatch(r"/api/admin/users/(\d+)/children", path)
+        if m_admin_add_child:
+            uid = _valid_id(m_admin_add_child.group(1))
+            if uid is None:
+                self._send_json({"error": "Mã tài khoản không hợp lệ."}, status=400)
+                return
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if user.get("role") != "admin":
+                self._send_json({"error": "Chỉ Quản trị viên mới có quyền thêm hồ sơ bé cho khách."}, status=403)
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            child, cerr = self.server.db.admin_manage_child(user["id"], uid, "create", payload=body, ip=client_ip)
+            if cerr or not child:
+                self._send_json({"error": cerr or "Không thể thêm hồ sơ bé."}, status=400)
+                return
+            self._send_json({"child": child, "detail": self.server.db.admin_get_user_detail(uid), **self.server.db.admin_list_users()}, status=201)
             return
 
         m_admin = re.fullmatch(r"/api/admin/users/(\d+)/access", path)
@@ -1495,13 +1610,58 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
 
         self._send_json({"error": "API endpoint không tồn tại."}, status=404)
 
+    def do_PATCH(self) -> None:
+        self.do_PUT()
+
     def do_PUT(self) -> None:
         parsed = urllib.parse.urlsplit(self.path)
         path = parsed.path
+        client_ip = self._client_ip()
 
         user = self._current_user()
         if not user:
             self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+            return
+
+        m_admin_user_upd = re.fullmatch(r"/api/admin/users/(\d+)", path)
+        if m_admin_user_upd:
+            uid = _valid_id(m_admin_user_upd.group(1))
+            if uid is None:
+                self._send_json({"error": "Mã tài khoản không hợp lệ."}, status=400)
+                return
+            if user.get("role") != "admin":
+                self._send_json({"error": "Chỉ Quản trị viên mới có quyền sửa hồ sơ khách hàng."}, status=403)
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            updated, uerr = self.server.db.admin_update_user_profile(user["id"], uid, body, ip=client_ip)
+            if uerr or not updated:
+                self._send_json({"error": uerr or "Không cập nhật được thông tin khách hàng."}, status=400)
+                return
+            self._send_json({"user": updated, "detail": self.server.db.admin_get_user_detail(uid), **self.server.db.admin_list_users()})
+            return
+
+        m_admin_child_upd = re.fullmatch(r"/api/admin/users/(\d+)/children/(\d+)", path)
+        if m_admin_child_upd:
+            uid = _valid_id(m_admin_child_upd.group(1))
+            cid = _valid_id(m_admin_child_upd.group(2))
+            if uid is None or cid is None:
+                self._send_json({"error": "Mã tài khoản hoặc mã bé không hợp lệ."}, status=400)
+                return
+            if user.get("role") != "admin":
+                self._send_json({"error": "Chỉ Quản trị viên mới có quyền sửa hồ sơ bé."}, status=403)
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            updated, uerr = self.server.db.admin_manage_child(user["id"], uid, "update", child_id=cid, payload=body, ip=client_ip)
+            if uerr or not updated:
+                self._send_json({"error": uerr or "Không sửa được hồ sơ bé."}, status=400)
+                return
+            self._send_json({"child": updated, "detail": self.server.db.admin_get_user_detail(uid), **self.server.db.admin_list_users()})
             return
 
         if path == "/api/admin/site-config":
@@ -1731,6 +1891,23 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json({"error": "Không tìm thấy sự kiện."}, status=404)
                 return
             self._send_json({"ok": True, "events": self.server.db.admin_list_events()})
+            return
+
+        m_admin_child_del = re.fullmatch(r"/api/admin/users/(\d+)/children/(\d+)", path)
+        if m_admin_child_del:
+            uid = _valid_id(m_admin_child_del.group(1))
+            cid = _valid_id(m_admin_child_del.group(2))
+            if uid is None or cid is None:
+                self._send_json({"error": "Mã tài khoản hoặc mã bé không hợp lệ."}, status=400)
+                return
+            if user.get("role") != "admin":
+                self._send_json({"error": "Chỉ Quản trị viên mới có quyền xóa hồ sơ bé."}, status=403)
+                return
+            res, derr = self.server.db.admin_manage_child(user["id"], uid, "delete", child_id=cid, ip=self._client_ip())
+            if derr or not res:
+                self._send_json({"error": derr or "Không xóa được hồ sơ bé."}, status=400)
+                return
+            self._send_json({"ok": True, "detail": self.server.db.admin_get_user_detail(uid), **self.server.db.admin_list_users()})
             return
 
         m_admin_del = re.fullmatch(r"/api/admin/users/(\d+)", path)

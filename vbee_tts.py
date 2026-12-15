@@ -6,7 +6,7 @@ Default engine (100% FREE forever, ZERO VIP / API key, runs locally on CPU/Apple
   - Model: CakeByVPBank Piper v3 Multi-Speaker Vietnamese VITS ONNX (MIT License, 257h studio data)
   - Runtime: sherpa-onnx (22,050 Hz, ~0.2s per utterance, disk WAV cache)
   - 3 Studio Voice Personas matching Vbee's 3 archetypes:
-      1. ngoc_huyen -> Speaker 0: HN - Ngọc Lan   (Giải trí • Nữ Hà Nội tươi vui — Cô Trang)
+      1. ngoc_huyen -> Speaker 0: Cô Trang       (Giải trí • Nữ Hà Nội tươi vui — Giọng chính)
       2. minh_quan  -> Speaker 2: HN - Quang Huy  (Bình luận • Nam Hà Nội ấm áp, rành mạch)
       3. tuong_vy   -> Speaker 4: SG - Yến Nhi    (Podcast • Nữ Sài Gòn dịu dàng, truyền cảm)
 
@@ -69,9 +69,9 @@ VOICE_PROFILES: Dict[str, Dict[str, Any]] = {
     "ngoc_huyen": {
         "id": "ngoc_huyen",
         "category": "Giải trí",
-        "name": "HN - Ngọc Lan",
+        "name": "Cô Trang",
         "vbee_name": "HN - Ngọc Huyền",
-        "subtitle": "Nữ Miền Bắc • Tươi vui, ngọt ngào (Cô Trang)",
+        "subtitle": "Nữ Miền Bắc • Tươi vui, ngọt ngào (Giọng chính)",
         "gender": "female",
         "region": "north",
         "local_model": "multi5",

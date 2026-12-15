@@ -7,10 +7,13 @@ play_id idempotency, and zero external dependencies.
 from __future__ import annotations
 
 import copy
+import csv
 import datetime
 import hashlib
 import hmac
+import io
 import json
+import math
 import os
 import re
 import secrets
@@ -385,6 +388,21 @@ def hash_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
+_TEMP_PW_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
+
+
+def generate_temp_password(length: int = 10) -> str:
+    body_len = max(6, int(length) - 3)
+    return "Vhc" + "".join(secrets.choice(_TEMP_PW_ALPHABET) for _ in range(body_len))
+
+
+def csv_safe_cell(val: Any) -> str:
+    s = "" if val is None else str(val)
+    if s and s.lstrip(" ")[0:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + s
+    return s
+
+
 class Database:
     def __init__(self, db_path: Optional[Path] = None, seed_demo: Optional[bool] = None):
         self.db_path = Path(db_path) if db_path else DEFAULT_DB_PATH
@@ -687,6 +705,32 @@ class Database:
                 po_cols_v6 = {r["name"] for r in conn.execute("PRAGMA table_info(payment_orders)").fetchall()}
                 if "plan_days" not in po_cols_v6:
                     conn.execute("ALTER TABLE payment_orders ADD COLUMN plan_days INTEGER")
+
+                # v11 Pro Admin CRM additive columns & audit trail
+                if "plan_code" not in u_cols_v6:
+                    conn.execute("ALTER TABLE users ADD COLUMN plan_code TEXT NOT NULL DEFAULT ''")
+                if "plan_label" not in u_cols_v6:
+                    conn.execute("ALTER TABLE users ADD COLUMN plan_label TEXT NOT NULL DEFAULT ''")
+                if "screen_time_override_min" not in u_cols_v6:
+                    conn.execute("ALTER TABLE users ADD COLUMN screen_time_override_min INTEGER")
+                if "last_login_at" not in u_cols_v6:
+                    conn.execute("ALTER TABLE users ADD COLUMN last_login_at TEXT")
+                if "updated_at" not in u_cols_v6:
+                    conn.execute("ALTER TABLE users ADD COLUMN updated_at TEXT")
+                conn.execute(
+                    """CREATE TABLE IF NOT EXISTS admin_audit_logs (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        admin_id INTEGER,
+                        target_user_id INTEGER,
+                        action TEXT NOT NULL,
+                        detail_json TEXT NOT NULL DEFAULT '{}',
+                        ip TEXT NOT NULL DEFAULT '',
+                        created_at TEXT NOT NULL
+                    )"""
+                )
+                conn.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_audit_target_created ON admin_audit_logs(target_user_id, created_at DESC)"
+                )
                 # Backfill legacy payment_orders.plan_days from original plan defaults
                 conn.execute("UPDATE payment_orders SET plan_days = 30 WHERE plan = 'monthly' AND plan_days IS NULL")
                 conn.execute("UPDATE payment_orders SET plan_days = 365 WHERE plan = 'yearly' AND plan_days IS NULL")
@@ -1248,6 +1292,10 @@ class Database:
                 "access_expires_at": row["access_expires_at"],
                 "is_trial": bool(row["is_trial"]),
                 "trial_used": bool(row["trial_used"]),
+                "plan_code": row["plan_code"] or "",
+                "plan_label": row["plan_label"] or "",
+                "screen_time_override_min": row["screen_time_override_min"],
+                "last_login_at": row["last_login_at"],
                 "access_state": state,
                 "has_user_bg": bool(bg_url),
                 "user_bg_url": bg_url,
@@ -1274,6 +1322,7 @@ class Database:
                     "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
                     (hash_token(raw_token), user_id, now.isoformat(), expires.isoformat()),
                 )
+                conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now.isoformat(), user_id))
         finally:
             conn.close()
         return raw_token
@@ -1287,7 +1336,8 @@ class Database:
         try:
             row = conn.execute(
                 """SELECT u.id, u.email, u.full_name, u.phone, u.role, u.approval_status, u.access_expires_at,
-                          u.is_trial, u.trial_used, u.created_at, s.expires_at
+                          u.is_trial, u.trial_used, u.plan_code, u.plan_label, u.screen_time_override_min,
+                          u.last_login_at, u.created_at, s.expires_at
                    FROM sessions s
                    JOIN users u ON u.id = s.user_id
                    WHERE s.token_hash = ?""",
@@ -1315,6 +1365,10 @@ class Database:
                 "access_expires_at": row["access_expires_at"],
                 "is_trial": bool(row["is_trial"]),
                 "trial_used": bool(row["trial_used"]),
+                "plan_code": row["plan_code"] or "",
+                "plan_label": row["plan_label"] or "",
+                "screen_time_override_min": row["screen_time_override_min"],
+                "last_login_at": row["last_login_at"],
                 "access_state": state,
                 "has_user_bg": bool(bg_url),
                 "user_bg_url": bg_url,
@@ -1325,16 +1379,50 @@ class Database:
         finally:
             conn.close()
 
-    # ---------- Admin Approval, Trial, Per-Account Media & Access Duration Management ----------
+    # ---------- Admin Approval, Trial, Per-Account Media, Pro CRM & Audit Log ----------
+
+    def _log_audit(
+        self,
+        conn: sqlite3.Connection,
+        admin_id: int,
+        target_user_id: Optional[int],
+        action: str,
+        detail: Optional[Dict[str, Any]] = None,
+        ip: str = "",
+    ) -> None:
+        safe_detail = {}
+        if isinstance(detail, dict):
+            for k, v in detail.items():
+                if "pass" in str(k).lower() or "secret" in str(k).lower() or "token" in str(k).lower():
+                    continue
+                safe_detail[str(k)] = v
+        conn.execute(
+            """INSERT INTO admin_audit_logs (admin_id, target_user_id, action, detail_json, ip, created_at)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (
+                admin_id,
+                target_user_id,
+                clean_str(action, 60),
+                json.dumps(safe_detail, ensure_ascii=False)[:1500],
+                clean_str(ip, 64),
+                utc_now_iso(),
+            ),
+        )
 
     def admin_list_users(self) -> Dict[str, Any]:
         conn = self.connect()
         try:
+            now_dt = datetime.datetime.now(datetime.timezone.utc)
             rows = conn.execute(
                 """SELECT u.id, u.email, u.full_name, u.phone, u.role, u.approval_status,
-                          u.access_expires_at, u.approved_at, u.admin_note, u.is_trial, u.trial_used, u.created_at,
+                          u.access_expires_at, u.approved_at, u.admin_note, u.is_trial, u.trial_used,
+                          u.plan_code, u.plan_label, u.screen_time_override_min, u.last_login_at, u.updated_at, u.created_at,
                           (SELECT GROUP_CONCAT(c.name || ' (' || c.age || 't)', ', ') FROM children c WHERE c.user_id = u.id) AS children_summary,
-                          (SELECT COUNT(*) FROM children c WHERE c.user_id = u.id) AS children_count
+                          (SELECT COUNT(*) FROM children c WHERE c.user_id = u.id) AS children_count,
+                          (SELECT COALESCE(SUM(c.stars), 0) FROM children c WHERE c.user_id = u.id) AS total_stars,
+                          (SELECT COUNT(*) FROM play_history ph JOIN children c2 ON c2.id = ph.child_id WHERE c2.user_id = u.id) AS total_plays,
+                          (SELECT COUNT(*) FROM payment_orders po WHERE po.user_id = u.id AND po.status = 'paid') AS paid_orders_count,
+                          (SELECT COALESCE(SUM(po.amount), 0) FROM payment_orders po WHERE po.user_id = u.id AND po.status = 'paid') AS paid_total_vnd
                    FROM users u
                    ORDER BY
                      CASE WHEN u.approval_status = 'pending' THEN 0
@@ -1360,15 +1448,43 @@ class Database:
                 children_by_user.setdefault(cd["user_id"], []).append(cd)
 
             users = []
-            stats = {"pending": 0, "trial": 0, "active": 0, "expired": 0, "suspended": 0, "total": 0}
+            stats = {
+                "pending": 0,
+                "trial": 0,
+                "active": 0,
+                "expired": 0,
+                "suspended": 0,
+                "expiring_soon": 0,
+                "lifetime": 0,
+                "total": 0,
+            }
             for r in rows:
                 d = dict(r)
                 state = self.access_state(r)
                 is_expired = state in ("trial_expired", "access_expired")
                 d["is_trial"] = bool(d.get("is_trial"))
                 d["trial_used"] = bool(d.get("trial_used"))
+                d["plan_code"] = d.get("plan_code") or ""
+                d["plan_label"] = d.get("plan_label") or ""
                 d["access_state"] = state
                 d["is_expired"] = is_expired
+                exp_dt = parse_utc_iso(d.get("access_expires_at"))
+                days_rem: Optional[int] = None
+                if exp_dt is not None:
+                    days_rem = int(math.ceil((exp_dt - now_dt).total_seconds() / 86400.0))
+                d["days_remaining"] = days_rem
+                d["is_lifetime"] = bool(
+                    d["role"] != "admin"
+                    and d["approval_status"] == "approved"
+                    and d["access_expires_at"] is None
+                    and state == "ok"
+                )
+                d["expiring_soon"] = bool(
+                    d["role"] != "admin"
+                    and state == "ok"
+                    and days_rem is not None
+                    and 0 < days_rem <= 7
+                )
                 d["user_bg_url"] = media_lookup.get(f"user_bg:{d['id']}")
                 d["user_avatar_url"] = media_lookup.get(f"user_avatar:{d['id']}")
                 d["children"] = children_by_user.get(d["id"], [])
@@ -1385,6 +1501,10 @@ class Database:
                         stats["active"] += 1
                     else:
                         stats["active"] += 1
+                    if d["expiring_soon"]:
+                        stats["expiring_soon"] += 1
+                    if d["is_lifetime"]:
+                        stats["lifetime"] += 1
                 users.append(d)
             return {"stats": stats, "users": users}
         finally:
@@ -1512,6 +1632,13 @@ class Database:
                     (new_exp, admin_id, now_iso, note_clean, target_user_id),
                 )
 
+            self._log_audit(
+                conn,
+                admin_id,
+                target_user_id,
+                f"access_{action}",
+                {"plan": plan, "custom_days": custom_days, "custom_date": custom_date, "note": note_clean},
+            )
             updated = conn.execute(
                 "SELECT id, email, full_name, phone, role, approval_status, is_trial, trial_used, access_expires_at, approved_at, admin_note, created_at FROM users WHERE id = ?",
                 (target_user_id,),
@@ -1544,6 +1671,7 @@ class Database:
             for cid in child_ids:
                 conn.execute("DELETE FROM site_media WHERE slot = ?", (f"child_avatar:{cid}",))
             conn.execute("DELETE FROM users WHERE id = ?", (target_user_id,))
+            self._log_audit(conn, admin_id, target_user_id, "delete_user", {"deleted_user_id": target_user_id})
             conn.execute("COMMIT")
             return True, None
         except Exception:
@@ -1551,6 +1679,628 @@ class Database:
             raise
         finally:
             conn.close()
+
+    def admin_create_user(
+        self,
+        admin_id: int,
+        payload: Dict[str, Any],
+        ip: str = "",
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+        """Admin creates a customer account directly with chosen plan & optional child.
+        Returns (user_dict, one_time_plaintext_password, error_message)."""
+        full_name = clean_str(payload.get("full_name"), 100)
+        email = clean_str(payload.get("email"), 120).lower()
+        phone = clean_str(payload.get("phone"), 32)
+        role = clean_str(payload.get("role") or "parent", 20).lower()
+        if role not in ("parent", "teacher"):
+            role = "parent"
+        raw_pw = payload.get("password")
+        raw_pw_str = str(raw_pw).strip() if isinstance(raw_pw, str) else ""
+        if len(full_name) < 2:
+            return None, None, "Vui lòng nhập họ tên phụ huynh/học viên (tối thiểu 2 ký tự)."
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+            return None, None, "Email không hợp lệ."
+        if raw_pw_str:
+            if len(raw_pw_str) < 6 or len(raw_pw_str) > 128:
+                return None, None, "Mật khẩu phải từ 6 đến 128 ký tự."
+            final_pw = raw_pw_str
+        else:
+            final_pw = generate_temp_password(10)
+
+        plan = clean_str(payload.get("plan") or "1m", 30).lower()
+        plan_label = clean_str(payload.get("plan_label"), 80)
+        admin_note = clean_str(payload.get("admin_note"), 300)
+        child_name = clean_str(payload.get("child_name"), 60)
+        try:
+            child_age = int(payload.get("child_age") or 4)
+        except Exception:
+            child_age = 4
+        if child_age not in VALID_AGES:
+            child_age = 4
+        st_override: Optional[int] = None
+        if payload.get("screen_time_override_min") not in (None, ""):
+            try:
+                st_val = int(payload["screen_time_override_min"])
+                if not (5 <= st_val <= 300):
+                    return None, None, "Giới hạn phút/ngày riêng phải từ 5 đến 300 phút."
+                st_override = st_val
+            except Exception:
+                return None, None, "Giới hạn phút/ngày riêng không hợp lệ."
+
+        now_dt = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+        now_iso = now_dt.isoformat()
+        plan_days_map = {
+            "trial": (3, "Dùng thử 3 ngày", True),
+            "3d": (3, "Dùng thử 3 ngày", True),
+            "7d": (7, "Gói 7 ngày", False),
+            "1m": (30, "Gói 1 Tháng", False),
+            "monthly": (30, "Gói 1 Tháng", False),
+            "3m": (90, "Gói 3 Tháng", False),
+            "6m": (180, "Gói 6 Tháng", False),
+            "1y": (365, "Gói 1 Năm", False),
+            "yearly": (365, "Gói 1 Năm", False),
+        }
+
+        approval_status = "approved"
+        is_trial = 0
+        trial_used = 0
+        expires_iso: Optional[str] = None
+        plan_code = plan
+        if plan == "pending":
+            approval_status = "pending"
+            plan_label = plan_label or "Chờ kích hoạt"
+        elif plan == "lifetime":
+            expires_iso = None
+            plan_code = "lifetime"
+            plan_label = plan_label or "Gói Vĩnh Viễn"
+        elif plan == "custom_days":
+            try:
+                days_n = int(payload.get("custom_days"))
+                if not (1 <= days_n <= 3650):
+                    return None, None, "Số ngày tùy chỉnh phải từ 1 đến 3650 ngày."
+            except Exception:
+                return None, None, "Vui lòng nhập số ngày hợp lệ."
+            expires_iso = (now_dt + datetime.timedelta(days=days_n)).isoformat()
+            plan_label = plan_label or f"Gói {days_n} ngày"
+        elif plan == "custom_date":
+            try:
+                d_obj = datetime.date.fromisoformat(clean_str(payload.get("custom_date"), 20)[:10])
+                exp_dt = datetime.datetime(d_obj.year, d_obj.month, d_obj.day, 23, 59, 59, tzinfo=datetime.timezone.utc)
+                if exp_dt <= now_dt:
+                    return None, None, "Ngày hết hạn phải lớn hơn hôm nay."
+                expires_iso = exp_dt.isoformat()
+            except Exception:
+                return None, None, "Ngày hết hạn không hợp lệ (YYYY-MM-DD)."
+            plan_label = plan_label or f"Đến {d_obj.strftime('%d/%m/%Y')}"
+        else:
+            days_n, default_lbl, trial_flag = plan_days_map.get(plan, (30, "Gói 1 Tháng", False))
+            expires_iso = (now_dt + datetime.timedelta(days=days_n)).isoformat()
+            is_trial = 1 if trial_flag else 0
+            trial_used = 1 if trial_flag else 0
+            plan_label = plan_label or default_lbl
+
+        norm_email = normalize_email_for_trial(email)
+        pw_hash = hash_password(final_pw)
+
+        conn = self.connect(immediate=True)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            exists = conn.execute("SELECT id FROM users WHERE lower(email) = ?", (email,)).fetchone()
+            if exists:
+                conn.execute("ROLLBACK")
+                return None, None, "Email này đã tồn tại trong hệ thống."
+
+            cur = conn.execute(
+                """INSERT INTO users (
+                       email, normalized_email, full_name, phone, role, approval_status,
+                       access_expires_at, approved_by, approved_at, admin_note,
+                       is_trial, trial_used, access_revoked,
+                       plan_code, plan_label, screen_time_override_min,
+                       password_hash, created_at, updated_at
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)""",
+                (
+                    email,
+                    norm_email,
+                    full_name,
+                    phone,
+                    role,
+                    approval_status,
+                    expires_iso,
+                    admin_id if approval_status == "approved" else None,
+                    now_iso if approval_status == "approved" else None,
+                    admin_note,
+                    is_trial,
+                    trial_used,
+                    plan_code,
+                    plan_label,
+                    st_override,
+                    pw_hash,
+                    now_iso,
+                    now_iso,
+                ),
+            )
+            new_uid = int(cur.lastrowid)
+            if child_name:
+                conn.execute(
+                    """INSERT INTO children (user_id, name, age, class_name, avatar, stars, bonus_points, streak_days, created_at)
+                       VALUES (?, ?, ?, ?, 'capybara', 0, 0, 1, ?)""",
+                    (new_uid, child_name, child_age, default_class_for_age(child_age), now_iso),
+                )
+            self._log_audit(
+                conn,
+                admin_id,
+                new_uid,
+                "create_user",
+                {"email": email, "plan": plan_code, "plan_label": plan_label, "expires_at": expires_iso},
+                ip=ip,
+            )
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (new_uid,)).fetchone()
+            conn.execute("COMMIT")
+            out = dict(row)
+            out.pop("password_hash", None)
+            out["access_state"] = self.access_state(row)
+            return out, final_pw, None
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+    def admin_get_user_detail(self, target_user_id: int) -> Optional[Dict[str, Any]]:
+        conn = self.connect()
+        try:
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (target_user_id,)).fetchone()
+            if not row:
+                return None
+            u = dict(row)
+            u.pop("password_hash", None)
+            u["is_trial"] = bool(u.get("is_trial"))
+            u["trial_used"] = bool(u.get("trial_used"))
+            u["access_state"] = self.access_state(row)
+            u["is_expired"] = u["access_state"] in ("trial_expired", "access_expired")
+            u["user_bg_url"] = self._media_url_from_conn(conn, f"user_bg:{target_user_id}")
+            u["user_avatar_url"] = self._media_url_from_conn(conn, f"user_avatar:{target_user_id}")
+
+            c_rows = conn.execute(
+                """SELECT c.*,
+                          (SELECT COUNT(*) FROM play_history ph WHERE ph.child_id = c.id) AS plays_count,
+                          (SELECT COUNT(*) FROM certificates ct WHERE ct.child_id = c.id) AS certs_count
+                   FROM children c WHERE c.user_id = ? ORDER BY c.id ASC""",
+                (target_user_id,),
+            ).fetchall()
+            children = []
+            for cr in c_rows:
+                cd = dict(cr)
+                cd["avatar_url"] = self._media_url_from_conn(conn, f"child_avatar:{cd['id']}")
+                cd["rank"] = get_rank_info(cd.get("bonus_points", 0))
+                children.append(cd)
+
+            orders = [
+                dict(r)
+                for r in conn.execute(
+                    """SELECT id, code, plan, plan_name, amount, plan_days, status, note, paid_at, created_at
+                       FROM payment_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 25""",
+                    (target_user_id,),
+                ).fetchall()
+            ]
+            plays = [
+                dict(r)
+                for r in conn.execute(
+                    """SELECT ph.id, c.name AS child_name, ph.topic_id, ph.game_id, ph.game_title,
+                              ph.score, ph.total, ph.flowers, ph.created_at
+                       FROM play_history ph
+                       JOIN children c ON c.id = ph.child_id
+                       WHERE c.user_id = ?
+                       ORDER BY ph.created_at DESC LIMIT 25""",
+                    (target_user_id,),
+                ).fetchall()
+            ]
+            audit_rows = conn.execute(
+                """SELECT a.id, a.admin_id, u2.full_name AS admin_name, a.action, a.detail_json, a.ip, a.created_at
+                   FROM admin_audit_logs a
+                   LEFT JOIN users u2 ON u2.id = a.admin_id
+                   WHERE a.target_user_id = ?
+                   ORDER BY a.created_at DESC LIMIT 30""",
+                (target_user_id,),
+            ).fetchall()
+            audit_logs = []
+            for ar in audit_rows:
+                ad = dict(ar)
+                try:
+                    ad["detail"] = json.loads(ad.get("detail_json") or "{}")
+                except Exception:
+                    ad["detail"] = {}
+                audit_logs.append(ad)
+            return {
+                "user": u,
+                "children": children,
+                "orders": orders,
+                "plays": plays,
+                "audit_logs": audit_logs,
+            }
+        finally:
+            conn.close()
+
+    def admin_update_user_profile(
+        self,
+        admin_id: int,
+        target_user_id: int,
+        payload: Dict[str, Any],
+        ip: str = "",
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+        """Update customer profile, contact info, package metadata, screen-time override, and optional expiry."""
+        now_dt = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+        now_iso = now_dt.isoformat()
+        conn = self.connect(immediate=True)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            target = conn.execute("SELECT * FROM users WHERE id = ?", (target_user_id,)).fetchone()
+            if not target:
+                conn.execute("ROLLBACK")
+                return None, "Không tìm thấy tài khoản người dùng."
+            is_target_admin = target["role"] == "admin"
+
+            updates: Dict[str, Any] = {}
+            audit_diff: Dict[str, Any] = {}
+
+            if "full_name" in payload and payload["full_name"] is not None:
+                fn = clean_str(payload["full_name"], 100)
+                if len(fn) < 2:
+                    conn.execute("ROLLBACK")
+                    return None, "Họ tên phải có ít nhất 2 ký tự."
+                updates["full_name"] = fn
+                audit_diff["full_name"] = fn
+
+            if "email" in payload and payload["email"] is not None:
+                em = clean_str(payload["email"], 120).lower()
+                if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", em):
+                    conn.execute("ROLLBACK")
+                    return None, "Định dạng email không hợp lệ."
+                dup = conn.execute(
+                    "SELECT id FROM users WHERE lower(email) = ? AND id != ?",
+                    (em, target_user_id),
+                ).fetchone()
+                if dup:
+                    conn.execute("ROLLBACK")
+                    return None, "Email này đã được tài khoản khác sử dụng."
+                updates["email"] = em
+                updates["normalized_email"] = normalize_email_for_trial(em)
+                audit_diff["email"] = em
+
+            if "phone" in payload and payload["phone"] is not None:
+                ph = clean_str(payload["phone"], 32)
+                updates["phone"] = ph
+                audit_diff["phone"] = ph
+
+            if "admin_note" in payload and payload["admin_note"] is not None:
+                note = clean_str(payload["admin_note"], 300)
+                updates["admin_note"] = note
+                audit_diff["admin_note"] = note
+
+            if "role" in payload and payload["role"] is not None and not is_target_admin:
+                new_role = clean_str(payload["role"], 20).lower()
+                if new_role not in ("parent", "teacher"):
+                    conn.execute("ROLLBACK")
+                    return None, "Vai trò khách hàng chỉ có thể là Phụ huynh (parent) hoặc Giáo viên (teacher)."
+                updates["role"] = new_role
+                audit_diff["role"] = new_role
+
+            if "plan_code" in payload and payload["plan_code"] is not None and not is_target_admin:
+                pc = clean_str(payload["plan_code"], 32).lower()
+                updates["plan_code"] = pc
+                audit_diff["plan_code"] = pc
+
+            if "plan_label" in payload and payload["plan_label"] is not None and not is_target_admin:
+                pl = clean_str(payload["plan_label"], 80)
+                updates["plan_label"] = pl
+                audit_diff["plan_label"] = pl
+
+            if "screen_time_override_min" in payload:
+                raw_st = payload["screen_time_override_min"]
+                if raw_st in (None, "", 0, "0"):
+                    updates["screen_time_override_min"] = None
+                    audit_diff["screen_time_override_min"] = None
+                else:
+                    try:
+                        st_n = int(raw_st)
+                        if not (5 <= st_n <= 300):
+                            conn.execute("ROLLBACK")
+                            return None, "Giới hạn phút học riêng phải từ 5 đến 300 phút (hoặc để trống)."
+                        updates["screen_time_override_min"] = st_n
+                        audit_diff["screen_time_override_min"] = st_n
+                    except Exception:
+                        conn.execute("ROLLBACK")
+                        return None, "Giới hạn phút học không hợp lệ."
+
+            # Optional package / expiry adjustment in the same edit modal (non-admin only)
+            plan_action = clean_str(payload.get("plan_action") or "", 30).lower()
+            if plan_action and plan_action != "keep":
+                if is_target_admin:
+                    conn.execute("ROLLBACK")
+                    return None, "Không thể đổi trạng thái gói của tài khoản Quản trị viên."
+                if plan_action == "lifetime":
+                    updates.update(
+                        {
+                            "approval_status": "approved",
+                            "is_trial": 0,
+                            "access_revoked": 0,
+                            "access_expires_at": None,
+                            "approved_by": admin_id,
+                            "approved_at": now_iso,
+                        }
+                    )
+                    if not updates.get("plan_label"):
+                        updates["plan_label"] = "Gói Vĩnh Viễn"
+                    if not updates.get("plan_code"):
+                        updates["plan_code"] = "lifetime"
+                    audit_diff["plan_action"] = "lifetime"
+                elif plan_action == "extend_days":
+                    try:
+                        add_days = int(payload.get("extend_days"))
+                        if not (1 <= add_days <= 3650):
+                            conn.execute("ROLLBACK")
+                            return None, "Số ngày cộng thêm phải từ 1 đến 3650."
+                    except Exception:
+                        conn.execute("ROLLBACK")
+                        return None, "Số ngày cộng thêm không hợp lệ."
+                    cur_exp = parse_utc_iso(target["access_expires_at"])
+                    base_dt = cur_exp if (cur_exp is not None and cur_exp > now_dt) else now_dt
+                    new_exp = (base_dt + datetime.timedelta(days=add_days)).isoformat()
+                    updates.update(
+                        {
+                            "approval_status": "approved",
+                            "is_trial": 0,
+                            "access_revoked": 0,
+                            "access_expires_at": new_exp,
+                            "approved_by": admin_id,
+                            "approved_at": now_iso,
+                        }
+                    )
+                    audit_diff["plan_action"] = f"+{add_days}d"
+                    audit_diff["access_expires_at"] = new_exp
+                elif plan_action == "set_date":
+                    try:
+                        d_obj = datetime.date.fromisoformat(clean_str(payload.get("custom_date"), 20)[:10])
+                        exp_dt = datetime.datetime(d_obj.year, d_obj.month, d_obj.day, 23, 59, 59, tzinfo=datetime.timezone.utc)
+                        if exp_dt <= now_dt:
+                            conn.execute("ROLLBACK")
+                            return None, "Ngày hết hạn phải lớn hơn hôm nay."
+                        new_exp = exp_dt.isoformat()
+                    except Exception:
+                        conn.execute("ROLLBACK")
+                        return None, "Ngày hết hạn không hợp lệ (YYYY-MM-DD)."
+                    updates.update(
+                        {
+                            "approval_status": "approved",
+                            "is_trial": 0,
+                            "access_revoked": 0,
+                            "access_expires_at": new_exp,
+                            "approved_by": admin_id,
+                            "approved_at": now_iso,
+                        }
+                    )
+                    audit_diff["plan_action"] = "set_date"
+                    audit_diff["access_expires_at"] = new_exp
+                elif plan_action == "suspend":
+                    updates["approval_status"] = "suspended"
+                    conn.execute("DELETE FROM sessions WHERE user_id = ?", (target_user_id,))
+                    audit_diff["plan_action"] = "suspend"
+                elif plan_action == "activate":
+                    updates["approval_status"] = "approved"
+                    updates["access_revoked"] = 0
+                    audit_diff["plan_action"] = "activate"
+
+            if not updates:
+                conn.execute("ROLLBACK")
+                return None, "Không có thông tin nào thay đổi."
+
+            updates["updated_at"] = now_iso
+            set_clause = ", ".join(f"{k} = ?" for k in updates.keys())
+            vals = list(updates.values()) + [target_user_id]
+            conn.execute(f"UPDATE users SET {set_clause} WHERE id = ?", vals)
+            self._log_audit(conn, admin_id, target_user_id, "update_profile", audit_diff, ip=ip)
+            updated = conn.execute("SELECT * FROM users WHERE id = ?", (target_user_id,)).fetchone()
+            conn.execute("COMMIT")
+            out = dict(updated)
+            out.pop("password_hash", None)
+            out["access_state"] = self.access_state(updated)
+            return out, None
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+    def admin_reset_user_password(
+        self,
+        admin_id: int,
+        target_user_id: int,
+        new_password: str = "",
+        ip: str = "",
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+        """Reset a customer's password, revoke all active sessions, and log audit (never logging plaintext pw)."""
+        raw_pw = str(new_password or "").strip()
+        if raw_pw:
+            if len(raw_pw) < 6 or len(raw_pw) > 128:
+                return None, None, "Mật khẩu mới phải từ 6 đến 128 ký tự."
+            final_pw = raw_pw
+            mode = "custom"
+        else:
+            final_pw = generate_temp_password(10)
+            mode = "generated"
+
+        pw_hash = hash_password(final_pw)
+        now_iso = utc_now_iso()
+        conn = self.connect(immediate=True)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            target = conn.execute("SELECT * FROM users WHERE id = ?", (target_user_id,)).fetchone()
+            if not target:
+                conn.execute("ROLLBACK")
+                return None, None, "Không tìm thấy tài khoản khách hàng."
+            if target["role"] == "admin":
+                conn.execute("ROLLBACK")
+                return None, None, "Không dùng tính năng này để đổi mật khẩu Quản trị viên."
+
+            conn.execute(
+                "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?",
+                (pw_hash, now_iso, target_user_id),
+            )
+            cur = conn.execute("DELETE FROM sessions WHERE user_id = ?", (target_user_id,))
+            revoked_sessions = cur.rowcount or 0
+            self._log_audit(
+                conn,
+                admin_id,
+                target_user_id,
+                "reset_password",
+                {"mode": mode, "revoked_sessions": revoked_sessions},
+                ip=ip,
+            )
+            updated = conn.execute("SELECT * FROM users WHERE id = ?", (target_user_id,)).fetchone()
+            conn.execute("COMMIT")
+            out = dict(updated)
+            out.pop("password_hash", None)
+            out["access_state"] = self.access_state(updated)
+            return out, final_pw, None
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+    def admin_manage_child(
+        self,
+        admin_id: int,
+        target_user_id: int,
+        action: str,
+        child_id: Optional[int] = None,
+        payload: Optional[Dict[str, Any]] = None,
+        ip: str = "",
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+        payload = payload or {}
+        now_iso = utc_now_iso()
+        conn = self.connect(immediate=True)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            target = conn.execute("SELECT id FROM users WHERE id = ?", (target_user_id,)).fetchone()
+            if not target:
+                conn.execute("ROLLBACK")
+                return None, "Không tìm thấy tài khoản khách hàng."
+            if action == "create":
+                cnt = conn.execute("SELECT COUNT(*) AS c FROM children WHERE user_id = ?", (target_user_id,)).fetchone()["c"]
+                if cnt >= 12:
+                    conn.execute("ROLLBACK")
+                    return None, "Tài khoản này đã đạt tối đa 12 hồ sơ bé."
+                name = clean_str(payload.get("name"), 60)
+                if len(name) < 1:
+                    conn.execute("ROLLBACK")
+                    return None, "Vui lòng nhập tên bé."
+                try:
+                    age = int(payload.get("age") or 4)
+                except Exception:
+                    age = 4
+                if age not in VALID_AGES:
+                    conn.execute("ROLLBACK")
+                    return None, "Độ tuổi bé phải từ 2 đến 6 tuổi."
+                cls_name = clean_str(payload.get("class_name"), 60) or default_class_for_age(age)
+                avatar = clean_str(payload.get("avatar") or "capybara", 30)
+                cur = conn.execute(
+                    """INSERT INTO children (user_id, name, age, class_name, avatar, stars, bonus_points, streak_days, created_at)
+                       VALUES (?, ?, ?, ?, ?, 0, 0, 1, ?)""",
+                    (target_user_id, name, age, cls_name, avatar, now_iso),
+                )
+                cid = int(cur.lastrowid)
+                self._log_audit(conn, admin_id, target_user_id, "admin_create_child", {"child_id": cid, "name": name, "age": age}, ip=ip)
+                row = conn.execute("SELECT * FROM children WHERE id = ?", (cid,)).fetchone()
+                conn.execute("COMMIT")
+                return dict(row), None
+            elif action == "update":
+                if not child_id:
+                    conn.execute("ROLLBACK")
+                    return None, "Thiếu mã hồ sơ bé."
+                row = conn.execute("SELECT * FROM children WHERE id = ? AND user_id = ?", (child_id, target_user_id)).fetchone()
+                if not row:
+                    conn.execute("ROLLBACK")
+                    return None, "Không tìm thấy hồ sơ bé của tài khoản này."
+                name = clean_str(payload.get("name"), 60) if payload.get("name") is not None else row["name"]
+                if len(name) < 1:
+                    conn.execute("ROLLBACK")
+                    return None, "Tên bé không được để trống."
+                age = row["age"]
+                if payload.get("age") is not None:
+                    try:
+                        age = int(payload["age"])
+                    except Exception:
+                        conn.execute("ROLLBACK")
+                        return None, "Tuổi bé không hợp lệ."
+                    if age not in VALID_AGES:
+                        conn.execute("ROLLBACK")
+                        return None, "Độ tuổi bé phải từ 2 đến 6 tuổi."
+                cls_name = clean_str(payload.get("class_name"), 60) if payload.get("class_name") is not None else row["class_name"]
+                conn.execute(
+                    "UPDATE children SET name = ?, age = ?, class_name = ? WHERE id = ?",
+                    (name, age, cls_name or default_class_for_age(age), child_id),
+                )
+                self._log_audit(conn, admin_id, target_user_id, "admin_update_child", {"child_id": child_id, "name": name, "age": age}, ip=ip)
+                updated = conn.execute("SELECT * FROM children WHERE id = ?", (child_id,)).fetchone()
+                conn.execute("COMMIT")
+                return dict(updated), None
+            elif action == "delete":
+                if not child_id:
+                    conn.execute("ROLLBACK")
+                    return None, "Thiếu mã hồ sơ bé."
+                row = conn.execute("SELECT id, name FROM children WHERE id = ? AND user_id = ?", (child_id, target_user_id)).fetchone()
+                if not row:
+                    conn.execute("ROLLBACK")
+                    return None, "Không tìm thấy hồ sơ bé."
+                conn.execute("DELETE FROM site_media WHERE slot = ?", (f"child_avatar:{child_id}",))
+                conn.execute("DELETE FROM children WHERE id = ?", (child_id,))
+                self._log_audit(conn, admin_id, target_user_id, "admin_delete_child", {"child_id": child_id, "name": row["name"]}, ip=ip)
+                conn.execute("COMMIT")
+                return {"deleted_child_id": child_id}, None
+            conn.execute("ROLLBACK")
+            return None, "Hành động hồ sơ bé không hợp lệ."
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+    def admin_export_users_csv(self) -> bytes:
+        data = self.admin_list_users()
+        buf = io.StringIO()
+        writer = csv.writer(buf, quoting=csv.QUOTE_ALL)
+        writer.writerow([
+            "ID", "Họ tên", "Email", "SĐT / Zalo", "Vai trò", "Trạng thái",
+            "Gói học", "Hạn sử dụng", "Còn lại (ngày)", "Giới hạn phút/ngày",
+            "Danh sách bé", "Tổng sao", "Lượt chơi", "Tổng thanh toán (VNĐ)",
+            "Đăng nhập gần nhất", "Ngày tạo", "Ghi chú quản trị",
+        ])
+        for u in data.get("users", []):
+            state_lbl = u.get("access_state") or ""
+            plan_lbl = u.get("plan_label") or ("Vĩnh viễn" if u.get("is_lifetime") else ("Dùng thử" if u.get("is_trial") else u.get("plan_code") or ""))
+            exp_txt = "Vĩnh viễn" if (u.get("role") != "admin" and u.get("access_expires_at") is None and state_lbl == "ok") else (u.get("access_expires_at") or "")
+            row_vals = [
+                u.get("id"),
+                u.get("full_name"),
+                u.get("email"),
+                u.get("phone"),
+                u.get("role"),
+                state_lbl,
+                plan_lbl,
+                exp_txt,
+                "" if u.get("days_remaining") is None else u.get("days_remaining"),
+                "" if u.get("screen_time_override_min") is None else u.get("screen_time_override_min"),
+                u.get("children_summary") or "",
+                u.get("total_stars", 0),
+                u.get("total_plays", 0),
+                u.get("paid_total_vnd", 0),
+                u.get("last_login_at") or "",
+                u.get("created_at") or "",
+                u.get("admin_note") or "",
+            ]
+            writer.writerow([csv_safe_cell(v) for v in row_vals])
+        return ("\ufeff" + buf.getvalue()).encode("utf-8")
 
     def delete_session(self, raw_token: Optional[str]) -> None:
         if not raw_token:

@@ -4,6 +4,14 @@
 
 export const PRO_KINDS = new Set(['puzzle', 'match', 'phonics', 'mouse', 'typing', 'story']);
 export const FUN_KINDS = new Set(['feed_pet', 'catch_basket', 'dress_build', 'garden_grow', 'rhythm_drums']);
+export const POK_KINDS = new Set([
+  'pok_cooking',
+  'pok_busyboard',
+  'pok_town',
+  'pok_musicbox',
+  'pok_winter_space',
+  'pok_dino_nature',
+]);
 
 export function makePlayId() {
   return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
