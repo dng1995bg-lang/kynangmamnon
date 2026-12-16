@@ -551,11 +551,42 @@ class SupportFeaturesTests(unittest.TestCase):
         self.assertEqual(st_nxt, 200)
         self.assertEqual(nxt["next_version"], "v11.4")
 
-        # Duplicate version -> 409, bad format -> 400
+        # Duplicate version -> 409 (including canonical variants v11.03 & v11.3.0); bad/huge/unicode -> 400
         st_dup, _ = admin.req("POST", "/api/admin/releases", {"version": "v11.3", "title": "Trùng bản cũ"})
         self.assertEqual(st_dup, 409)
+        st_dup2, _ = admin.req("POST", "/api/admin/releases", {"version": "v11.03", "title": "Trùng kiểu 03"})
+        self.assertEqual(st_dup2, 409)
+        st_dup3, _ = admin.req("POST", "/api/admin/releases", {"version": "v11.3.0", "title": "Trùng kiểu .0"})
+        self.assertEqual(st_dup3, 409)
         st_bad, _ = admin.req("POST", "/api/admin/releases", {"version": "badver", "title": "Sai số"})
         self.assertEqual(st_bad, 400)
+        st_huge, _ = admin.req("POST", "/api/admin/releases", {"version": "v" + "9" * 20 + ".1", "title": "Số quá lớn"})
+        self.assertEqual(st_huge, 400)
+        st_uni, _ = admin.req("POST", "/api/admin/releases", {"version": "v١١.5", "title": "Số Unicode"})
+        self.assertEqual(st_uni, 400)
+        # GET on POST-only endpoints must never mutate state (404)
+        st_get_pub, _ = admin.req("GET", "/api/admin/releases")
+        self.assertEqual(st_get_pub, 404)
+        st_get_rd, _ = parent.req("GET", "/api/app/releases/read")
+        self.assertEqual(st_get_rd, 404)
+
+        # Cross-scheme Origin mismatch must be blocked with 403
+        import http.client as _hc
+        c_ori = _hc.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c_ori.request(
+            "POST",
+            "/api/app/releases/read",
+            body=b"{}",
+            headers={
+                "Content-Type": "application/json",
+                "Cookie": parent.cookie,
+                "Origin": f"https://127.0.0.1:{self.port}",
+            },
+        )
+        r_ori = c_ori.getresponse()
+        r_ori.read()
+        c_ori.close()
+        self.assertEqual(r_ori.status, 403)
 
         # Admin publishes v11.4 -> parent sees unread release inside /api/events!
         st_pub, pub = admin.req("POST", "/api/admin/releases", {
@@ -625,6 +656,18 @@ class SupportFeaturesTests(unittest.TestCase):
         st_idor, rem_idor = admin.req("GET", f"/api/reminders?date={vn_today}&tz_offset=-420&child_id={cid}")
         self.assertEqual(st_idor, 200)
         self.assertFalse(rem_idor["studied_today"])
+
+        # Strict validation: invalid child_id -> 400, overflowing date 9999-12-31 -> 400, DST-safe bounds -> 200
+        st_bad_cid, _ = parent.req("GET", f"/api/reminders?date={vn_today}&tz_offset=-420&child_id=abc")
+        self.assertEqual(st_bad_cid, 400)
+        st_bad_dt, _ = parent.req("GET", "/api/reminders?date=9999-12-31&tz_offset=0")
+        self.assertEqual(st_bad_dt, 400)
+        now_utc = datetime.now(timezone.utc)
+        s_utc = (now_utc - timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        e_utc = (now_utc + timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        st_dst, rem_dst = parent.req("GET", f"/api/reminders?date={vn_today}&child_id={cid}&start_utc={s_utc}&end_utc={e_utc}")
+        self.assertEqual(st_dst, 200)
+        self.assertTrue(rem_dst["studied_today"])
 
 
 class SixVoicesTests(unittest.TestCase):

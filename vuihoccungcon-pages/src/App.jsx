@@ -67,35 +67,70 @@ function localDateKey(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function icsEscape(str) {
+  return String(str || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r?\n/g, '\\n')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,');
+}
+
+function foldIcsLine(line) {
+  const encoder = new TextEncoder();
+  if (encoder.encode(line).length <= 75) return line;
+  const out = [];
+  let cur = '';
+  for (const ch of line) {
+    const next = cur + ch;
+    if (encoder.encode(next).length > (out.length === 0 ? 75 : 74)) {
+      out.push(cur);
+      cur = ch;
+    } else {
+      cur = next;
+    }
+  }
+  if (cur) out.push(cur);
+  return out.join('\r\n ');
+}
+
 function downloadPagesIcs(childName) {
   const today = new Date();
   const ymd = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
+  const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
   const slots = [
     { t: '1900', label: '7h tối', msg: `Bé ${childName} ơi, Cô Trang đây! Mình chơi một chút cho vui nhé!` },
     { t: '2000', label: '8h tối', msg: `Bé ${childName} ơi, Cô Trang nhớ bé quá à! Vào chơi 5 phút với Cô nha!` },
     { t: '2100', label: '9h tối', msg: `Bé ${childName} yêu ơi, sắp ngủ rồi! Chơi 1 trò ngắn nhận Phiếu Bé Ngoan nhé!` },
   ];
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Vuihoccungcon//Pages Reminder//VI'];
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Vuihoccungcon//Pages Reminder//VI',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+  ];
   slots.forEach((s, i) => {
     lines.push(
       'BEGIN:VEVENT',
       `UID:vuihoccungcon-pages-${i + 1}-${s.t}@vuihoccungcon.ap.vn`,
+      `DTSTAMP:${dtStamp}`,
       `DTSTART:${ymd}T${s.t}00`,
       'DURATION:PT15M',
       'RRULE:FREQ=DAILY',
-      `SUMMARY:Nhắc bé học Vuihoccungcon (${s.label})`,
-      `DESCRIPTION:${s.msg} https://vuihoccungcon-pages.pages.dev/`,
+      `SUMMARY:${icsEscape(`Nhắc bé học Vuihoccungcon (${s.label})`)}`,
+      `DESCRIPTION:${icsEscape(`${s.msg}\nhttps://vuihoccungcon-pages.pages.dev/`)}`,
       'URL:https://vuihoccungcon-pages.pages.dev/',
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
-      `DESCRIPTION:${s.msg}`,
+      `DESCRIPTION:${icsEscape(s.msg)}`,
       'TRIGGER:PT0M',
       'END:VALARM',
       'END:VEVENT'
     );
   });
   lines.push('END:VCALENDAR');
-  const blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' });
+  const folded = lines.map(foldIcsLine).join('\r\n') + '\r\n';
+  const blob = new Blob([folded], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -156,14 +191,18 @@ export default function App() {
     });
   };
 
-  // Evening study reminder watcher (19:00, 20:00, 21:00) if child has not studied today
+  // Evening study reminder watcher (19:00, 20:00, 21:00) with midnight rollover reset
   useEffect(() => {
-    if (!remEnabled || studiedToday || activeGameId) return;
+    if (!remEnabled || activeGameId) return;
     const check = () => {
       const now = new Date();
-      const hh = now.getHours();
-      if (hh < 19 || hh > 22) return;
       const day = localDateKey(now);
+      let isStudied = false;
+      try { isStudied = localStorage.getItem(`vp_studied_${day}`) === '1'; } catch {}
+      setStudiedToday((prev) => (prev === isStudied ? prev : isStudied));
+      if (isStudied) return;
+      const hh = now.getHours();
+      if (hh < 19 || hh > 23) return;
       try {
         if (localStorage.getItem(`vp_skip_${day}`) === '1') return;
         const lvl = hh >= 21 ? 3 : hh >= 20 ? 2 : 1;
@@ -176,7 +215,7 @@ export default function App() {
     const t = setTimeout(check, 2000);
     const iv = setInterval(check, 60000);
     return () => { clearTimeout(t); clearInterval(iv); };
-  }, [remEnabled, studiedToday, activeGameId]);
+  }, [remEnabled, activeGameId]);
 
   // Trigger congratulatory speech AFTER the outgoing game has unmounted & run its stopSpeak() cleanup
   useEffect(() => {

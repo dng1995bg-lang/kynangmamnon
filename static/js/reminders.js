@@ -13,7 +13,7 @@ import { escapeHtml } from './curriculum.js';
 import { renderAnimatedMascot, renderTeacherSvg } from './svg-art.js';
 
 const LS_PREFS = 'vtbn_reminder_prefs';
-const LS_SNOOZE_UNTIL = 'vtbn_rem_snooze_until';
+const SNOOZE_MAX_STALE_MS = 2 * 60 * 60 * 1000;
 const DEFAULT_SLOTS = [
   { t: '19:00', on: true },
   { t: '20:00', on: true },
@@ -99,8 +99,8 @@ function foldIcsLine(line) {
 }
 
 export function buildStudyReminderIcs(prefs, childName = 'Bé') {
-  const slots = (prefs?.slots || DEFAULT_SLOTS).filter((s) => s && s.on !== false);
-  const activeSlots = slots.length ? slots : DEFAULT_SLOTS;
+  const activeSlots = (prefs?.slots || []).filter((s) => s && s.on !== false);
+  if (!activeSlots.length) return null;
   const today = new Date();
   const ymd = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
   const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
@@ -145,6 +145,7 @@ export function buildStudyReminderIcs(prefs, childName = 'Bé') {
 
 export function downloadReminderIcs(prefs, childName = 'Bé') {
   const ics = buildStudyReminderIcs(prefs, childName);
+  if (!ics) return false;
   const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -154,6 +155,7 @@ export function downloadReminderIcs(prefs, childName = 'Bé') {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
+  return true;
 }
 
 class StudyReminderManager {
@@ -161,11 +163,14 @@ class StudyReminderManager {
     this.prefs = this._loadLocalPrefs();
     this.studiedToday = false;
     this.todayPlays = 0;
+    this._userId = null;
     this._childId = null;
+    this._studiedScope = null;
+    this._studiedDate = null;
+    this._syncGen = 0;
     this._timer = null;
     this._contextProvider = null;
     this._visBound = false;
-    this._modalOpen = false;
     this._listeners = new Set();
   }
 
@@ -209,62 +214,123 @@ class StudyReminderManager {
     });
   }
 
-  _studiedKey(childId, dateStr = getLocalDateStr()) {
-    return `vtbn_rem_studied_${childId || 'any'}_${dateStr}`;
+  _scopeId(userId = this._userId, childId = this._childId) {
+    const u = userId != null && userId !== '' ? String(userId) : 'anon';
+    const c = childId != null && childId !== '' ? String(childId) : 'all';
+    return `${u}_${c}`;
   }
 
-  _skipKey(dateStr = getLocalDateStr()) {
-    return `vtbn_rem_skip_${dateStr}`;
+  _studiedKey(userId, childId, dateStr = getLocalDateStr()) {
+    return `vtbn_rem_studied_${this._scopeId(userId, childId)}_${dateStr}`;
   }
 
-  _firedKey(slotTime, dateStr = getLocalDateStr()) {
-    return `vtbn_rem_fired_${dateStr}_${slotTime}`;
+  _skipKey(userId = this._userId, childId = this._childId, dateStr = getLocalDateStr()) {
+    return `vtbn_rem_skip_${this._scopeId(userId, childId)}_${dateStr}`;
   }
 
-  isStudiedToday(childId = this._childId) {
-    const dateStr = getLocalDateStr();
-    if (this.studiedToday && (!childId || childId === this._childId)) return true;
+  _firedKey(slotTime, userId = this._userId, childId = this._childId, dateStr = getLocalDateStr()) {
+    return `vtbn_rem_fired_${this._scopeId(userId, childId)}_${dateStr}_${slotTime}`;
+  }
+
+  _snoozeKey(userId = this._userId, childId = this._childId) {
+    return `vtbn_rem_snooze_${this._scopeId(userId, childId)}`;
+  }
+
+  resetForAccount(userId = null, childId = null) {
+    this._syncGen++;
+    this._userId = userId;
+    this._childId = childId;
+    this.studiedToday = false;
+    this.todayPlays = 0;
+    this._studiedScope = null;
+    this._studiedDate = null;
+    this._emit();
+  }
+
+  isStudiedToday(childId = this._childId, userId = this._userId, nowDate = new Date()) {
+    const dateStr = getLocalDateStr(nowDate);
+    const scope = this._scopeId(userId, childId);
+    // Reset stale in-memory studied state immediately on midnight rollover
+    if (this._studiedDate && this._studiedDate !== dateStr) {
+      this.studiedToday = false;
+      this.todayPlays = 0;
+      this._studiedDate = null;
+      this._studiedScope = null;
+    }
+    if (this.studiedToday && this._studiedDate === dateStr && this._studiedScope === scope) {
+      return true;
+    }
     try {
-      if (localStorage.getItem(this._studiedKey(childId, dateStr)) === '1') return true;
-      if (localStorage.getItem(this._studiedKey('any', dateStr)) === '1') return true;
+      if (localStorage.getItem(this._studiedKey(userId, childId, dateStr)) === '1') {
+        return true;
+      }
     } catch {}
     return false;
   }
 
-  markStudiedToday(childId = this._childId) {
-    const dateStr = getLocalDateStr();
+  markStudiedToday(childId = this._childId, userId = this._userId, nowDate = new Date()) {
+    const dateStr = getLocalDateStr(nowDate);
+    const effUser = userId ?? this._userId;
+    const effChild = childId ?? this._childId;
+    const scope = this._scopeId(effUser, effChild);
+    this._userId = effUser;
+    this._childId = effChild;
     this.studiedToday = true;
+    this._studiedDate = dateStr;
+    this._studiedScope = scope;
     this.todayPlays = Math.max(1, this.todayPlays + 1);
     try {
-      localStorage.setItem(this._studiedKey(childId, dateStr), '1');
-      localStorage.setItem(this._studiedKey('any', dateStr), '1');
-      localStorage.removeItem(LS_SNOOZE_UNTIL);
+      localStorage.setItem(this._studiedKey(effUser, effChild, dateStr), '1');
+      localStorage.removeItem(this._snoozeKey(effUser, effChild));
     } catch {}
     this._emit();
   }
 
-  isSkippedToday() {
+  isSkippedToday(childId = this._childId, userId = this._userId, nowDate = new Date()) {
+    const dateStr = getLocalDateStr(nowDate);
     try {
-      return localStorage.getItem(this._skipKey()) === '1';
+      return localStorage.getItem(this._skipKey(userId, childId, dateStr)) === '1';
     } catch {
       return false;
     }
   }
 
-  skipToday() {
+  skipToday(childId = this._childId, userId = this._userId, nowDate = new Date()) {
+    const dateStr = getLocalDateStr(nowDate);
     try {
-      localStorage.setItem(this._skipKey(), '1');
-      localStorage.removeItem(LS_SNOOZE_UNTIL);
+      localStorage.setItem(this._skipKey(userId, childId, dateStr), '1');
+      localStorage.removeItem(this._snoozeKey(userId, childId));
     } catch {}
     this._emit();
   }
 
-  snooze(minutes = this.prefs.snooze_min || 15) {
-    const until = Date.now() + Math.max(1, Number(minutes)) * 60 * 1000;
+  snooze(minutes = this.prefs.snooze_min || 15, { userId = this._userId, childId = this._childId, slotTime = null, nowDate = new Date() } = {}) {
+    const until = nowDate.getTime() + Math.max(1, Number(minutes)) * 60 * 1000;
+    const payload = {
+      until,
+      date: getLocalDateStr(nowDate),
+      slot: slotTime || null,
+    };
     try {
-      localStorage.setItem(LS_SNOOZE_UNTIL, String(until));
+      localStorage.setItem(this._snoozeKey(userId, childId), JSON.stringify(payload));
     } catch {}
     this._emit();
+  }
+
+  _readSnooze(userId, childId) {
+    try {
+      const raw = localStorage.getItem(this._snoozeKey(userId, childId));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && Number.isFinite(Number(parsed.until))) {
+        return {
+          until: Number(parsed.until),
+          date: String(parsed.date || ''),
+          slot: parsed.slot ? String(parsed.slot) : null,
+        };
+      }
+    } catch {}
+    return null;
   }
 
   getNextSlotLabel() {
@@ -286,19 +352,41 @@ class StudyReminderManager {
     };
   }
 
-  async syncFromServer(childId = null) {
-    this._childId = childId || this._childId;
+  async syncFromServer(childId = null, userId = this._userId) {
+    const reqUserId = userId ?? this._userId;
+    const reqChildId = childId ?? null;
+    const reqScope = this._scopeId(reqUserId, reqChildId);
+    const scopeChanged = reqScope !== this._scopeId(this._userId, this._childId);
+    this._userId = reqUserId;
+    this._childId = reqChildId;
+    if (scopeChanged) {
+      this.studiedToday = false;
+      this.todayPlays = 0;
+      this._studiedScope = null;
+      this._studiedDate = null;
+      this._emit();
+    }
+    const gen = ++this._syncGen;
     try {
-      const dateStr = getLocalDateStr();
-      const tzOffset = new Date().getTimezoneOffset();
-      const res = await api.getReminders({ date: dateStr, tzOffset, childId: this._childId });
+      const now = new Date();
+      const dateStr = getLocalDateStr(now);
+      const startUtc = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).toISOString();
+      const endUtc = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0).toISOString();
+      const tzOffset = now.getTimezoneOffset();
+      const res = await api.getReminders({ date: dateStr, tzOffset, childId: reqChildId, startUtc, endUtc });
+      // Discard stale out-of-order response if active user/child changed while awaiting
+      if (gen !== this._syncGen || reqUserId !== this._userId || reqChildId !== this._childId) {
+        return this.getSnapshot();
+      }
       if (res?.prefs) this._saveLocalPrefs(res.prefs);
       if (typeof res?.studied_today === 'boolean') {
         this.studiedToday = res.studied_today;
         this.todayPlays = Number(res.today_plays || 0);
+        this._studiedScope = reqScope;
+        this._studiedDate = dateStr;
         if (this.studiedToday) {
           try {
-            localStorage.setItem(this._studiedKey(this._childId, dateStr), '1');
+            localStorage.setItem(this._studiedKey(reqUserId, reqChildId, dateStr), '1');
           } catch {}
         }
       }
@@ -338,45 +426,65 @@ class StudyReminderManager {
     }
   }
 
+  _isPleadingModalOpen() {
+    return typeof document !== 'undefined' && Boolean(document.getElementById('rem-plead-bg'));
+  }
+
   evaluateNow(nowDate = new Date()) {
-    if (!this.prefs.enabled || this._modalOpen) return false;
+    if (!this.prefs.enabled || this._isPleadingModalOpen()) return false;
     const ctx = typeof this._contextProvider === 'function' ? this._contextProvider() : null;
     if (!ctx || !ctx.user) return false;
     // Never interrupt while playing a game, in admin panel, or when another modal is open
     if (ctx.view === 'play' || ctx.view === 'admin') return false;
-    const modalRoot = document.getElementById('modal-root');
+    const modalRoot = typeof document !== 'undefined' ? document.getElementById('modal-root') : null;
     if (modalRoot && modalRoot.firstElementChild) return false;
 
+    const uid = ctx.user?.id ?? this._userId;
     const child = ctx.child || null;
-    if (this.isStudiedToday(child?.id) || this.isSkippedToday()) return false;
+    const cid = child?.id ?? null;
+    const todayStr = getLocalDateStr(nowDate);
+    const nowHHMM = getLocalHHMM(nowDate);
 
-    const hh = nowDate.getHours();
-    const mm = nowDate.getMinutes();
-    if (hh > 22 || (hh === 22 && mm > 15)) return false;
+    if (this.isStudiedToday(cid, uid, nowDate) || this.isSkippedToday(cid, uid, nowDate)) return false;
 
-    // Respect snooze timer first
-    const snoozeUntil = Number(localStorage.getItem(LS_SNOOZE_UNTIL) || '0');
-    if (snoozeUntil > 0) {
-      if (nowDate.getTime() < snoozeUntil) return false;
-      // Snooze expired -> fire pleading reminder now!
-      try { localStorage.removeItem(LS_SNOOZE_UNTIL); } catch {}
-      const enabledSlots = (this.prefs.slots || []).filter((s) => s.on !== false).sort((a, b) => a.t.localeCompare(b.t));
-      const nowHHMM = getLocalHHMM(nowDate);
-      let dueIdx = 0;
-      enabledSlots.forEach((s, i) => {
-        if (s.t <= nowHHMM) dueIdx = i;
-      });
-      const slot = enabledSlots[dueIdx] || { t: nowHHMM };
-      this._triggerReminder(dueIdx, slot.t, ctx);
-      return true;
+    const enabledSlots = (this.prefs.slots || [])
+      .filter((s) => s && s.on !== false)
+      .sort((a, b) => a.t.localeCompare(b.t));
+
+    if (!enabledSlots.length) {
+      try { localStorage.removeItem(this._snoozeKey(uid, cid)); } catch {}
+      return false;
     }
 
-    const enabledSlots = (this.prefs.slots || []).filter((s) => s.on !== false).sort((a, b) => a.t.localeCompare(b.t));
-    if (!enabledSlots.length) return false;
-    const nowHHMM = getLocalHHMM(nowDate);
-    const todayStr = getLocalDateStr(nowDate);
+    // Validate & respect snooze timer first (same day, active slot, within max-age window)
+    const sn = this._readSnooze(uid, cid);
+    if (sn) {
+      const stale = nowDate.getTime() - sn.until > SNOOZE_MAX_STALE_MS;
+      const slotDisabled = Boolean(sn.slot && !enabledSlots.some((s) => s.t === sn.slot));
+      if (sn.date !== todayStr || stale || slotDisabled) {
+        try { localStorage.removeItem(this._snoozeKey(uid, cid)); } catch {}
+      } else if (nowDate.getTime() < sn.until) {
+        return false;
+      } else {
+        // Valid snooze expired -> mark due slots fired so closing modal won't immediately re-fire
+        try { localStorage.removeItem(this._snoozeKey(uid, cid)); } catch {}
+        let dueIdx = enabledSlots.findIndex((s) => s.t === sn.slot);
+        enabledSlots.forEach((s, i) => {
+          if (s.t <= nowHHMM) dueIdx = i;
+        });
+        if (dueIdx < 0) dueIdx = 0;
+        const slot = enabledSlots[dueIdx];
+        try {
+          for (let i = 0; i <= dueIdx; i++) {
+            localStorage.setItem(this._firedKey(enabledSlots[i].t, uid, cid, todayStr), '1');
+          }
+        } catch {}
+        this._triggerReminder(dueIdx, slot.t, ctx);
+        return true;
+      }
+    }
 
-    // Find the latest enabled slot <= nowHHMM
+    // Find the latest enabled slot <= nowHHMM (supports valid custom slots up to 23:59)
     let dueIdx = -1;
     for (let i = 0; i < enabledSlots.length; i++) {
       if (enabledSlots[i].t <= nowHHMM) dueIdx = i;
@@ -384,12 +492,12 @@ class StudyReminderManager {
     if (dueIdx < 0) return false;
 
     const dueSlot = enabledSlots[dueIdx];
-    const fKey = this._firedKey(dueSlot.t, todayStr);
+    const fKey = this._firedKey(dueSlot.t, uid, cid, todayStr);
     try {
       if (localStorage.getItem(fKey) === '1') return false;
-      // Mark this and any earlier missed slots as fired today so we never stack 3 popups in a row
+      // Mark this and any earlier missed slots as fired today so we never stack multiple popups
       for (let i = 0; i <= dueIdx; i++) {
-        localStorage.setItem(this._firedKey(enabledSlots[i].t, todayStr), '1');
+        localStorage.setItem(this._firedKey(enabledSlots[i].t, uid, cid, todayStr), '1');
       }
     } catch {}
 
@@ -428,23 +536,23 @@ class StudyReminderManager {
       levelIdx,
       slotTime,
       childName,
+      childId: ctx?.child?.id ?? this._childId,
+      userId: ctx?.user?.id ?? this._userId,
       streakDays,
       onStartStudy: ctx?.onStartStudy,
       showToast: ctx?.showToast || (() => {}),
     });
   }
 
-  showPleadingModal({ levelIdx = 1, slotTime = '20:00', childName = 'Bé', streakDays = 0, onStartStudy = null, showToast = () => {}, preview = false } = {}) {
+  showPleadingModal({ levelIdx = 1, slotTime = '20:00', childName = 'Bé', childId = this._childId, userId = this._userId, streakDays = 0, onStartStudy = null, showToast = () => {}, preview = false } = {}) {
     const modalRoot = document.getElementById('modal-root');
     if (!modalRoot) return;
     const copy = buildPleadingCopy(levelIdx, childName, streakDays);
     const snoozeMin = this.prefs.snooze_min || 15;
-    this._modalOpen = true;
 
     const close = () => {
-      this._modalOpen = false;
       sound.stopSpeech();
-      modalRoot.innerHTML = '';
+      modalRoot.querySelector('#rem-plead-bg')?.remove();
     };
 
     modalRoot.innerHTML = `
@@ -486,7 +594,6 @@ class StudyReminderManager {
       sound.unlockFromGesture();
       sound.speakScript(copy.speak, { force: true, gentle: true });
     };
-    // Try speaking gently (if gesture already unlocked, plays immediately; user can also tap 🔊)
     if (preview) {
       speakNow();
     } else {
@@ -509,13 +616,13 @@ class StudyReminderManager {
     });
     modalRoot.querySelector('#rem-snooze-btn')?.addEventListener('click', () => {
       sound.playTap();
-      if (!preview) this.snooze(snoozeMin);
+      if (!preview) this.snooze(snoozeMin, { userId, childId, slotTime });
       close();
       showToast(`💕 Cô Trang sẽ gọi bé lại sau ${snoozeMin} phút nha!`, 'info');
     });
     modalRoot.querySelector('#rem-skip-btn')?.addEventListener('click', () => {
       sound.playTap();
-      if (!preview) this.skipToday();
+      if (!preview) this.skipToday(childId, userId);
       close();
       showToast('🌙 Ngủ ngon nha bé yêu, ngày mai mình chơi tiếp nhé!', 'info');
     });
@@ -524,7 +631,7 @@ class StudyReminderManager {
 
 export const studyReminder = new StudyReminderManager();
 
-export async function openReminderSettingsModal({ child = null, showToast = () => {}, onStartStudy = null } = {}) {
+export async function openReminderSettingsModal({ child = null, userId = null, showToast = () => {}, onStartStudy = null } = {}) {
   const modalRoot = document.getElementById('modal-root');
   if (!modalRoot) return;
   const childName = child?.name || 'Bé';
@@ -536,14 +643,15 @@ export async function openReminderSettingsModal({ child = null, showToast = () =
   };
   let saving = false;
 
+  // Scoped close: ONLY remove the settings modal, never wiping an active preview pleading modal!
   const close = () => {
-    modalRoot.innerHTML = '';
+    modalRoot.querySelector('#rem-set-bg')?.remove();
   };
 
   const levelLabels = ['🌟 Nhắc nhẹ nhàng', '🥺 Năn nỉ dễ thương', '🌙 Năn nỉ tha thiết', '💕 Nhắc thêm', '🔔 Nhắc cuối'];
 
   const paint = () => {
-    const studied = studyReminder.isStudiedToday(child?.id);
+    const studied = studyReminder.isStudiedToday(child?.id, userId);
     const notifState =
       typeof Notification === 'undefined'
         ? 'unsupported'
@@ -607,7 +715,7 @@ export async function openReminderSettingsModal({ child = null, showToast = () =
                   .join('')}
               </select>
             </label>
-            <button type="button" class="btn btn-sun btn-sm" id="rem-preview-btn">🥺 Nghe thử Cô Trang năn nỉ</button>
+            <button type="button" class="btn btn-sun btn-sm" id="rem-preview-btn" ${saving ? 'disabled' : ''}>🥺 Nghe thử Cô Trang năn nỉ</button>
           </div>
 
           <div class="rem-device-box">
@@ -630,7 +738,7 @@ export async function openReminderSettingsModal({ child = null, showToast = () =
           </div>
 
           <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
-            <button type="button" class="btn btn-ghost btn-sm" id="rem-reset-default">↺ Mặc định 7h–8h–9h tối</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="rem-reset-default" ${saving ? 'disabled' : ''}>↺ Mặc định 7h–8h–9h tối</button>
             <button type="button" class="btn btn-success" id="rem-save-btn" ${saving ? 'disabled' : ''}>
               ${saving ? '⏳ Đang lưu...' : '💾 Lưu lịch nhắc học'}
             </button>
@@ -678,17 +786,21 @@ export async function openReminderSettingsModal({ child = null, showToast = () =
       draft.snooze_min = Number(e.target.value) || 15;
     });
     modalRoot.querySelector('#rem-reset-default')?.addEventListener('click', () => {
+      if (saving) return;
       sound.playTap();
       draft = { enabled: true, slots: DEFAULT_SLOTS.map((s) => ({ ...s })), snooze_min: 15 };
       paint();
     });
     modalRoot.querySelector('#rem-preview-btn')?.addEventListener('click', () => {
+      if (saving) return;
       sound.unlockFromGesture();
       sound.playTap();
       studyReminder.showPleadingModal({
         levelIdx: 1,
         slotTime: draft.slots[1]?.t || '20:00',
         childName,
+        childId: child?.id ?? null,
+        userId,
         streakDays: Number(child?.streak_days || 0),
         onStartStudy,
         showToast,
@@ -697,8 +809,12 @@ export async function openReminderSettingsModal({ child = null, showToast = () =
     });
     modalRoot.querySelector('#rem-ics-btn')?.addEventListener('click', () => {
       sound.playTap();
-      downloadReminderIcs(draft, childName);
-      showToast('📅 Đã tải file lịch nhắc 19h–20h–21h (.ics)! Mở file để thêm vào Lịch máy nhé!', 'success');
+      const ok = downloadReminderIcs(draft, childName);
+      if (!ok) {
+        showToast('⚠️ Vui lòng bật ít nhất 1 khung giờ nhắc trước khi tải lịch nhé!', 'info');
+        return;
+      }
+      showToast('📅 Đã tải file lịch nhắc (.ics)! Mở file để thêm vào Lịch máy nhé!', 'success');
     });
     modalRoot.querySelector('#rem-notif-perm-btn')?.addEventListener('click', async () => {
       sound.playTap();
@@ -710,9 +826,10 @@ export async function openReminderSettingsModal({ child = null, showToast = () =
           showToast('Bạn có thể tải file lịch (.ics) để máy tự nhắc nhé!', 'info');
         }
       } catch {}
-      paint();
+      if (modalRoot.querySelector('#rem-set-bg')) paint();
     });
     modalRoot.querySelector('#rem-save-btn')?.addEventListener('click', async () => {
+      if (saving) return;
       sound.playTap();
       saving = true;
       paint();
@@ -731,7 +848,7 @@ export async function openReminderSettingsModal({ child = null, showToast = () =
   };
 
   paint();
-  await studyReminder.syncFromServer(child?.id);
+  await studyReminder.syncFromServer(child?.id, userId);
   draft = {
     enabled: studyReminder.prefs.enabled !== false,
     slots: (studyReminder.prefs.slots || DEFAULT_SLOTS).map((s) => ({ t: s.t, on: s.on !== false })),

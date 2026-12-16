@@ -119,11 +119,15 @@ self.addEventListener('message', (event) => {
         const keys = await caches.keys();
         await Promise.all(
           keys
-            .filter((k) => k.startsWith('vuihoccungcon-static') || k.startsWith('cotrang-static'))
+            .filter(
+              (k) =>
+                (k.startsWith('vuihoccungcon-static') || k.startsWith('cotrang-static')) &&
+                k !== STATIC_CACHE
+            )
             .map((k) => caches.delete(k))
         );
         if (event.source && typeof event.source.postMessage === 'function') {
-          event.source.postMessage({ type: 'PURGED' });
+          event.source.postMessage({ type: 'PURGED', kept: STATIC_CACHE });
         }
       })()
     );

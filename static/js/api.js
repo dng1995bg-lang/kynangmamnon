@@ -88,11 +88,13 @@ export const api = {
   adminPublishRelease: (payload) => request('/api/admin/releases', { method: 'POST', body: payload }),
 
   // v11.3: Smart Evening Study Reminders (19h, 20h, 21h)
-  getReminders: ({ date = '', tzOffset = -420, childId = null } = {}) => {
+  getReminders: ({ date = '', tzOffset = -420, childId = null, startUtc = '', endUtc = '' } = {}) => {
     const q = new URLSearchParams();
     if (date) q.set('date', date);
     q.set('tz_offset', String(tzOffset));
     if (childId) q.set('child_id', String(childId));
+    if (startUtc) q.set('start_utc', startUtc);
+    if (endUtc) q.set('end_utc', endUtc);
     return request(`/api/reminders?${q.toString()}`, { method: 'GET', cache: 'no-store' });
   },
   saveReminders: (prefs) => request('/api/reminders', { method: 'PUT', body: prefs }),

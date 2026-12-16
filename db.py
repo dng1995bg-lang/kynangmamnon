@@ -4476,11 +4476,18 @@ class Database:
     # ==================== v11.3: Versioned App Releases & 1-Click Update ====================
 
     @staticmethod
-    def _version_tuple(version: str) -> Tuple[int, int, int]:
-        m = re.fullmatch(r"v(\d+)\.(\d+)(?:\.(\d+))?", str(version or "").strip())
+    def _parse_and_normalize_version(version: str) -> Tuple[Optional[str], Optional[Tuple[int, int, int]]]:
+        m = re.fullmatch(r"v([0-9]{1,6})\.([0-9]{1,6})(?:\.([0-9]{1,6}))?", str(version or "").strip(), re.ASCII)
         if not m:
-            return (0, 0, 0)
-        return (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0))
+            return None, None
+        maj, mn, patch = int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)
+        canon = f"v{maj}.{mn}" if patch == 0 else f"v{maj}.{mn}.{patch}"
+        return canon, (maj, mn, patch)
+
+    @staticmethod
+    def _version_tuple(version: str) -> Tuple[int, int, int]:
+        _, tup = Database._parse_and_normalize_version(version)
+        return tup if tup is not None else (0, 0, 0)
 
     def _seed_app_releases(self) -> None:
         now = utc_now_iso()
@@ -4642,8 +4649,10 @@ class Database:
             raw_ver = self.suggest_next_release_version()["next_version"]
         if not raw_ver.startswith("v"):
             raw_ver = f"v{raw_ver}"
-        if not re.fullmatch(r"v\d+\.\d+(?:\.\d+)?", raw_ver):
-            return None, "Số phiên bản phải có dạng v11.4 hoặc v11.4.1.", 400
+        canon_ver, ver_tup = self._parse_and_normalize_version(raw_ver)
+        if not canon_ver or ver_tup is None:
+            return None, "Số phiên bản phải có dạng v11.4 hoặc v11.4.1 (mỗi phần tối đa 6 chữ số).", 400
+        raw_ver = canon_ver
 
         title = str(payload.get("title") or "").strip()[:140]
         if len(title) < 3:
@@ -4683,8 +4692,8 @@ class Database:
         conn = self.connect(immediate=True)
         try:
             conn.execute("BEGIN IMMEDIATE")
-            dup = conn.execute("SELECT 1 FROM app_releases WHERE version = ?", (raw_ver,)).fetchone()
-            if dup:
+            existing_rows = conn.execute("SELECT version FROM app_releases").fetchall()
+            if any(self._version_tuple(r["version"]) == ver_tup or r["version"] == raw_ver for r in existing_rows):
                 conn.execute("ROLLBACK")
                 return None, f"Phiên bản {raw_ver} đã tồn tại. Hãy dùng số mới hơn nhé!", 409
             conn.execute(
@@ -4706,12 +4715,21 @@ class Database:
                 "INSERT OR IGNORE INTO release_reads (version, user_id, read_at) VALUES (?, ?, ?)",
                 (raw_ver, admin_id, now),
             )
+            created = {
+                "version": raw_ver,
+                "released_at": released_at,
+                "title": title,
+                "notes": notes,
+                "new_games": new_games,
+                "total_games": total_games,
+                "created_at": now,
+                "is_read": True,
+            }
             conn.execute("COMMIT")
-            res = self.list_app_releases(user_id=admin_id)
-            created = next((r for r in res["releases"] if r["version"] == raw_ver), None)
             return created, None, 201
         except Exception:
-            conn.execute("ROLLBACK")
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
             raise
         finally:
             conn.close()
@@ -4755,25 +4773,47 @@ class Database:
         local_date: Optional[str] = None,
         tz_offset_min: int = -420,
         child_id: Optional[int] = None,
-    ) -> Dict[str, Any]:
-        # Validate client local_date & timezone offset (JS getTimezoneOffset: -420 for UTC+7)
+        start_utc: Optional[str] = None,
+        end_utc: Optional[str] = None,
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
         try:
             tz_off = max(-840, min(840, int(tz_offset_min)))
         except Exception:
             tz_off = -420
-        if not local_date or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(local_date)):
-            local_dt = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=tz_off)
-            local_date = local_dt.strftime("%Y-%m-%d")
 
-        # Exact UTC bounds for the user's local calendar day [00:00:00, +24h)
-        try:
-            day_start_local = datetime.datetime.strptime(local_date, "%Y-%m-%d").replace(tzinfo=datetime.timezone.utc)
-        except ValueError:
+        if local_date is not None and str(local_date).strip() != "":
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(local_date).strip(), re.ASCII):
+                return None, "Định dạng ngày phải là YYYY-MM-DD."
+            try:
+                parsed_day = datetime.datetime.strptime(str(local_date).strip(), "%Y-%m-%d").replace(tzinfo=datetime.timezone.utc)
+            except ValueError:
+                return None, "Ngày không hợp lệ."
+            if not (2000 <= parsed_day.year <= 2100):
+                return None, "Năm phải nằm trong khoảng 2000–2100."
+            local_date = str(local_date).strip()
+        else:
             local_dt = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=tz_off)
             local_date = local_dt.strftime("%Y-%m-%d")
-            day_start_local = datetime.datetime.strptime(local_date, "%Y-%m-%d").replace(tzinfo=datetime.timezone.utc)
-        start_utc = (day_start_local + datetime.timedelta(minutes=tz_off)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
-        end_utc = (day_start_local + datetime.timedelta(days=1, minutes=tz_off)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+            parsed_day = datetime.datetime.strptime(local_date, "%Y-%m-%d").replace(tzinfo=datetime.timezone.utc)
+
+        # Prefer exact client-computed local-midnight UTC instants (DST-safe for 23h/25h days)
+        iso_start = None
+        iso_end = None
+        if start_utc and end_utc:
+            try:
+                dt_s = datetime.datetime.fromisoformat(str(start_utc).replace("Z", "+00:00")).astimezone(datetime.timezone.utc)
+                dt_e = datetime.datetime.fromisoformat(str(end_utc).replace("Z", "+00:00")).astimezone(datetime.timezone.utc)
+                span_sec = (dt_e - dt_s).total_seconds()
+                if 20 * 3600 <= span_sec <= 28 * 3600:
+                    iso_start = dt_s.strftime("%Y-%m-%dT%H:%M:%S+00:00")
+                    iso_end = dt_e.strftime("%Y-%m-%dT%H:%M:%S+00:00")
+            except Exception:
+                iso_start = None
+                iso_end = None
+
+        if not iso_start or not iso_end:
+            iso_start = (parsed_day + datetime.timedelta(minutes=tz_off)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+            iso_end = (parsed_day + datetime.timedelta(days=1, minutes=tz_off)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
 
         conn = self.connect()
         try:
@@ -4805,14 +4845,14 @@ class Database:
                     """SELECT COUNT(*) AS cnt FROM play_history ph
                        JOIN children c ON c.id = ph.child_id
                        WHERE c.user_id = ? AND c.id = ? AND ph.played_at >= ? AND ph.played_at < ?""",
-                    (user_id, child_id, start_utc, end_utc),
+                    (user_id, child_id, iso_start, iso_end),
                 ).fetchone()
             else:
                 c_row = conn.execute(
                     """SELECT COUNT(*) AS cnt FROM play_history ph
                        JOIN children c ON c.id = ph.child_id
                        WHERE c.user_id = ? AND ph.played_at >= ? AND ph.played_at < ?""",
-                    (user_id, start_utc, end_utc),
+                    (user_id, iso_start, iso_end),
                 ).fetchone()
             today_plays = int(c_row["cnt"]) if c_row else 0
             return {
@@ -4820,7 +4860,7 @@ class Database:
                 "studied_today": today_plays > 0,
                 "today_plays": today_plays,
                 "local_date": local_date,
-            }
+            }, None
         finally:
             conn.close()
 

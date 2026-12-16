@@ -170,23 +170,32 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
 
     # ---------- Helpers ----------
 
+    def _is_trusted_proxy_peer(self) -> bool:
+        peer = self.client_address[0] if self.client_address else "local"
+        if peer in ("127.0.0.1", "::1"):
+            return True
+        if os.environ.get("TRUST_PROXY") == "1":
+            try:
+                ip = ipaddress.ip_address(peer)
+                return ip.is_private or ip.is_loopback
+            except ValueError:
+                return False
+        return False
+
     def _is_https(self) -> bool:
-        cf_visitor = self.headers.get("CF-Visitor", "")
+        if os.environ.get("COOKIE_SECURE", "0") == "1":
+            return True
+        if not self._is_trusted_proxy_peer():
+            return False
+        cf_visitor = (self.headers.get("CF-Visitor") or "").lower()
         return (
             self.headers.get("X-Forwarded-Proto", "").lower() == "https"
             or '"scheme":"https"' in cf_visitor
-            or os.environ.get("COOKIE_SECURE", "0") == "1"
         )
 
     def _client_ip(self) -> str:
         peer = self.client_address[0] if self.client_address else "local"
-        trust_proxy = peer in ("127.0.0.1", "::1")
-        if not trust_proxy and os.environ.get("TRUST_PROXY") == "1":
-            try:
-                trust_proxy = ipaddress.ip_address(peer).is_private or ipaddress.ip_address(peer).is_loopback
-            except ValueError:
-                trust_proxy = False
-        if trust_proxy:
+        if self._is_trusted_proxy_peer():
             cf_ip = (self.headers.get("CF-Connecting-IP") or "").strip()
             if cf_ip:
                 return cf_ip[:64]
@@ -199,15 +208,24 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if not origin:
             return True
-        allowed_hosts = {
-            h.strip().lower()
-            for h in (self.headers.get("Host"), self.headers.get("X-Forwarded-Host"))
-            if h and h.strip()
-        }
+        trust_fwd = self._is_trusted_proxy_peer()
+        allowed_hosts = set()
+        host_hdr = (self.headers.get("Host") or "").strip().lower()
+        if host_hdr:
+            allowed_hosts.add(host_hdr)
+        if trust_fwd:
+            xfh = (self.headers.get("X-Forwarded-Host") or "").split(",")[0].strip().lower()
+            if xfh:
+                allowed_hosts.add(xfh)
         if not allowed_hosts:
             return True
+        expected_scheme = "https" if self._is_https() else "http"
         try:
             parsed = urllib.parse.urlsplit(origin)
+            if parsed.scheme.lower() not in ("http", "https"):
+                return False
+            if parsed.scheme.lower() != expected_scheme:
+                return False
             return parsed.netloc.lower() in allowed_hosts
         except Exception:
             return False
@@ -487,14 +505,32 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 return
             qs = urllib.parse.parse_qs(parsed.query)
             local_date = (qs.get("date") or [None])[0]
+            start_utc = (qs.get("start_utc") or [None])[0]
+            end_utc = (qs.get("end_utc") or [None])[0]
             tz_raw = (qs.get("tz_offset") or ["-420"])[0]
             cid_raw = (qs.get("child_id") or [None])[0]
-            cid = _valid_id(cid_raw) if cid_raw else None
+            cid = None
+            if cid_raw is not None and str(cid_raw).strip() != "":
+                cid = _valid_id(cid_raw)
+                if cid is None:
+                    self._send_json({"error": "Mã hồ sơ bé không hợp lệ."}, status=400)
+                    return
             try:
                 tz_off = int(tz_raw)
             except Exception:
                 tz_off = -420
-            self._send_json(self.server.db.get_study_reminders(user["id"], local_date=local_date, tz_offset_min=tz_off, child_id=cid))
+            res_rem, rem_err = self.server.db.get_study_reminders(
+                user["id"],
+                local_date=local_date,
+                tz_offset_min=tz_off,
+                child_id=cid,
+                start_utc=start_utc,
+                end_utc=end_utc,
+            )
+            if rem_err or res_rem is None:
+                self._send_json({"error": rem_err or "Ngày tra cứu không hợp lệ."}, status=400)
+                return
+            self._send_json(res_rem)
             return
 
         if path == "/api/site-config":
@@ -562,45 +598,6 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json({"error": "Chỉ Quản trị viên mới có quyền xuất bản sao lưu."}, status=403)
                 return
             self._send_json(self.server.db.export_site_config())
-            return
-
-        if path == "/api/app/releases/read":
-            if not self._check_same_origin():
-                self._send_json({"error": "Origin không hợp lệ."}, status=403)
-                return
-            user = self._current_user()
-            if not user:
-                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
-                return
-            body, err = self._read_json()
-            if err:
-                self._send_json({"error": err[1]}, status=err[0])
-                return
-            ver = str((body or {}).get("version") or "").strip() or None
-            self.server.db.mark_release_read(user["id"], ver)
-            self._send_json(self.server.db.list_events_for_user(user["id"]))
-            return
-
-        if path == "/api/admin/releases":
-            if not self._check_same_origin():
-                self._send_json({"error": "Origin không hợp lệ."}, status=403)
-                return
-            user = self._current_user()
-            if not user:
-                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
-                return
-            if user.get("role") != "admin":
-                self._send_json({"error": "Chỉ Quản trị viên mới có quyền phát hành phiên bản mới."}, status=403)
-                return
-            body, err = self._read_json()
-            if err:
-                self._send_json({"error": err[1]}, status=err[0])
-                return
-            created, rerr, st_code = self.server.db.admin_publish_release(user["id"], body)
-            if rerr or not created:
-                self._send_json({"error": rerr or "Không phát hành được phiên bản mới."}, status=st_code)
-                return
-            self._send_json({"release": created, **self.server.db.list_app_releases(user_id=user["id"])}, status=201)
             return
 
         if path == "/api/admin/events":

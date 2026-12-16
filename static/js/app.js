@@ -207,6 +207,7 @@ async function performLogout() {
   if (sound.bgmEnabled) sound.setBgm(false);
   else sound.stopBgm();
   studyReminder.stopScheduler();
+  studyReminder.resetForAccount(null, null);
   stopRunner();
   screenTime.setKidLock(false);
   if (state.eventsPollTimer) {
@@ -303,6 +304,7 @@ async function loadChildDashboard(childId) {
 async function selectChild(childId, targetView = 'hub') {
   state.activeChildId = childId;
   localStorage.setItem(ACTIVE_CHILD_KEY, String(childId));
+  studyReminder.syncFromServer(childId, state.user?.id);
   const data = await loadChildDashboard(childId);
   if (!data || state.activeChildId !== childId) return;
   navigate(targetView);
@@ -682,9 +684,9 @@ function renderTopbar() {
                 <strong style="font-size:0.9rem;">🔔 Thông Báo &amp; Phiên Bản Mới</strong>
                 ${unread > 0 ? `<button type="button" class="btn btn-ghost btn-sm" id="bell-read-all" style="font-size:0.74rem;padding:4px 8px;">✓ Đọc hết</button>` : ''}
               </div>
-              <div class="bell-update-bar ${updSnap.hasUpdate ? 'has-new' : ''}">
+              <div class="bell-update-bar ${updSnap.hasUpdate ? 'has-new' : ''}" id="bell-update-bar">
                 <div style="min-width:0;">
-                  <strong style="font-size:0.8rem;color:${updSnap.hasUpdate ? '#BE123C' : '#065F46'};">
+                  <strong id="bell-update-label" style="font-size:0.8rem;color:${updSnap.hasUpdate ? '#BE123C' : '#065F46'};">
                     ${updSnap.hasUpdate ? `🚀 Có bản mới ${escapeHtml(updSnap.latestVersion)}!` : `✅ Bản ${escapeHtml(updSnap.latestVersion)} (${updSnap.totalGames} trò)`}
                   </strong>
                 </div>
@@ -700,7 +702,7 @@ function renderTopbar() {
                     </button>`
                   : ''
               }
-              <div>
+              <div id="bell-releases-list">
                 ${recentRels
                   .map(
                     (rel) => `
@@ -717,6 +719,8 @@ function renderTopbar() {
                     </button>`
                   )
                   .join('')}
+              </div>
+              <div>
                 ${
                   recentEvs.length === 0 && recentRels.length === 0
                     ? `<div style="padding:18px;text-align:center;font-size:0.84rem;color:var(--ink-500);font-weight:700;">Chưa có thông báo mới nào.</div>`
@@ -957,6 +961,7 @@ function bindTopbarEvents(root) {
     if (pop) pop.style.display = 'none';
     openReminderSettingsModal({
       child: getActiveChild(),
+      userId: state.user?.id ?? null,
       showToast,
       onStartStudy: () => navigate(getActiveChild() ? 'hub' : 'profiles'),
     });
@@ -2465,7 +2470,7 @@ function renderPlayView(root) {
         issuer_name: signerLabel,
         cert_theme: topic.certTheme,
       });
-      studyReminder.markStudiedToday(child.id);
+      studyReminder.markStudiedToday(child.id, state.user?.id);
       if (state.view !== 'play' || state.runner !== runner || state.activeChildId !== child.id) {
         return;
       }
@@ -2718,6 +2723,7 @@ function getDashboardCallbacks() {
     setActiveChildId: (id) => {
       state.activeChildId = id;
       localStorage.setItem(ACTIVE_CHILD_KEY, String(id));
+      studyReminder.syncFromServer(id, state.user?.id);
     },
     reloadDashboard: async () => {
       const c = getActiveChild();
@@ -2731,7 +2737,10 @@ function getDashboardCallbacks() {
       if (active) {
         state.activeChildId = active.id;
         localStorage.setItem(ACTIVE_CHILD_KEY, String(active.id));
+        studyReminder.syncFromServer(active.id, state.user?.id);
         await loadChildDashboard(active.id);
+      } else {
+        studyReminder.syncFromServer(null, state.user?.id);
       }
       if (stayOnDashboard) state.view = 'dashboard';
       renderApp();
@@ -3482,7 +3491,7 @@ let _globalSubscriptionsBound = false;
 
 function startReminderWatcher() {
   const child = getActiveChild();
-  studyReminder.syncFromServer(child?.id);
+  studyReminder.syncFromServer(child?.id, state.user?.id);
   studyReminder.startScheduler(() => ({
     user: state.user,
     view: state.view,
@@ -3555,6 +3564,17 @@ async function boot() {
     });
     appUpdater.startAutoCheck();
     appUpdater.subscribe((snap) => {
+      // Reconcile cached event releases with fresh updater releases
+      if (Array.isArray(snap.releases) && snap.releases.length > 0 && state.eventsData) {
+        const readMap = new Map(
+          (state.eventsData.releases || []).map((r) => [r.version, r.is_read])
+        );
+        state.eventsData.releases = snap.releases.map((r) => ({
+          ...r,
+          is_read: readMap.has(r.version) ? readMap.get(r.version) : r.is_read,
+        }));
+      }
+
       const btn = document.getElementById('topbar-update-btn');
       if (btn) {
         btn.classList.toggle('has-update', snap.hasUpdate);
@@ -3563,6 +3583,91 @@ async function boot() {
       const heroUpd = document.getElementById('hero-open-update-btn');
       if (heroUpd) {
         heroUpd.textContent = snap.hasUpdate ? `🚀 Cập nhật ${snap.latestVersion}` : `🔄 Cập nhật ${snap.latestVersion}`;
+      }
+      const settingsUpd = document.getElementById('open-update-center-btn');
+      if (settingsUpd) {
+        settingsUpd.classList.toggle('is-on', snap.hasUpdate);
+        settingsUpd.innerHTML = `<span>🔄</span>${snap.hasUpdate ? `Cập nhật mới (${escapeHtml(snap.latestVersion)})` : `Cập nhật (${escapeHtml(snap.installedVersion)})`}`;
+      }
+      const bellBar = document.getElementById('bell-update-bar');
+      if (bellBar) {
+        bellBar.classList.toggle('has-new', snap.hasUpdate);
+        const bellLbl = document.getElementById('bell-update-label');
+        if (bellLbl) {
+          bellLbl.style.color = snap.hasUpdate ? '#BE123C' : '#065F46';
+          bellLbl.textContent = snap.hasUpdate
+            ? `🚀 Có bản mới ${snap.latestVersion}!`
+            : `✅ Bản ${snap.latestVersion} (${snap.totalGames} trò)`;
+        }
+        const bellBtn = document.getElementById('bell-update-now-btn');
+        if (bellBtn) {
+          bellBtn.classList.toggle('btn-coral', snap.hasUpdate);
+          bellBtn.classList.toggle('btn-primary', !snap.hasUpdate);
+        }
+      }
+      const bellRelList = document.getElementById('bell-releases-list');
+      if (bellRelList && Array.isArray(snap.releases) && snap.releases.length > 0) {
+        const recent = (state.eventsData?.releases || snap.releases).slice(0, 2);
+        bellRelList.innerHTML = recent
+          .map(
+            (rel) => `
+              <button type="button" class="bell-popover-item ${rel.is_read === false ? 'unread' : ''}" data-bell-open-update="1">
+                <span style="font-size:1.25rem;flex-shrink:0;">🚀</span>
+                <div style="flex:1;min-width:0;">
+                  <div style="font-weight:800;font-size:0.84rem;color:var(--ink-900);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                    <span class="bell-ver-pill">${escapeHtml(rel.version)}</span> ${escapeHtml(rel.title)}
+                  </div>
+                  <div style="font-size:0.74rem;color:var(--ink-500);font-weight:700;">
+                    📅 ${formatDateVN(rel.released_at)} • 🎮 ${Number(rel.total_games || 260)} trò ${rel.is_read === false ? '• 🔵 Mới' : ''}
+                  </div>
+                </div>
+              </button>`
+          )
+          .join('');
+        bellRelList.querySelectorAll('[data-bell-open-update]').forEach((b) => {
+          b.addEventListener('click', () => {
+            sound.playTap();
+            state.bellOpen = false;
+            const pop = document.getElementById('bell-popover');
+            if (pop) pop.style.display = 'none';
+            openUpdateCenterModal({
+              showToast,
+              isLoggedIn: Boolean(state.user),
+              onAfterRead: (evData) => {
+                if (evData) state.eventsData = evData;
+                const badge = document.getElementById('bell-unread-badge');
+                const unread = state.eventsData?.unread_count || 0;
+                if (badge) {
+                  badge.textContent = unread > 9 ? '9+' : unread > 0 ? String(unread) : '';
+                  badge.style.display = unread > 0 ? 'grid' : 'none';
+                }
+              },
+            });
+          });
+        });
+      }
+      // Keep global update strip synchronized when a new version is discovered live
+      const existingStrip = document.getElementById('global-update-strip');
+      if (state.user && snap.hasUpdate) {
+        const stripHtml = `<span>🚀 <strong>Có bản mới ${escapeHtml(snap.latestVersion)}</strong> — ${escapeHtml(snap.latestRelease?.title || 'Có trò chơi & tính năng mới cho bé!')}</span><button type="button" class="btn btn-coral btn-sm" id="strip-apply-update-btn">🔄 Cập nhật ngay</button>`;
+        if (existingStrip) {
+          existingStrip.innerHTML = stripHtml;
+        } else {
+          const topbar = document.querySelector('header.topbar');
+          if (topbar) {
+            const div = document.createElement('div');
+            div.className = 'update-avail-strip hide-in-kid-lock';
+            div.id = 'global-update-strip';
+            div.innerHTML = stripHtml;
+            topbar.insertAdjacentElement('afterend', div);
+          }
+        }
+        document.getElementById('strip-apply-update-btn')?.addEventListener('click', () => {
+          sound.playTap();
+          appUpdater.applyUpdate({ showToast, force: true, markLoggedInRead: Boolean(state.user) });
+        });
+      } else if (existingStrip && !snap.hasUpdate) {
+        existingStrip.remove();
       }
     });
   }

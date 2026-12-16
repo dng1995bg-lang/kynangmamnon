@@ -15,9 +15,10 @@ import { siteConfig, siteMedia } from './media.js';
 export const CLIENT_BUILD_VERSION = 'v11.3';
 const STORAGE_INSTALLED_VER = 'vtbn_app_version';
 const SESSION_RELOAD_TS = 'vtbn_upd_reload_ts';
+const SESSION_PENDING_VER = 'vtbn_upd_pending_ver';
 
 export function parseVersionTuple(ver) {
-  const m = String(ver || '').trim().match(/^v?(\d+)\.(\d+)(?:\.(\d+))?/);
+  const m = String(ver || '').trim().match(/^v?([0-9]{1,6})\.([0-9]{1,6})(?:\.([0-9]{1,6}))?$/);
   if (!m) return [0, 0, 0];
   return [Number(m[1]), Number(m[2]), Number(m[3] || 0)];
 }
@@ -33,11 +34,26 @@ export function compareVersions(a, b) {
 
 class AppUpdater {
   constructor() {
-    this.installedVersion = localStorage.getItem(STORAGE_INSTALLED_VER) || CLIENT_BUILD_VERSION;
-    if (compareVersions(CLIENT_BUILD_VERSION, this.installedVersion) > 0) {
-      this.installedVersion = CLIENT_BUILD_VERSION;
+    // Promote a pending version ONLY after the guarded reload actually completed
+    try {
+      const pending = sessionStorage.getItem(SESSION_PENDING_VER);
+      if (pending) {
+        sessionStorage.removeItem(SESSION_PENDING_VER);
+        if (parseVersionTuple(pending).some((n) => n > 0)) {
+          localStorage.setItem(STORAGE_INSTALLED_VER, pending);
+        }
+      }
+    } catch {}
+
+    let stored = CLIENT_BUILD_VERSION;
+    try {
+      stored = localStorage.getItem(STORAGE_INSTALLED_VER) || CLIENT_BUILD_VERSION;
+    } catch {}
+    if (compareVersions(CLIENT_BUILD_VERSION, stored) >= 0) {
+      stored = CLIENT_BUILD_VERSION;
       try { localStorage.setItem(STORAGE_INSTALLED_VER, CLIENT_BUILD_VERSION); } catch {}
     }
+    this.installedVersion = stored;
     this.latestVersion = this.installedVersion;
     this.totalGames = 260;
     this.releases = [];
@@ -45,6 +61,7 @@ class AppUpdater {
     this.hasUpdate = false;
     this.checking = false;
     this.updating = false;
+    this._inFlightCheck = null;
     this._listeners = new Set();
     this._pollTimer = null;
     this._visBound = false;
@@ -90,37 +107,88 @@ class AppUpdater {
   }
 
   async checkForUpdate({ silent = false } = {}) {
-    if (this.checking) return this.getSnapshot();
+    if (this._inFlightCheck) {
+      try {
+        return await this._inFlightCheck;
+      } catch (err) {
+        if (!silent) throw err;
+        return { ...this.getSnapshot(), ok: false };
+      }
+    }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      return this.getSnapshot();
+      return { ...this.getSnapshot(), ok: false };
     }
     this.checking = true;
     this._emit();
-    try {
-      const data = await api.getAppReleases();
-      this.releases = Array.isArray(data.releases) ? data.releases : [];
-      this.latestRelease = data.latest_release || this.releases[0] || null;
-      this.latestVersion = data.current || this.latestRelease?.version || this.installedVersion;
-      this.totalGames = Number(data.total_games || this.latestRelease?.total_games || 260);
-      this.hasUpdate = compareVersions(this.latestVersion, this.installedVersion) > 0;
+    const run = (async () => {
+      let ok = false;
+      try {
+        const data = await api.getAppReleases();
+        this.releases = Array.isArray(data.releases) ? data.releases : [];
+        this.latestRelease = data.latest_release || this.releases[0] || null;
+        this.latestVersion = data.current || this.latestRelease?.version || this.installedVersion;
+        this.totalGames = Number(data.total_games || this.latestRelease?.total_games || 260);
+        this.hasUpdate = compareVersions(this.latestVersion, this.installedVersion) > 0;
+        ok = true;
 
-      // Also ask SW to check for a new script revision in background
-      if ('serviceWorker' in navigator) {
-        try {
-          const reg = await navigator.serviceWorker.getRegistration();
-          if (reg) {
-            await reg.update().catch(() => {});
-            if (reg.waiting) this.hasUpdate = true;
-          }
-        } catch {}
+        // Also ask SW to check for a new script revision in background
+        if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+          try {
+            const reg = await navigator.serviceWorker.getRegistration();
+            if (reg) {
+              await reg.update().catch(() => {});
+              if (reg.waiting) this.hasUpdate = true;
+            }
+          } catch {}
+        }
+      } catch {
+        if (!silent) throw new Error('Không kết nối được máy chủ để kiểm tra bản cập nhật.');
+      } finally {
+        this.checking = false;
+        this._inFlightCheck = null;
+        this._emit();
       }
-    } catch {
-      if (!silent) throw new Error('Không kết nối được máy chủ để kiểm tra bản cập nhật.');
-    } finally {
-      this.checking = false;
-      this._emit();
+      return { ...this.getSnapshot(), ok };
+    })();
+    this._inFlightCheck = run;
+    return run;
+  }
+
+  async _activateWaitingWorker(reg) {
+    if (!reg) return false;
+    await reg.update().catch(() => {});
+    if (!reg.waiting && reg.installing) {
+      await new Promise((resolve) => {
+        const inst = reg.installing;
+        const t = setTimeout(resolve, 1800);
+        if (!inst) { clearTimeout(t); resolve(); return; }
+        inst.addEventListener('statechange', () => {
+          if (inst.state === 'installed' || inst.state === 'redundant') {
+            clearTimeout(t);
+            resolve();
+          }
+        });
+      });
     }
-    return this.getSnapshot();
+    if (!reg.waiting) return false;
+    return await new Promise((resolve) => {
+      let done = false;
+      const finish = (activated) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        navigator.serviceWorker.removeEventListener('controllerchange', onCtrl);
+        resolve(activated);
+      };
+      const onCtrl = () => finish(true);
+      const timer = setTimeout(() => finish(true), 2200);
+      navigator.serviceWorker.addEventListener('controllerchange', onCtrl);
+      try {
+        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      } catch {
+        finish(false);
+      }
+    });
   }
 
   async applyUpdate({ showToast = () => {}, force = false, markLoggedInRead = false } = {}) {
@@ -131,14 +199,20 @@ class AppUpdater {
     }
 
     // Anti-infinite-reload loop guard (30 seconds window)
-    const lastReloadAt = Number(sessionStorage.getItem(SESSION_RELOAD_TS) || '0');
+    let lastReloadAt = 0;
+    try { lastReloadAt = Number(sessionStorage.getItem(SESSION_RELOAD_TS) || '0'); } catch {}
     const recentlyReloaded = Date.now() - lastReloadAt < 30000;
 
     this.updating = true;
     this._emit();
+    let willReload = false;
     try {
       showToast('🔄 Đang kiểm tra & tải ứng dụng, trò chơi mới cho bé...', 'info');
-      await this.checkForUpdate({ silent: true });
+      const checkRes = await this.checkForUpdate({ silent: true });
+      if (!checkRes.ok) {
+        showToast('⚠️ Chưa kết nối được máy chủ để kiểm tra bản mới. Hãy thử lại nhé!', 'info');
+        return false;
+      }
 
       const hadNewVersion = this.hasUpdate;
 
@@ -150,21 +224,20 @@ class AppUpdater {
       // Always refresh live siteConfig & siteMedia immediately
       await Promise.all([siteConfig.load().catch(() => {}), siteMedia.load().catch(() => {})]);
 
-      // Purge stale static caches via SW (never touches TTS MP3 cache!)
-      let swReloadPending = false;
-      if ('serviceWorker' in navigator) {
+      // Activate waiting SW (awaiting controllerchange) and purge ONLY obsolete static caches via SW
+      let swActivated = false;
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         try {
           const reg = await navigator.serviceWorker.getRegistration();
           if (reg) {
-            await reg.update().catch(() => {});
-            if (reg.waiting) {
-              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-              swReloadPending = true;
-            }
-            const targetSw = reg.active || reg.waiting || navigator.serviceWorker.controller;
+            swActivated = await this._activateWaitingWorker(reg);
+            const targetSw = navigator.serviceWorker.controller || reg.active;
             if (targetSw) {
               await new Promise((resolve) => {
-                const timer = setTimeout(resolve, 1800);
+                const timer = setTimeout(() => {
+                  navigator.serviceWorker.removeEventListener('message', onMsg);
+                  resolve();
+                }, 1800);
                 const onMsg = (ev) => {
                   if (ev.data && ev.data.type === 'PURGED') {
                     clearTimeout(timer);
@@ -180,36 +253,28 @@ class AppUpdater {
         } catch {}
       }
 
-      // Direct fallback cache purge on window.caches (keeping TTS cache intact!)
-      if (typeof caches !== 'undefined') {
-        try {
-          const keys = await caches.keys();
-          await Promise.all(
-            keys
-              .filter((k) => k.startsWith('vuihoccungcon-static') || k.startsWith('cotrang-static'))
-              .map((k) => caches.delete(k))
-          );
-        } catch {}
-      }
-
-      this.installedVersion = this.latestVersion;
-      this.hasUpdate = false;
-      try { localStorage.setItem(STORAGE_INSTALLED_VER, this.latestVersion); } catch {}
-      this._emit();
-
-      if (!hadNewVersion && !swReloadPending && !force) {
+      const needReload = hadNewVersion || swActivated || force;
+      if (!needReload) {
         sound.playCorrect();
-        showToast(`✨ Bé đang dùng bản mới nhất ${this.latestVersion} (${this.totalGames} trò chơi)!`, 'success');
+        showToast(`✨ Bé đang dùng bản mới nhất ${this.installedVersion} (${this.totalGames} trò chơi)!`, 'success');
         return false;
       }
 
-      if (recentlyReloaded && !hadNewVersion && !swReloadPending) {
+      // Enforce reload cooldown BEFORE scheduling any reload (never bypass!)
+      if (recentlyReloaded) {
         sound.playCorrect();
-        showToast(`✨ Đã đồng bộ bản mới nhất ${this.latestVersion} (${this.totalGames} trò chơi)!`, 'success');
+        showToast(`⏳ Vừa tải lại cách đây vài giây — đã đồng bộ dữ liệu bản ${this.latestVersion}!`, 'info');
         return false;
       }
 
-      sessionStorage.setItem(SESSION_RELOAD_TS, String(Date.now()));
+      // Lock stays held until navigation completes; version only promotes AFTER reload finishes
+      willReload = true;
+      try {
+        sessionStorage.setItem(SESSION_RELOAD_TS, String(Date.now()));
+        if (this.latestVersion) {
+          sessionStorage.setItem(SESSION_PENDING_VER, this.latestVersion);
+        }
+      } catch {}
       sound.playCorrect();
       showToast(`🎉 Đã cập nhật lên ${this.latestVersion}! Đang mở phiên bản mới...`, 'success');
       setTimeout(() => {
@@ -217,8 +282,10 @@ class AppUpdater {
       }, 450);
       return true;
     } finally {
-      this.updating = false;
-      this._emit();
+      if (!willReload) {
+        this.updating = false;
+        this._emit();
+      }
     }
   }
 }
