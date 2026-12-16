@@ -15,6 +15,7 @@ import gzip
 import hmac
 import http.cookies
 import http.server
+import ipaddress
 import json
 import mimetypes
 import os
@@ -179,7 +180,13 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
 
     def _client_ip(self) -> str:
         peer = self.client_address[0] if self.client_address else "local"
-        if peer in ("127.0.0.1", "::1"):
+        trust_proxy = peer in ("127.0.0.1", "::1")
+        if not trust_proxy and os.environ.get("TRUST_PROXY") == "1":
+            try:
+                trust_proxy = ipaddress.ip_address(peer).is_private or ipaddress.ip_address(peer).is_loopback
+            except ValueError:
+                trust_proxy = False
+        if trust_proxy:
             cf_ip = (self.headers.get("CF-Connecting-IP") or "").strip()
             if cf_ip:
                 return cf_ip[:64]

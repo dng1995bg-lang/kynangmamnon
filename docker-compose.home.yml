@@ -1,0 +1,35 @@
+# Vuihoccungcon Home Server 24/7 (macOS / Linux / Windows + Cloudflare Tunnel)
+# - Runs ONLY the Python + SQLite + 6 AI Voices app on localhost:8000 (no Caddy / no port 80/443 conflict)
+# - Cloudflare Tunnel terminates HTTPS automatically and forwards vuihoccungcon.ap.vn -> http://localhost:8000
+# - Persistent SQLite DB + uploaded media + TTS cache stored in ./data
+# - Usage: docker compose -f docker-compose.home.yml --env-file .env.home up -d --build
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vuihoccungcon-home
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:10000"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "10000"
+      TRUST_PROXY: "1"
+      # Auto-sets Secure cookie whenever Cloudflare Tunnel sends HTTPS (X-Forwarded-Proto / CF-Visitor),
+      # while still allowing local http://localhost:8000 testing on this Mac.
+      COOKIE_SECURE: "${COOKIE_SECURE:-0}"
+      ALLOW_TTS_CONFIG: "0"
+      LOW_MEM_TTS: "0"
+      TTS_THREADS: "4"
+      DATA_DIR: "/app/data"
+      ADMIN_EMAIL: "${ADMIN_EMAIL:-admin@vuihoccungcon.ap.vn}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env.home}"
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:10000/healthz', timeout=5)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

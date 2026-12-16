@@ -6,3 +6,6 @@ __pycache__/
 *.pyc
 .DS_Store
 .env
+.env.*
+vuihoccungcon-pages/node_modules/
+vuihoccungcon-pages/dist/
