@@ -1001,9 +1001,16 @@ export function renderCertificateSvg(cert, childName, customBgUrl = null, option
   const signerShort = String(cert.issuer_name || opts.signerName || 'Cô Trang').trim();
   const signerClean = signerShort.length > 26 ? `${signerShort.slice(0, 25)}…` : signerShort;
 
-  // Keep text super minimal so illustrations & flowers take center stage
+  // Keep text concise (up to 2 crisp wrapped lines, matching editor maxlength=84)
   const customNote = String(cert.praise_note || '').trim();
-  const shortLine = customNote.length > 46 ? `${customNote.slice(0, 45).trim()}…` : customNote;
+  const noteLines = customNote ? wrapSvgLines(customNote, 42, 2) : [];
+  const noteMarkup = noteLines
+    .map((ln, idx) => {
+      const yPos = noteLines.length === 1 ? 286 : 277 + idx * 18;
+      const prefix = idx === 0 ? '✨ ' : '';
+      return `<text x="452" y="${yPos}" text-anchor="middle" font-family="'Nunito', sans-serif" font-size="14" font-weight="800" fill="#475569">${prefix}${esc(ln)}</text>`;
+    })
+    .join('\n    ');
 
   // 3 BIG glossy flowers in the right hero zone
   let flowerRow = '';
@@ -1089,11 +1096,7 @@ export function renderCertificateSvg(cert, childName, customBgUrl = null, option
     <rect x="282" y="198" width="340" height="58" rx="29" fill="#FFFFFF" stroke="${theme.border}" stroke-width="3.2"/>
     <text x="452" y="238" text-anchor="middle" font-family="'Baloo 2', 'Arial Rounded MT Bold', sans-serif" font-size="${childSize}" font-weight="800" fill="#1F2A44">${esc(rawChild)}</text>
 
-    ${
-      shortLine
-        ? `<text x="452" y="286" text-anchor="middle" font-family="'Nunito', sans-serif" font-size="14.5" font-weight="800" fill="#475569">✨ ${esc(shortLine)}</text>`
-        : ''
-    }
+    ${noteMarkup}
 
     <!-- Golden Seal Badge (Big & Prominent) -->
     <g transform="translate(452, 344)">

@@ -38,13 +38,20 @@ export function formatChildLabel(name) {
 /* ==================== iOS / Android Anti-Accidental-Tap-While-Scrolling Guard ==================== */
 
 let _scrollTrackerInstalled = false;
-let _lastScrollAt = 0;
+let _lastWindowScrollAt = -Infinity;
+const _scrollTimeByTarget = typeof WeakMap === 'function' ? new WeakMap() : null;
 
 function _ensureScrollTracker() {
   if (_scrollTrackerInstalled || typeof window === 'undefined') return;
   _scrollTrackerInstalled = true;
-  const markScroll = () => {
-    _lastScrollAt = performance.now();
+  const markScroll = (ev) => {
+    const now = performance.now();
+    const t = ev?.target;
+    if (!t || t === window || t === document || t === document.documentElement || t === document.body) {
+      _lastWindowScrollAt = now;
+    } else if (_scrollTimeByTarget) {
+      _scrollTimeByTarget.set(t, now);
+    }
   };
   window.addEventListener('scroll', markScroll, { passive: true, capture: true });
 }
@@ -57,12 +64,42 @@ function _getScrollPos() {
   };
 }
 
+function _captureScrollAncestors(el) {
+  const list = [];
+  let cur = el ? el.parentElement : null;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    if (cur.scrollHeight > cur.clientHeight + 2 || cur.scrollWidth > cur.clientWidth + 2) {
+      list.push({ el: cur, top: cur.scrollTop, left: cur.scrollLeft });
+    }
+    cur = cur.parentElement;
+  }
+  return list;
+}
+
+function _didAncestorsScroll(ancestors, now, cooldown) {
+  if (now - _lastWindowScrollAt < cooldown) return true;
+  for (const a of ancestors) {
+    if (!a.el || !a.el.isConnected) continue;
+    if (Math.abs(a.el.scrollTop - a.top) > 3 || Math.abs(a.el.scrollLeft - a.left) > 3) return true;
+    const t = _scrollTimeByTarget ? _scrollTimeByTarget.get(a.el) : undefined;
+    if (typeof t === 'number' && now - t < cooldown) return true;
+  }
+  return false;
+}
+
+function _hitPointEl(e) {
+  if (typeof document !== 'undefined' && typeof document.elementFromPoint === 'function') {
+    return document.elementFromPoint(e.clientX, e.clientY);
+  }
+  return e.target || null;
+}
+
 /**
  * Bind a tap handler that:
  * - Fires instantaneously (0ms) on desktop mouse left-button down (unchanged fast feel).
  * - On touch / pen (iPhone, iPad, Android): NEVER fires on pointerdown! Instead waits for
- *   pointerup and verifies finger moved <= slop (10px), page did not scroll, no pointercancel
- *   fired (Safari cancels pointer when scroll starts), and no scroll occurred within cooldown ms.
+ *   pointerup and verifies finger moved <= slop (10px), neither viewport nor scrollable ancestors
+ *   moved, release point is still over `el`, no pointercancel fired, and cooldown elapsed.
  * - Preserves keyboard accessibility (`click` with `e.detail === 0`).
  * Returns a disposer function to remove all listeners cleanly.
  */
@@ -74,7 +111,7 @@ export function bindSafeTap(el, handler, opts = {}) {
   const maxMs = opts.maxMs ?? 750;
   const keyboard = opts.keyboard !== false;
   let state = null;
-  let lastTouchFireAt = 0;
+  let lastTouchFireAt = -Infinity;
 
   try {
     if (!el.style.touchAction || el.style.touchAction === 'none') {
@@ -98,6 +135,7 @@ export function bindSafeTap(el, handler, opts = {}) {
       y: e.clientY,
       sx: sp.x,
       sy: sp.y,
+      ancestors: _captureScrollAncestors(el),
       t: performance.now(),
     };
   };
@@ -116,9 +154,13 @@ export function bindSafeTap(el, handler, opts = {}) {
     const now = performance.now();
     const sp = _getScrollPos();
     const moved = Math.hypot(e.clientX - s.x, e.clientY - s.y);
-    const scrolled = Math.abs(sp.y - s.sy) > 3 || Math.abs(sp.x - s.sx) > 3;
-    const recentlyScrolled = now - _lastScrollAt < cooldown;
-    if (moved <= slop && !scrolled && !recentlyScrolled && now - s.t <= maxMs) {
+    const scrolled =
+      Math.abs(sp.y - s.sy) > 3 ||
+      Math.abs(sp.x - s.sx) > 3 ||
+      _didAncestorsScroll(s.ancestors, now, cooldown);
+    const hit = _hitPointEl(e);
+    const stillInside = Boolean(hit && (hit === el || el.contains(hit)));
+    if (moved <= slop && !scrolled && stillInside && now - s.t <= maxMs) {
       lastTouchFireAt = now;
       handler(e);
     }
@@ -154,7 +196,8 @@ export function bindSafeTap(el, handler, opts = {}) {
 
 /**
  * Delegated version of bindSafeTap for grids/lists (e.g. #quad-grid).
- * Ensures the element matched by `selector` is identical on pointerdown and pointerup.
+ * Ensures the exact element matched by `selector` is identical on pointerdown and pointerup
+ * via elementFromPoint hit-testing.
  */
 export function bindSafeTapDelegated(container, selector, handler, opts = {}) {
   if (!container || !selector || typeof handler !== 'function') return () => {};
@@ -164,7 +207,7 @@ export function bindSafeTapDelegated(container, selector, handler, opts = {}) {
   const maxMs = opts.maxMs ?? 750;
   const keyboard = opts.keyboard !== false;
   let state = null;
-  let lastTouchFireAt = 0;
+  let lastTouchFireAt = -Infinity;
 
   const onDown = (e) => {
     if (!e.isPrimary) return;
@@ -184,6 +227,7 @@ export function bindSafeTapDelegated(container, selector, handler, opts = {}) {
       y: e.clientY,
       sx: sp.x,
       sy: sp.y,
+      ancestors: _captureScrollAncestors(target),
       t: performance.now(),
     };
   };
@@ -202,16 +246,18 @@ export function bindSafeTapDelegated(container, selector, handler, opts = {}) {
     const now = performance.now();
     const sp = _getScrollPos();
     const moved = Math.hypot(e.clientX - s.x, e.clientY - s.y);
-    const scrolled = Math.abs(sp.y - s.sy) > 3 || Math.abs(sp.x - s.sx) > 3;
-    const recentlyScrolled = now - _lastScrollAt < cooldown;
-    const endTarget = e.target?.closest?.(selector);
+    const scrolled =
+      Math.abs(sp.y - s.sy) > 3 ||
+      Math.abs(sp.x - s.sx) > 3 ||
+      _didAncestorsScroll(s.ancestors, now, cooldown);
+    const hit = _hitPointEl(e);
+    const endTarget = hit?.closest?.(selector) || null;
     if (
       moved <= slop &&
       !scrolled &&
-      !recentlyScrolled &&
       now - s.t <= maxMs &&
       s.target.isConnected &&
-      (!endTarget || endTarget === s.target)
+      endTarget === s.target
     ) {
       lastTouchFireAt = now;
       handler(e, s.target);

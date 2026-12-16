@@ -201,7 +201,9 @@ function startEventsPolling() {
 }
 
 async function performLogout() {
-  sound.stopBgm();
+  sound.stopSpeech();
+  if (sound.bgmEnabled) sound.setBgm(false);
+  else sound.stopBgm();
   stopRunner();
   screenTime.setKidLock(false);
   if (state.eventsPollTimer) {
@@ -1214,8 +1216,15 @@ function openLandingAuthModal(initialTab = 'login') {
   state.pendingRegisterMsg = '';
   const modalRoot = document.getElementById('modal-root');
   if (!modalRoot) return;
+  const desktopPanel = document.getElementById('auth-card-panel');
+  if (desktopPanel) desktopPanel.innerHTML = ''; // Avoid duplicate form IDs while modal is open
   const close = () => {
     modalRoot.innerHTML = '';
+    const dp = document.getElementById('auth-card-panel');
+    if (dp && window.innerWidth >= 900) {
+      dp.innerHTML = renderLandingAuthCardInner();
+      bindLandingAuthEvents(dp);
+    }
   };
   const paint = () => {
     modalRoot.innerHTML = `
@@ -1245,7 +1254,7 @@ function openLandingPricingModal() {
     <div class="modal-backdrop" id="landing-pricing-backdrop">
       <div class="modal-box landing-pricing-modal" role="dialog" aria-modal="true" aria-label="Bảng giá gói học">
         <button type="button" class="modal-close" id="landing-pricing-close" aria-label="Đóng">×</button>
-        <div class="landing-pricing-wrap">${renderPricingSectionHtml(siteConfig.data, { compact: true })}</div>
+        <div class="landing-pricing-wrap" id="modal-landing-pricing-wrap">${renderPricingSectionHtml(siteConfig.data, { compact: true })}</div>
       </div>
     </div>
   `;
@@ -1253,19 +1262,20 @@ function openLandingPricingModal() {
   modalRoot.querySelector('#landing-pricing-backdrop')?.addEventListener('click', (e) => {
     if (e.target.id === 'landing-pricing-backdrop') close();
   });
-  modalRoot.querySelectorAll('[data-select-plan]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      sound.playTap();
-      state.selectedRegPlan = btn.dataset.selectPlan;
-      state.authTab = 'register';
-      state.pendingRegisterMsg = '';
-      close();
-      if (window.innerWidth < 900) {
-        openLandingAuthModal('register');
-      } else {
-        renderApp();
-      }
-    });
+  // Delegated plan selection survives live pricing re-renders inside #modal-landing-pricing-wrap!
+  modalRoot.querySelector('#modal-landing-pricing-wrap')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-select-plan]');
+    if (!btn) return;
+    sound.playTap();
+    state.selectedRegPlan = btn.dataset.selectPlan;
+    state.authTab = 'register';
+    state.pendingRegisterMsg = '';
+    close();
+    if (window.innerWidth < 900) {
+      openLandingAuthModal('register');
+    } else {
+      renderApp();
+    }
   });
 }
 
@@ -1436,7 +1446,7 @@ function renderLanding(root) {
         </section>
 
         <section class="auth-card onepage-auth-desktop anim-pop" id="auth-card-panel">
-          ${renderLandingAuthCardInner()}
+          ${window.innerWidth >= 900 ? renderLandingAuthCardInner() : ''}
         </section>
       </main>
     </div>
@@ -1488,8 +1498,20 @@ function renderLanding(root) {
   });
 
   const desktopAuthPanel = root.querySelector('#auth-card-panel');
-  if (desktopAuthPanel) {
+  if (desktopAuthPanel && window.innerWidth >= 900) {
     bindLandingAuthEvents(desktopAuthPanel);
+  }
+  if (!window.__vtbnLandingResizeBound) {
+    window.__vtbnLandingResizeBound = true;
+    window.addEventListener('resize', () => {
+      if (state.user) return;
+      const dp = document.getElementById('auth-card-panel');
+      const hasModal = Boolean(document.getElementById('modal-root')?.firstElementChild);
+      if (dp && window.innerWidth >= 900 && !dp.innerHTML.trim() && !hasModal) {
+        dp.innerHTML = renderLandingAuthCardInner();
+        bindLandingAuthEvents(dp);
+      }
+    });
   }
 }
 
@@ -3346,37 +3368,51 @@ async function boot() {
     _globalSubscriptionsBound = true;
     siteConfig.startAutoSync();
     siteConfig.subscribe(() => {
-      // Live instant sync onto Cover Page without erasing in-progress auth form inputs!
+      // Live instant sync onto 1-screen Cover & open Modals without erasing in-progress inputs!
       if (!state.user || state.view === 'landing') {
+        const modalRoot = document.getElementById('modal-root');
+        const hasOpenModal = Boolean(modalRoot && modalRoot.firstElementChild);
         const authPanel = document.getElementById('auth-card-panel');
-        const hasDirtyInput =
-          authPanel &&
-          Array.from(authPanel.querySelectorAll('input, textarea')).some(
+        const inputScopes = [authPanel, modalRoot].filter(Boolean);
+        const hasDirtyInput = inputScopes.some((sc) =>
+          Array.from(sc.querySelectorAll('input, textarea')).some(
             (el) => el === document.activeElement || (el.type !== 'checkbox' && String(el.value || '').trim().length > 0)
-          );
-        const pricingWrap = document.getElementById('landing-pricing-wrap');
-        if (hasDirtyInput && pricingWrap) {
-          pricingWrap.innerHTML = renderPricingSectionHtml(siteConfig.data, {
-            recommendedPlanId: state.coverBudget !== 'trial' ? state.coverBudget : '',
-          });
-          pricingWrap.querySelectorAll('[data-select-plan]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              sound.playTap();
-              state.selectedRegPlan = btn.dataset.selectPlan;
-              const regSel = document.getElementById('reg-plan');
-              if (regSel) regSel.value = state.selectedRegPlan;
-              document.getElementById('auth-card-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            });
-          });
-          const regSel = document.getElementById('reg-plan');
-          if (regSel) {
-            const livePlans = (siteConfig.plans || []).filter((p) => p.enabled !== false);
-            livePlans.forEach((p) => {
-              const opt = regSel.querySelector(`option[value="${p.id}"]`);
-              if (opt) opt.textContent = `💳 ${p.name} — ${p.price_label} ${p.period_label}`;
-            });
+          )
+        );
+
+        // Always live-update outside price pills & any open Pricing Modal or plan dropdown
+        const lowestPrice = getLowestPlanPriceLabel(siteConfig.plans);
+        const topPriceSpan = document.querySelector('#landing-top-price-btn span');
+        if (topPriceSpan) topPriceSpan.textContent = `Từ ${lowestPrice}`;
+        const heroPriceBtn = document.getElementById('hero-open-pricing-btn');
+        if (heroPriceBtn) heroPriceBtn.textContent = `💳 Gói học (${lowestPrice})`;
+
+        const modalPricingWrap = document.getElementById('modal-landing-pricing-wrap');
+        if (modalPricingWrap) {
+          modalPricingWrap.innerHTML = renderPricingSectionHtml(siteConfig.data, { compact: true });
+        }
+
+        const livePlans = (siteConfig.plans || []).filter((p) => p.enabled !== false);
+        document.querySelectorAll('#reg-plan').forEach((regSel) => {
+          const curVal = regSel.value;
+          const trial = siteConfig.trial || {};
+          const trialEnabled = Boolean(trial.enabled && Number(trial.days) > 0);
+          const trialDays = Number(trial.days || 3);
+          regSel.innerHTML = `
+            ${trialEnabled ? `<option value="">🎁 Dùng thử miễn phí ${trialDays} ngày</option>` : `<option value="">⏳ Chờ Cô Trang duyệt</option>`}
+            ${livePlans
+              .map(
+                (p) =>
+                  `<option value="${escapeHtml(p.id)}">💳 ${escapeHtml(p.name)} — ${escapeHtml(p.price_label)} ${escapeHtml(p.period_label)}</option>`
+              )
+              .join('')}
+          `;
+          if (curVal && Array.from(regSel.options).some((o) => o.value === curVal)) {
+            regSel.value = curVal;
           }
-        } else {
+        });
+
+        if (!hasDirtyInput && !hasOpenModal) {
           renderApp();
         }
       }

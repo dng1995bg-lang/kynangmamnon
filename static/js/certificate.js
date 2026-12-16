@@ -161,7 +161,7 @@ export function openCertificateModal({
                 ? `<form id="cert-edit-form" class="cert-edit-compact">
                     <div class="form-group" style="margin-bottom:8px;">
                       <label for="edit-praise-note">Lời khen ngắn cho bé</label>
-                      <input id="edit-praise-note" class="form-control" type="text" maxlength="120" required value="${escapeHtml(currentCert.praise_note || '')}" />
+                      <input id="edit-praise-note" class="form-control" type="text" maxlength="84" required value="${escapeHtml(currentCert.praise_note || '')}" />
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                       <div class="form-group" style="margin-bottom:0;">

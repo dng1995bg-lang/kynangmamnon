@@ -848,7 +848,7 @@ class Database:
 
     def _migrate_trademarks_v112(self) -> None:
         """One-shot idempotent cleanup removing legacy third-party app names from stored plan perks."""
-        if self.get_setting("trademark_cleanup_v112", "") == "1":
+        if self.get_setting("trademark_cleanup_v112_b", "") == "1":
             return
         raw_cfg = self.get_setting("site_config", "")
         if raw_cfg:
@@ -856,22 +856,24 @@ class Database:
                 cur = self._merge_site_config_raw(raw_cfg)
                 plans = cur.get("plans")
                 changed = False
-                if isinstance(plans, list):
-                    for p in plans:
-                        if isinstance(p, dict) and isinstance(p.get("perks"), list):
-                            new_perks = []
-                            for pk in p["perks"]:
-                                if isinstance(pk, str) and re.search(r"Crayola|Vkids|Monkey|Typing Fingers|Pok Pok|Montessori", pk, re.I):
-                                    new_perks.append("Mở khóa Phòng Chơi Diệu Kỳ, Xưởng Vẽ, Ghép hình, Song ngữ & Gõ phím PC")
-                                    changed = True
-                                else:
-                                    new_perks.append(pk)
-                            p["perks"] = new_perks
-                    if changed:
-                        self.save_site_config({"plans": plans}, save_backup=False)
+                plan_items = list(plans.values()) if isinstance(plans, dict) else (plans if isinstance(plans, list) else [])
+                for p in plan_items:
+                    if isinstance(p, dict) and isinstance(p.get("perks"), list):
+                        new_perks = []
+                        for pk in p["perks"]:
+                            if isinstance(pk, str) and re.search(r"Crayola|Vkids|Monkey|Typing Fingers|Pok Pok|Montessori", pk, re.I):
+                                new_perks.append("Mở khóa Phòng Chơi Diệu Kỳ, Xưởng Vẽ, Ghép hình, Song ngữ & Gõ phím PC")
+                                changed = True
+                            else:
+                                new_perks.append(pk)
+                        p["perks"] = new_perks
+                if changed:
+                    saved, serr = self.save_site_config({"plans": plans}, save_backup=False)
+                    if serr or not saved:
+                        return
             except Exception:
                 return
-        self.set_setting("trademark_cleanup_v112", "1")
+        self.set_setting("trademark_cleanup_v112_b", "1")
 
     def _migrate_brand_v10(self) -> None:
         """One-shot idempotent migration updating legacy stored site_config & seeded events to Vuihoccungcon
