@@ -479,7 +479,7 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
         path = parsed.path
 
         if path in ("/api/health", "/healthz"):
-            self._send_json({"ok": True, "app": "Vuihoccungcon", "domain": "vuihoccungcon.ap.vn", "version": "11.4"})
+            self._send_json({"ok": True, "app": "Vuihoccungcon", "domain": "vuihoccungcon.ap.vn", "version": "11.5"})
             return
 
         if path == "/api/app/releases":
@@ -1076,17 +1076,17 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
             # without exposing arbitrary TTS synthesis or burning paid quota.
             _PREVIEW_SAMPLES = {
                 "Chào bé yêu! Cô Trang đây, hôm nay hai cô trò mình cùng khám phá thế giới Vui Học Cùng Con thật vui nhé!",
-                "Xin chào bé ngoan! Chú Quang Huy sẽ đồng hành cùng con giải những câu đố siêu nhân thật thú vị hôm nay.",
-                "Chào con nha! Cô Yến Nhi trò chuyện cùng con qua trò chơi nhỏ xinh này, con nghiêng đầu chọn đáp án nhé!",
-                "Chào bé cưng! Cô Minh Anh sẽ đọc từng câu thật chậm rãi và rõ ràng để con chọn đúng ngay nhé!",
-                "Bé yêu ơi, cô Thu Hà thương con lắm! Con nhìn kỹ hai bức tranh rồi nghiêng đầu về phía đáp án đúng nha!",
-                "Ngày xửa ngày xưa trong khu vườn Vui Học Cùng Con xanh mát, các bạn siêu nhân đang chờ bé khám phá đấy!",
+                "Xin chào bé ngoan! Chú Bình Minh đến chơi cùng con đây, mình cùng giải câu đố thật vui nhé!",
+                "Chào con nha! Cô Hoa Mai chơi cùng con nè, mình cùng chọn đáp án thật xinh nhé!",
+                "Chào bé cưng! Cô Sao Mai sẽ đọc thật chậm và rõ để con chọn đúng ngay nhé!",
+                "Bé yêu ơi, cô Hạt Sen thương con lắm! Con nhìn kỹ hai bức tranh rồi chọn đáp án đúng nha!",
+                "Ngày xửa ngày xưa trong khu vườn Vui Học Cùng Con xanh mát, các bạn nhỏ đang chờ bé khám phá đấy!",
                 "Xin chào bé yêu! Đây là giọng Cô Trang.",
-                "Xin chào bé yêu! Đây là giọng HN - Quang Huy.",
-                "Xin chào bé yêu! Đây là giọng SG - Yến Nhi.",
-                "Xin chào bé yêu! Đây là giọng HN - Minh Anh.",
-                "Xin chào bé yêu! Đây là giọng HN - Thu Hà.",
-                "Xin chào bé yêu! Đây là giọng VN - Thảo Vy.",
+                "Xin chào bé yêu! Đây là giọng Chú Bình Minh.",
+                "Xin chào bé yêu! Đây là giọng Cô Hoa Mai.",
+                "Xin chào bé yêu! Đây là giọng Cô Sao Mai.",
+                "Xin chào bé yêu! Đây là giọng Cô Hạt Sen.",
+                "Xin chào bé yêu! Đây là giọng Cô Mây Hồng.",
                 "Quả táo tiếng Anh là [[en]]apple[[/en]]. Cầu vồng là [[en]]rainbow[[/en]]. [[en]]Hello! Thank you![[/en]]",
             }
             norm_text = " ".join(text.strip().split())

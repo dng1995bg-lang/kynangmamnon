@@ -2,8 +2,8 @@
 """
 Build-time model downloader & ONNX metadata preparer for Hugging Face Spaces Docker build.
 Downloads:
-  1. CakeByVPBank MIT 5-speaker Vietnamese neural TTS (Ngọc Lan, Minh Anh, Quang Huy, Thu Hà, Yến Nhi)
-  2. Rhasspy Piper vais1000 Vietnamese storytelling female neural TTS (Thảo Vy)
+  1. CakeByVPBank MIT 5-speaker Vietnamese neural TTS (Cô Trang, Cô Sao Mai, Chú Bình Minh, Cô Hạt Sen, Cô Hoa Mai)
+  2. Rhasspy Piper vais1000 Vietnamese storytelling female neural TTS (Cô Mây Hồng)
   3. espeak-ng-data (phoneme backend for sherpa-onnx 1.12.40)
 """
 

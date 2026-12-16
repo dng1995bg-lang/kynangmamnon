@@ -5,7 +5,7 @@ export const SKILL_GROUPS = [
   { id: 'math', label: '🔢 Toán & Số' },
   { id: 'logic', label: '🧩 Tư duy & Hình' },
   { id: 'language', label: '🇬🇧 Ngôn ngữ' },
-  { id: 'montessori', label: '🧸 Phòng Chơi Diệu Kỳ' },
+  { id: 'playroom', label: '🧸 Phòng Chơi Diệu Kỳ' },
 ];
 
 /**
@@ -92,7 +92,7 @@ export const GAMES_CONFIG = [
     icon: '🍲',
     color: 'from-emerald-400 to-teal-500',
     badgeBg: 'bg-emerald-100 text-emerald-700',
-    skillGroup: 'montessori',
+    skillGroup: 'playroom',
     skillLabel: 'Phòng Chơi Diệu Kỳ',
     ageRange: '2–5 tuổi',
     desc: 'Nấu nồi súp cầu vồng 5 bước mời bạn Thỏ Trắng, không áp lực sai.',
@@ -104,7 +104,7 @@ export const GAMES_CONFIG = [
     icon: '🎹',
     color: 'from-purple-400 to-pink-500',
     badgeBg: 'bg-purple-100 text-purple-700',
-    skillGroup: 'montessori',
+    skillGroup: 'playroom',
     skillLabel: 'Âm nhạc Diệu Kỳ',
     ageRange: '2–5 tuổi',
     desc: 'Gõ 6 thanh gỗ cầu vồng tự do — chạm phím nào cũng ra giai điệu hay!',

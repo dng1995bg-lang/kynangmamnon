@@ -360,11 +360,11 @@ async function handleApiKv(request, env) {
       source: env.VBEE_APP_ID && env.VBEE_TOKEN ? 'env' : 'none',
       profiles: [
         { id: 'ngoc_huyen', category: 'Giải trí', name: 'Cô Trang', subtitle: 'Nữ Miền Bắc • Tươi vui, ngọt ngào (Giọng chính)', gender: 'female', region: 'north' },
-        { id: 'minh_quan', category: 'Bình luận', name: 'HN - Quang Huy', subtitle: 'Nam Miền Bắc • Ấm áp, rõ ràng, rành mạch', gender: 'male', region: 'north' },
-        { id: 'tuong_vy', category: 'Trò chuyện', name: 'SG - Yến Nhi', subtitle: 'Nữ Miền Nam • Trò chuyện nhẹ nhàng, gần gũi', gender: 'female', region: 'south' },
-        { id: 'minh_anh', category: 'Nói chuyện', name: 'HN - Minh Anh', subtitle: 'Nữ Miền Bắc • Nói chuyện tự nhiên, rõ từng chữ', gender: 'female', region: 'north' },
-        { id: 'thu_ha', category: 'Kể chuyện', name: 'HN - Thu Hà', subtitle: 'Nữ Miền Bắc • Dịu dàng, ân cần như cô mầm non', gender: 'female', region: 'north' },
-        { id: 'thao_vy', category: 'Kể chuyện êm', name: 'VN - Thảo Vy', subtitle: 'Nữ Miền Bắc • Kể chuyện truyền cảm, ấm áp', gender: 'female', region: 'north' },
+        { id: 'minh_quan', category: 'Bình luận', name: 'Chú Bình Minh', subtitle: 'Nam Miền Bắc • Ấm áp, vui tính, rõ ràng', gender: 'male', region: 'north' },
+        { id: 'tuong_vy', category: 'Trò chuyện', name: 'Cô Hoa Mai', subtitle: 'Nữ Miền Nam • Gần gũi, nhẹ nhàng như mẹ hiền', gender: 'female', region: 'south' },
+        { id: 'minh_anh', category: 'Nói chuyện', name: 'Cô Sao Mai', subtitle: 'Nữ Miền Bắc • Đọc chậm, rõ từng chữ', gender: 'female', region: 'north' },
+        { id: 'thu_ha', category: 'Kể chuyện', name: 'Cô Hạt Sen', subtitle: 'Nữ Miền Bắc • Dịu dàng, ân cần như cô mầm non', gender: 'female', region: 'north' },
+        { id: 'thao_vy', category: 'Kể chuyện êm', name: 'Cô Mây Hồng', subtitle: 'Nữ Miền Bắc • Kể chuyện cổ tích êm ái, chậm rãi', gender: 'female', region: 'north' },
       ],
     }, 200, request);
   }
@@ -854,11 +854,11 @@ async function handleApiD1(request, env) {
       source: env.VBEE_APP_ID && env.VBEE_TOKEN ? 'env' : 'none',
       profiles: [
         { id: 'ngoc_huyen', category: 'Giải trí', name: 'Cô Trang', subtitle: 'Nữ Miền Bắc • Tươi vui, ngọt ngào (Giọng chính)', gender: 'female', region: 'north' },
-        { id: 'minh_quan', category: 'Bình luận', name: 'HN - Quang Huy', subtitle: 'Nam Miền Bắc • Ấm áp, rõ ràng, rành mạch', gender: 'male', region: 'north' },
-        { id: 'tuong_vy', category: 'Trò chuyện', name: 'SG - Yến Nhi', subtitle: 'Nữ Miền Nam • Trò chuyện nhẹ nhàng, gần gũi', gender: 'female', region: 'south' },
-        { id: 'minh_anh', category: 'Nói chuyện', name: 'HN - Minh Anh', subtitle: 'Nữ Miền Bắc • Nói chuyện tự nhiên, rõ từng chữ', gender: 'female', region: 'north' },
-        { id: 'thu_ha', category: 'Kể chuyện', name: 'HN - Thu Hà', subtitle: 'Nữ Miền Bắc • Dịu dàng, ân cần như cô mầm non', gender: 'female', region: 'north' },
-        { id: 'thao_vy', category: 'Kể chuyện êm', name: 'VN - Thảo Vy', subtitle: 'Nữ Miền Bắc • Kể chuyện truyền cảm, ấm áp', gender: 'female', region: 'north' },
+        { id: 'minh_quan', category: 'Bình luận', name: 'Chú Bình Minh', subtitle: 'Nam Miền Bắc • Ấm áp, vui tính, rõ ràng', gender: 'male', region: 'north' },
+        { id: 'tuong_vy', category: 'Trò chuyện', name: 'Cô Hoa Mai', subtitle: 'Nữ Miền Nam • Gần gũi, nhẹ nhàng như mẹ hiền', gender: 'female', region: 'south' },
+        { id: 'minh_anh', category: 'Nói chuyện', name: 'Cô Sao Mai', subtitle: 'Nữ Miền Bắc • Đọc chậm, rõ từng chữ', gender: 'female', region: 'north' },
+        { id: 'thu_ha', category: 'Kể chuyện', name: 'Cô Hạt Sen', subtitle: 'Nữ Miền Bắc • Dịu dàng, ân cần như cô mầm non', gender: 'female', region: 'north' },
+        { id: 'thao_vy', category: 'Kể chuyện êm', name: 'Cô Mây Hồng', subtitle: 'Nữ Miền Bắc • Kể chuyện cổ tích êm ái, chậm rãi', gender: 'female', region: 'north' },
       ],
     }, 200, request);
   }

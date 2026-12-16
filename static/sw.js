@@ -1,5 +1,5 @@
 // Vuihoccungcon v11.3 Service Worker — Instant Stale-While-Revalidate Shell + 1-Click Update + Study Reminders
-const STATIC_CACHE = 'vuihoccungcon-static-v11.4';
+const STATIC_CACHE = 'vuihoccungcon-static-v11.5';
 const KEEP_CACHES = new Set([STATIC_CACHE, 'vuihoccungcon-tts-v10']);
 const CORE_SHELL = [
   '/',
@@ -9,7 +9,7 @@ const CORE_SHELL = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/apple-touch-icon-180.png',
-  '/css/base.css',
+  '/css/tokens.css',
   '/css/layout.css',
   '/css/games.css',
 ];

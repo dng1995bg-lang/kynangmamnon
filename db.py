@@ -4612,6 +4612,18 @@ class Database:
                 [],
                 260,
             ),
+            (
+                "v11.5",
+                "2026-12-16",
+                "Logo Động Mẹ Dạy Con Vui Vẻ, Trang Bìa Siêu Nhiều Hình Ngộ Nghĩnh & Đổi Tên 5 Giọng Độc Quyền",
+                [
+                    "Ra mắt Logo hoạt hình động 'Mẹ dạy con vui vẻ' mở màn 2.6 giây mượt mà (bấm vào Logo để xem lại bất kỳ lúc nào)",
+                    "Thiết kế lại trang bìa ít chữ hơn, nhiều hình ngộ nghĩnh hơn với 6 thẻ tranh trò chơi nhún nhảy & 5 linh vật hoạt hình",
+                    "Giữ nguyên giọng chính Cô Trang và đổi tên 5 giọng AI còn lại hoàn toàn độc quyền, sạch bản quyền: Chú Bình Minh, Cô Hoa Mai, Cô Sao Mai, Cô Hạt Sen, Cô Mây Hồng",
+                ],
+                [],
+                260,
+            ),
         ]
         conn = self.connect(immediate=True)
         try:

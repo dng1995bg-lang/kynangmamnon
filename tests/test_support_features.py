@@ -384,19 +384,36 @@ class SupportFeaturesTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parent.parent
 
-        # 1. Voice #1 renamed cleanly to "Cô Trang" across backend, frontend & worker
-        self.assertEqual(vbee_tts.VOICE_PROFILES["ngoc_huyen"]["name"], "Cô Trang")
+        # 1. All 6 voices copyright-safe (keep ONLY Cô Trang + 5 original storybook names; zero legacy names!)
+        expected_voices = {
+            "ngoc_huyen": "Cô Trang",
+            "minh_quan": "Chú Bình Minh",
+            "tuong_vy": "Cô Hoa Mai",
+            "minh_anh": "Cô Sao Mai",
+            "thu_ha": "Cô Hạt Sen",
+            "thao_vy": "Cô Mây Hồng",
+        }
+        for vid, vname in expected_voices.items():
+            self.assertEqual(vbee_tts.VOICE_PROFILES[vid]["name"], vname)
         aud_src = (root / "static/js/audio.js").read_text(encoding="utf-8")
-        self.assertIn("name: 'Cô Trang'", aud_src)
-        self.assertNotIn("HN - Ngọc Lan", aud_src)
-        self.assertNotIn("HN - Ngọc Lan", (root / "server.py").read_text(encoding="utf-8"))
+        srv_src = (root / "server.py").read_text(encoding="utf-8")
+        vbee_src = (root / "vbee_tts.py").read_text(encoding="utf-8")
+        worker_src = (root / "cloudflare/worker.js").read_text(encoding="utf-8")
+        for vname in expected_voices.values():
+            self.assertIn(vname, aud_src)
+            self.assertIn(vname, worker_src)
+        for banned_voice in ("HN - Ngọc Lan", "HN - Quang Huy", "SG - Yến Nhi", "HN - Minh Anh", "HN - Thu Hà", "VN - Thảo Vy", "HN - Ngọc Huyền", "HN - Minh Quân", "SG - Tường Vy"):
+            self.assertNotIn(banned_voice, aud_src)
+            self.assertNotIn(banned_voice, srv_src)
+            self.assertNotIn(banned_voice, vbee_src)
+            self.assertNotIn(banned_voice, worker_src)
 
-        # 2. /healthz fast endpoint returns 200 OK version 11.0
+        # 2. /healthz fast endpoint returns 200 OK version 11.5
         anon = HttpClient(self.port)
         st_hz, hz = anon.req("GET", "/healthz")
         self.assertEqual(st_hz, 200)
         self.assertTrue(hz["ok"])
-        self.assertEqual(hz["version"], "11.4")
+        self.assertEqual(hz["version"], "11.5")
 
         # 3. Admin creates a customer directly with custom plan & formula-injection test name
         admin = self._admin()
@@ -523,9 +540,9 @@ class SupportFeaturesTests(unittest.TestCase):
         anon = HttpClient(self.port)
         st_r, rels = anon.req("GET", "/api/app/releases")
         self.assertEqual(st_r, 200)
-        self.assertEqual(rels["current"], "v11.4")
+        self.assertEqual(rels["current"], "v11.5")
         vers = [r["version"] for r in rels["releases"]]
-        self.assertEqual(vers[:4], ["v11.4", "v11.3", "v11.2", "v11.0"])
+        self.assertEqual(vers[:5], ["v11.5", "v11.4", "v11.3", "v11.2", "v11.0"])
 
         # 2. Create parent customer + child
         admin = self._admin()
@@ -544,12 +561,12 @@ class SupportFeaturesTests(unittest.TestCase):
         self.assertEqual(st_ch, 200)
         cid = ch_data["children"][0]["id"]
 
-        # 3. Non-admin cannot publish release (403); admin next-version suggests v11.5
-        st_forb, _ = parent.req("POST", "/api/admin/releases", {"version": "v11.5", "title": "Hack"})
+        # 3. Non-admin cannot publish release (403); admin next-version suggests v11.6
+        st_forb, _ = parent.req("POST", "/api/admin/releases", {"version": "v11.6", "title": "Hack"})
         self.assertEqual(st_forb, 403)
         st_nxt, nxt = admin.req("GET", "/api/admin/releases/next")
         self.assertEqual(st_nxt, 200)
-        self.assertEqual(nxt["next_version"], "v11.5")
+        self.assertEqual(nxt["next_version"], "v11.6")
 
         # Duplicate version -> 409 (including canonical variants v11.03 & v11.3.0); bad/huge/unicode -> 400
         st_dup, _ = admin.req("POST", "/api/admin/releases", {"version": "v11.3", "title": "Trùng bản cũ"})
@@ -588,20 +605,20 @@ class SupportFeaturesTests(unittest.TestCase):
         c_ori.close()
         self.assertEqual(r_ori.status, 403)
 
-        # Admin publishes v11.5 -> parent sees unread release inside /api/events!
+        # Admin publishes v11.6 -> parent sees unread release inside /api/events!
         st_pub, pub = admin.req("POST", "/api/admin/releases", {
-            "version": "v11.5",
+            "version": "v11.6",
             "title": "Thêm 5 trò chơi mới cho bé 2–5 tuổi",
             "notes": ["Thêm Đếm Sao Vũ Trụ", "Nhanh hơn trên iPhone"],
             "new_games": [{"id": "new-1", "name": "Đếm Sao Vũ Trụ", "emoji": "🚀"}],
             "total_games": 265,
         })
         self.assertEqual(st_pub, 201, pub)
-        self.assertEqual(pub["current"], "v11.5")
+        self.assertEqual(pub["current"], "v11.6")
 
         st_ev, ev_data = parent.req("GET", "/api/events")
         self.assertEqual(st_ev, 200)
-        self.assertEqual(ev_data["current_version"], "v11.5")
+        self.assertEqual(ev_data["current_version"], "v11.6")
         self.assertGreaterEqual(ev_data["unread_releases"], 1)
         self.assertGreaterEqual(ev_data["unread_count"], 1)
 

@@ -4852,3 +4852,347 @@ body:has(#modal-root > *) .contact-dock {
 @media (max-height: 500px) {
   .stage-mascots, .stage-sky { display: none; }
 }
+
+/* ==================== v11.5: Animated Mom & Child Logo Intro Splash + Ultra-Playful Picture-Rich Low-Text Cover ==================== */
+
+.intro-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background:
+    radial-gradient(circle at 22% 20%, rgba(254, 240, 138, 0.72) 0%, transparent 44%),
+    radial-gradient(circle at 82% 22%, rgba(186, 230, 253, 0.78) 0%, transparent 45%),
+    radial-gradient(circle at 50% 85%, rgba(251, 207, 232, 0.65) 0%, transparent 50%),
+    linear-gradient(145deg, #FFF5FA 0%, #EFF9FF 50%, #F0FDF4 100%);
+  opacity: 0;
+  transition: opacity 0.36s ease, transform 0.38s ease;
+}
+.intro-splash-overlay.is-active {
+  opacity: 1;
+}
+.intro-splash-overlay.is-exiting {
+  opacity: 0;
+  transform: scale(1.06);
+  pointer-events: none;
+}
+.intro-splash-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  max-width: 92vw;
+}
+.intro-splash-medallion {
+  width: clamp(210px, 34vmin, 290px);
+  height: clamp(210px, 34vmin, 290px);
+  border-radius: 50%;
+  filter: drop-shadow(0 20px 44px rgba(236, 72, 153, 0.24));
+  animation: introPopIn 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.intro-splash-title {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(1.85rem, 5.2vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  filter: drop-shadow(0 3px 0 #FFFFFF) drop-shadow(0 6px 14px rgba(236, 72, 153, 0.2));
+}
+.intro-char {
+  display: inline-block;
+  opacity: 0;
+  transform: scale(0.3) translateY(14px);
+  animation: introLetterPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+.intro-space {
+  display: inline-block;
+  width: 0.28em;
+}
+.intro-splash-sub {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid #FCD34D;
+  color: #9A3412;
+  font-weight: 900;
+  font-size: clamp(0.86rem, 2.2vw, 1.05rem);
+  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.16);
+  opacity: 0;
+  animation: introFadeUp 0.45s ease 0.72s forwards;
+}
+.intro-skip-btn {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 2px solid #BAE6FD;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0369A1;
+  font-family: var(--font-body);
+  font-weight: 900;
+  font-size: 0.9rem;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+}
+.intro-skip-btn:hover {
+  background: #E0F2FE;
+}
+
+/* Pure Transform/Opacity 60fps Mom-and-Child Logo Animations */
+.mc-logo-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.mc-ring-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.mc-mom-head,
+.mc-mom-arm,
+.mc-eyes,
+.mc-eyes-kid,
+.mc-kid,
+.mc-kid-arm-l,
+.mc-kid-arm-r,
+.mc-bub {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.mc-mom-arm { transform-origin: 18% 85%; }
+.mc-kid-arm-l { transform-origin: 82% 85%; }
+.mc-kid-arm-r { transform-origin: 18% 85%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .mc-logo-svg.is-splash .mc-ring-spin { animation: mcSpin 12s linear infinite; }
+  .mc-logo-svg.is-splash .mc-mom-head { animation: mcMomNod 1.1s ease-in-out infinite; }
+  .mc-logo-svg.is-splash .mc-mom-arm { animation: mcMomPoint 1.1s ease-in-out infinite; }
+  .mc-logo-svg.is-splash .mc-eyes,
+  .mc-logo-svg.is-splash .mc-eyes-kid { animation: mcBlink 1.9s ease-in-out infinite; }
+  .mc-logo-svg.is-splash .mc-kid { animation: mcKidHop 0.65s ease-in-out infinite; }
+  .mc-logo-svg.is-splash .mc-kid-arm-l { animation: mcArmWaveL 0.65s ease-in-out infinite; }
+  .mc-logo-svg.is-splash .mc-kid-arm-r { animation: mcArmWaveR 0.65s ease-in-out infinite; }
+  .mc-logo-svg.is-splash .mc-bub.b1 { animation: mcBubbleRise 1.9s ease-in-out 0.1s infinite; }
+  .mc-logo-svg.is-splash .mc-bub.b2 { animation: mcBubbleRise 2.1s ease-in-out 0.3s infinite; }
+  .mc-logo-svg.is-splash .mc-bub.b3 { animation: mcBubbleRise 1.8s ease-in-out 0.45s infinite; }
+  .mc-logo-svg.is-splash .mc-bub.b4 { animation: mcBubbleRise 2.0s ease-in-out 0.2s infinite; }
+  .mc-logo-svg.is-splash .mc-bub.b5 { animation: mcBubbleRise 2.2s ease-in-out 0.55s infinite; }
+  .mc-logo-svg.is-splash .mc-bub.b6 { animation: mcHeartPulse 1.1s ease-in-out infinite; }
+
+  /* Gentle live ambient motion in the Mini Header Logo */
+  .mc-logo-svg.is-mini .mc-ring-spin { animation: mcSpin 18s linear infinite; }
+  .mc-logo-svg.is-mini .mc-mom-head { animation: mcMomNod 3.8s ease-in-out infinite; }
+  .mc-logo-svg.is-mini .mc-kid { animation: mcKidHopSoft 2.8s ease-in-out infinite; }
+  .mc-logo-svg.is-mini .mc-eyes,
+  .mc-logo-svg.is-mini .mc-eyes-kid { animation: mcBlink 4.2s ease-in-out infinite; }
+}
+
+@keyframes introPopIn {
+  0% { opacity: 0; transform: scale(0.55); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes introLetterPop {
+  0% { opacity: 0; transform: scale(0.3) translateY(14px); }
+  70% { opacity: 1; transform: scale(1.14) translateY(-3px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes introFadeUp {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes mcSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes mcMomNod {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes mcMomPoint {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(8deg); }
+}
+@keyframes mcKidHop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes mcKidHopSoft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes mcArmWaveL {
+  0%, 100% { transform: rotate(-14deg); }
+  50% { transform: rotate(16deg); }
+}
+@keyframes mcArmWaveR {
+  0%, 100% { transform: rotate(14deg); }
+  50% { transform: rotate(-16deg); }
+}
+@keyframes mcBlink {
+  0%, 44%, 52%, 100% { transform: scaleY(1); }
+  48% { transform: scaleY(0.12); }
+}
+@keyframes mcBubbleRise {
+  0%, 100% { transform: translateY(4px) scale(0.92); opacity: 0.85; }
+  50% { transform: translateY(-12px) scale(1.08); opacity: 1; }
+}
+@keyframes mcHeartPulse {
+  0%, 100% { transform: scale(0.88); }
+  50% { transform: scale(1.18); }
+}
+
+/* Clickable Animated Header Logo Button */
+.brand-lockup-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.brand-emblem.brand-emblem-anim {
+  padding: 2px;
+  border-radius: 50%;
+  background: #FFFFFF;
+}
+
+/* Desktop Right Gutter so Auth Card Never Touches Floating Contact Dock */
+@media (min-width: 900px) {
+  .onepage-main {
+    padding-right: 78px;
+  }
+}
+
+/* Playful Picture-Rich, Low-Text Hero Stickers (3x2 Grid) */
+.onepage-title-fun {
+  font-size: clamp(1.42rem, 1.9vw + 1vh, 2.12rem);
+  margin: 0 0 12px;
+  -webkit-line-clamp: 2;
+}
+.hero-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 12px;
+  width: 100%;
+}
+.hero-sticker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 9px 6px;
+  border-radius: 20px;
+  border: 2.5px solid #FFFFFF;
+  cursor: pointer;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.hero-sticker:hover,
+.hero-sticker:active {
+  transform: translateY(-3px) rotate(-2deg) scale(1.04);
+  box-shadow: 0 10px 20px rgba(236, 72, 153, 0.18);
+}
+.hero-sticker-art {
+  font-size: clamp(1.65rem, 2.3vw, 2.15rem);
+  line-height: 1;
+  filter: drop-shadow(0 3px 4px rgba(15, 23, 42, 0.12));
+}
+.hero-sticker-lbl {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 0.84rem;
+  color: #1E293B;
+  white-space: nowrap;
+}
+.hero-sticker.st-sun { background: linear-gradient(145deg, #FEF9C3, #FDE68A); border-color: #FCD34D; }
+.hero-sticker.st-pink { background: linear-gradient(145deg, #FCE7F3, #FBCFE8); border-color: #F9A8D4; }
+.hero-sticker.st-mint { background: linear-gradient(145deg, #DCFCE7, #A7F3D0); border-color: #6EE7B7; }
+.hero-sticker.st-peach { background: linear-gradient(145deg, #FFEDD5, #FED7AA); border-color: #FDBA74; }
+.hero-sticker.st-sky { background: linear-gradient(145deg, #E0F2FE, #BAE6FD); border-color: #7DD3FC; }
+.hero-sticker.st-lav { background: linear-gradient(145deg, #F3E8FF, #DDD6FE); border-color: #C4B5FD; }
+
+.onepage-qbtn-ico {
+  min-width: 36px;
+  padding: 7px 10px;
+}
+
+/* Richer Animated Storybook Props inside Hero Stage */
+.stage-rainbow-arch {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 112%;
+  max-width: 310px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 0;
+}
+.stage-sun-face {
+  position: absolute;
+  top: -8px;
+  left: 2px;
+  width: 48px;
+  height: 48px;
+  filter: drop-shadow(0 4px 10px rgba(245, 158, 11, 0.35));
+}
+.stage-balloon {
+  position: absolute;
+  bottom: 18%;
+  left: -14px;
+  font-size: 1.75rem;
+  line-height: 1;
+  filter: drop-shadow(0 6px 8px rgba(244, 63, 94, 0.25));
+}
+.stage-mascot.m-shark {
+  --m-size: 62px;
+  left: 16%;
+  bottom: -14px;
+}
+body:has(#modal-root > *) .onepage-stage *,
+body:has(#vhcc-intro-splash) .onepage-stage * {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage-sun-face { animation: v114Float 4.8s ease-in-out infinite; }
+  .stage-balloon { animation: v114Bob 4.2s ease-in-out 0.4s infinite; }
+  .stage-mascot.m-shark { animation: v114Float 3.9s ease-in-out 0.7s infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-logo-svg *, .stage-sun-face, .stage-balloon, .intro-char, .intro-splash-medallion, .intro-splash-sub {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* Responsive v11.5 Zero-Scroll Sizing */
+@media (min-width: 900px) and (max-height: 780px) {
+  .hero-sticker { padding: 7px 5px; border-radius: 16px; }
+  .hero-sticker-art { font-size: 1.55rem; }
+  .hero-sticker-lbl { font-size: 0.78rem; }
+  .stage-mascot.m-shark { --m-size: 52px; bottom: -10px; }
+}
+@media (max-width: 899px) {
+  .onepage-hero-copy { padding-right: 46px; }
+  .onepage-mobile-ctas, .onepage-quick-links { padding-right: 0; }
+  .hero-sticker-grid { gap: 6px; margin-bottom: 8px; }
+  .hero-sticker { padding: 6px 4px; border-radius: 15px; border-width: 2px; }
+  .hero-sticker-art { font-size: 1.38rem; }
+  .hero-sticker-lbl { font-size: 0.72rem; }
+  .stage-mascot.m-shark, .stage-balloon { display: none; }
+  .stage-sun-face { width: 38px; height: 38px; }
+}
+@media (max-width: 899px) and (max-height: 700px) {
+  .hero-sticker { padding: 4px 3px; }
+  .hero-sticker-art { font-size: 1.18rem; }
+  .hero-sticker-lbl { font-size: 0.66rem; }
+  .stage-rainbow-arch, .stage-sun-face { display: none; }
+}

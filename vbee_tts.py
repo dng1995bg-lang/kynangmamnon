@@ -5,10 +5,13 @@ Free Local Multi-Speaker Vietnamese Neural AI TTS + Optional Vbee API Proxy.
 Default engine (100% FREE forever, ZERO VIP / API key, runs locally on CPU/Apple Silicon):
   - Model: CakeByVPBank Piper v3 Multi-Speaker Vietnamese VITS ONNX (MIT License, 257h studio data)
   - Runtime: sherpa-onnx (22,050 Hz, ~0.2s per utterance, disk WAV cache)
-  - 3 Studio Voice Personas matching Vbee's 3 archetypes:
-      1. ngoc_huyen -> Speaker 0: Cô Trang       (Giải trí • Nữ Hà Nội tươi vui — Giọng chính)
-      2. minh_quan  -> Speaker 2: HN - Quang Huy  (Bình luận • Nam Hà Nội ấm áp, rành mạch)
-      3. tuong_vy   -> Speaker 4: SG - Yến Nhi    (Podcast • Nữ Sài Gòn dịu dàng, truyền cảm)
+  - 6 Original Vietnamese Studio Voice Personas:
+      1. ngoc_huyen -> Speaker 0: Cô Trang       (Giải trí • Nữ Miền Bắc tươi vui — Giọng chính)
+      2. minh_quan  -> Speaker 2: Chú Bình Minh  (Bình luận • Nam Miền Bắc ấm áp, vui tính)
+      3. tuong_vy   -> Speaker 4: Cô Hoa Mai     (Trò chuyện • Nữ Miền Nam dịu dàng, gần gũi)
+      4. minh_anh   -> Speaker 1: Cô Sao Mai     (Nói chuyện • Nữ Miền Bắc đọc chậm, rõ từng chữ)
+      5. thu_ha     -> Speaker 3: Cô Hạt Sen     (Kể chuyện • Nữ Miền Bắc ân cần như cô mầm non)
+      6. thao_vy    -> VAIS1000:  Cô Mây Hồng    (Kể chuyện êm • Nữ Miền Bắc kể chuyện cổ tích)
 
 Optional upgrade: If the user configures an official Vbee AIVoice VIP token,
 Vbee cloud API can also be used seamlessly with the exact same 3 profile IDs.
@@ -70,7 +73,7 @@ VOICE_PROFILES: Dict[str, Dict[str, Any]] = {
         "id": "ngoc_huyen",
         "category": "Giải trí",
         "name": "Cô Trang",
-        "vbee_name": "HN - Ngọc Huyền",
+        "vbee_name": "Cô Trang",
         "subtitle": "Nữ Miền Bắc • Tươi vui, ngọt ngào (Giọng chính)",
         "gender": "female",
         "region": "north",
@@ -83,9 +86,9 @@ VOICE_PROFILES: Dict[str, Dict[str, Any]] = {
     "minh_quan": {
         "id": "minh_quan",
         "category": "Bình luận",
-        "name": "HN - Quang Huy",
-        "vbee_name": "HN - Minh Quân",
-        "subtitle": "Nam Miền Bắc • Ấm áp, rõ ràng, rành mạch",
+        "name": "Chú Bình Minh",
+        "vbee_name": "Chú Bình Minh",
+        "subtitle": "Nam Miền Bắc • Ấm áp, vui tính, rõ ràng",
         "gender": "male",
         "region": "north",
         "local_model": "multi5",
@@ -97,9 +100,9 @@ VOICE_PROFILES: Dict[str, Dict[str, Any]] = {
     "tuong_vy": {
         "id": "tuong_vy",
         "category": "Trò chuyện",
-        "name": "SG - Yến Nhi",
-        "vbee_name": "SG - Tường Vy",
-        "subtitle": "Nữ Miền Nam • Trò chuyện nhẹ nhàng, gần gũi",
+        "name": "Cô Hoa Mai",
+        "vbee_name": "Cô Hoa Mai",
+        "subtitle": "Nữ Miền Nam • Gần gũi, nhẹ nhàng như mẹ hiền",
         "gender": "female",
         "region": "south",
         "local_model": "multi5",
@@ -111,9 +114,9 @@ VOICE_PROFILES: Dict[str, Dict[str, Any]] = {
     "minh_anh": {
         "id": "minh_anh",
         "category": "Nói chuyện",
-        "name": "HN - Minh Anh",
-        "vbee_name": "HN - Minh Anh",
-        "subtitle": "Nữ Miền Bắc • Nói chuyện tự nhiên, rõ từng chữ",
+        "name": "Cô Sao Mai",
+        "vbee_name": "Cô Sao Mai",
+        "subtitle": "Nữ Miền Bắc • Đọc chậm, rõ từng chữ",
         "gender": "female",
         "region": "north",
         "local_model": "multi5",
@@ -125,8 +128,8 @@ VOICE_PROFILES: Dict[str, Dict[str, Any]] = {
     "thu_ha": {
         "id": "thu_ha",
         "category": "Kể chuyện",
-        "name": "HN - Thu Hà",
-        "vbee_name": "HN - Thu Hà",
+        "name": "Cô Hạt Sen",
+        "vbee_name": "Cô Hạt Sen",
         "subtitle": "Nữ Miền Bắc • Dịu dàng, ân cần như cô mầm non",
         "gender": "female",
         "region": "north",
@@ -139,9 +142,9 @@ VOICE_PROFILES: Dict[str, Dict[str, Any]] = {
     "thao_vy": {
         "id": "thao_vy",
         "category": "Kể chuyện êm",
-        "name": "VN - Thảo Vy",
-        "vbee_name": "VN - Thảo Vy",
-        "subtitle": "Nữ Miền Bắc • Kể chuyện truyền cảm, chậm rãi",
+        "name": "Cô Mây Hồng",
+        "vbee_name": "Cô Mây Hồng",
+        "subtitle": "Nữ Miền Bắc • Kể chuyện cổ tích êm ái, chậm rãi",
         "gender": "female",
         "region": "north",
         "local_model": "vais1000",

@@ -40,7 +40,7 @@ class GameErrorBoundary extends Component {
   }
 }
 
-const PAGES_VERSION = 'v1.3';
+const PAGES_VERSION = 'v1.4';
 const PAGES_CONTACT = {
   facebook: 'https://vuihoccungcon.ap.vn/',
   messenger: 'https://vuihoccungcon.ap.vn/',
@@ -49,6 +49,16 @@ const PAGES_CONTACT = {
   phoneDisplay: '0355.346.135',
 };
 const PAGES_RELEASES = [
+  {
+    version: 'v1.4',
+    date: '16/12/2026',
+    title: 'Logo Động Mẹ Dạy Con Vui Vẻ & Bìa Nhiều Hình Ngộ Nghĩnh Ít Chữ',
+    notes: [
+      'Logo hoạt hình động "Mẹ dạy con vui vẻ" mở màn 2.4 giây (bấm vào Logo để xem lại)',
+      'Đầu trang ít chữ, nhiều hình minh họa & thẻ trò chơi rực rỡ cho bé 2–5 tuổi',
+      'Giữ trọn nút Cập nhật, Lịch nhắc học 7h–8h–9h tối & 4 nút Facebook/Messenger/Zalo/Hotline',
+    ],
+  },
   {
     version: 'v1.3',
     date: '16/12/2026',
@@ -158,6 +168,73 @@ function downloadPagesIcs(childName) {
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
+function MomChildSvg({ mini = false, idPrefix = 'pmc' }) {
+  return (
+    <svg viewBox="0 0 320 320" className="w-full h-full block" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id={`${idPrefix}-sky`} cx="50%" cy="38%" r="58%">
+          <stop offset="0%" stopColor="#FFFDF5" />
+          <stop offset="56%" stopColor="#FFF0F8" />
+          <stop offset="100%" stopColor="#E0F2FE" />
+        </radialGradient>
+        <linearGradient id={`${idPrefix}-rb`} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#FB7185" />
+          <stop offset="30%" stopColor="#FBBF24" />
+          <stop offset="62%" stopColor="#34D399" />
+          <stop offset="85%" stopColor="#38BDF8" />
+          <stop offset="100%" stopColor="#A855F7" />
+        </linearGradient>
+        <clipPath id={`${idPrefix}-cl`}>
+          <circle cx="160" cy="160" r="142" />
+        </clipPath>
+      </defs>
+      <circle cx="160" cy="160" r="151" fill="none" stroke={`url(#${idPrefix}-rb)`} strokeWidth={mini ? 12 : 9} strokeDasharray="30 9" className="mc-ring-spin" />
+      <circle cx="160" cy="160" r="142" fill={`url(#${idPrefix}-sky)`} stroke="#FFFFFF" strokeWidth="6" />
+      <g clipPath={`url(#${idPrefix}-cl)`}>
+        <ellipse cx="160" cy="288" rx="164" ry="64" fill="#BBF7D0" opacity="0.65" />
+        {!mini && (
+          <>
+            <circle cx="80" cy="86" r="16" fill="#FEF08A" stroke="#F59E0B" strokeWidth="2.5" />
+            <text x="80" y="92" textAnchor="middle" fontWeight="900" fontSize="17" fill="#B45309">1</text>
+            <circle cx="160" cy="54" r="17" fill="#E0F2FE" stroke="#0EA5E9" strokeWidth="2.5" />
+            <text x="160" y="61" textAnchor="middle" fontWeight="900" fontSize="16" fill="#F59E0B">★</text>
+            <circle cx="240" cy="86" r="16" fill="#FCE7F3" stroke="#EC4899" strokeWidth="2.5" />
+            <text x="240" y="92" textAnchor="middle" fontWeight="900" fontSize="16" fill="#BE185D">A</text>
+          </>
+        )}
+        <g>
+          <path d="M62 276 C64 218, 78 192, 108 192 C136 192, 150 218, 152 276 Z" fill="#FF7EB3" />
+          <g className="mc-mom-head">
+            <circle cx="96" cy="100" r="22" fill="#3B2424" />
+            <circle cx="108" cy="142" r="44" fill="#3B2424" />
+            <circle cx="112" cy="98" r="7.5" fill="#FF6B9D" />
+            <path d="M72 128 Q108 102 145 128" fill="none" stroke="#FBBF24" strokeWidth="6.5" strokeLinecap="round" />
+            <circle cx="110" cy="148" r="35" fill="#FFD9B8" />
+            <circle cx="98" cy="148" r="4.5" fill="#1E293B" />
+            <circle cx="124" cy="148" r="4.5" fill="#1E293B" />
+            <ellipse cx="89" cy="158" rx="6" ry="3.8" fill="#FDA4AF" opacity="0.65" />
+            <ellipse cx="133" cy="158" rx="6" ry="3.8" fill="#FDA4AF" opacity="0.65" />
+            <path d="M100 161 Q111 173 123 161" fill="none" stroke="#9F1239" strokeWidth="3.6" strokeLinecap="round" />
+          </g>
+        </g>
+        <g className="mc-kid">
+          <path d="M174 276 C176 228, 190 208, 212 208 C234 208, 248 228, 250 276 Z" fill="#38BDF8" />
+          <circle cx="212" cy="168" r="34" fill="#FFE0C2" />
+          <circle cx="183" cy="144" r="10" fill="#3B2424" />
+          <circle cx="241" cy="144" r="10" fill="#3B2424" />
+          <circle cx="200" cy="168" r="4.4" fill="#1E293B" />
+          <circle cx="224" cy="168" r="4.4" fill="#1E293B" />
+          <ellipse cx="190" cy="177" rx="6" ry="4" fill="#FDA4AF" opacity="0.72" />
+          <ellipse cx="234" cy="177" rx="6" ry="4" fill="#FDA4AF" opacity="0.72" />
+          <path d="M202 178 Q212 192 222 178 Z" fill="#FB7185" stroke="#9F1239" strokeWidth="2.4" strokeLinejoin="round" />
+        </g>
+        <path d="M104 244 Q134 232 160 246 L160 282 Q134 268 104 278 Z" fill="#FFFBEB" stroke="#F59E0B" strokeWidth="3.5" />
+        <path d="M216 244 Q186 232 160 246 L160 282 Q186 268 216 278 Z" fill="#F0F9FF" stroke="#0EA5E9" strokeWidth="3.5" />
+      </g>
+    </svg>
+  );
+}
+
 export default function App() {
   const [progress, setProgress] = useState(() => loadProgress());
   const [skillFilter, setSkillFilter] = useState('all');
@@ -169,6 +246,24 @@ export default function App() {
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [pleadLevel, setPleadLevel] = useState(null);
+  const [showIntro, setShowIntro] = useState(() => {
+    try {
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return false;
+      if (sessionStorage.getItem('vhcc_pages_intro_v14') === '1') return false;
+      sessionStorage.setItem('vhcc_pages_intro_v14', '1');
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (!showIntro) return;
+    const t = setTimeout(() => setShowIntro(false), 2400);
+    const onKey = (e) => { if (e.key === 'Escape') setShowIntro(false); };
+    window.addEventListener('keydown', onKey);
+    return () => { clearTimeout(t); window.removeEventListener('keydown', onKey); };
+  }, [showIntro]);
   const [remEnabled, setRemEnabled] = useState(() => {
     try { return localStorage.getItem('vp_rem_enabled') !== '0'; } catch { return true; }
   });
@@ -260,19 +355,52 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky-100 via-rose-50 to-amber-50 pb-14">
+      {/* Animated Mom & Child Intro Logo Splash */}
+      {showIntro && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Vui Học Cùng Con"
+          onClick={() => setShowIntro(false)}
+          className="fixed inset-0 z-50 bg-gradient-to-br from-rose-50 via-sky-50 to-amber-50 grid place-items-center p-5"
+        >
+          <div className="flex flex-col items-center text-center gap-4 anim-pop">
+            <div className="w-56 h-56 sm:w-64 sm:h-64 drop-shadow-2xl">
+              <MomChildSvg idPrefix="splash-pmc" />
+            </div>
+            <div className="text-3xl sm:text-5xl font-black bg-gradient-to-r from-rose-500 via-amber-500 via-emerald-500 to-sky-500 bg-clip-text text-transparent">
+              Vui Học Cùng Con
+            </div>
+            <div className="px-4 py-1.5 rounded-full bg-white border-2 border-amber-300 text-amber-800 font-black text-sm shadow">
+              ✨ Mẹ dạy con vui mỗi ngày • Bé 2–5 Tuổi ✨
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowIntro(false)}
+            className="fixed right-5 bottom-5 px-4 py-2 rounded-full bg-white border-2 border-sky-200 text-sky-700 font-black text-sm shadow-md"
+          >
+            Bỏ qua →
+          </button>
+        </div>
+      )}
+
       {/* Header */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b-2 border-pink-100 shadow-sm">
         <div className="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2.5 flex-wrap">
           <button
             type="button"
-            onClick={handleBack}
+            onClick={() => {
+              if (activeGame) { handleBack(); return; }
+              playTap();
+              setShowIntro(true);
+            }}
+            title="Bấm xem lại Logo hoạt hình Mẹ dạy con"
             className="flex items-center gap-3 text-left min-w-0"
           >
-            <span className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl p-[3px] bg-gradient-to-tr from-rose-400 via-amber-300 to-sky-400 shadow-md flex-shrink-0">
-              <span className="w-full h-full rounded-[13px] bg-gradient-to-br from-pink-400 via-amber-300 to-sky-400 border-2 border-white grid place-items-center text-3xl sm:text-4xl">
-                🌸
-              </span>
-              <span className="absolute -top-1.5 -right-1.5 text-sm" aria-hidden="true">✨</span>
+            <span className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white shadow-md flex-shrink-0 p-0.5">
+              <MomChildSvg mini idPrefix="hdr-pmc" />
+              <span className="absolute -top-1 -right-1 text-sm" aria-hidden="true">✨</span>
             </span>
             <div className="min-w-0">
               <div className="text-2xl sm:text-3xl font-black leading-none tracking-tight bg-gradient-to-r from-rose-500 via-amber-500 to-sky-500 bg-clip-text text-transparent truncate max-w-[54vw] sm:max-w-none drop-shadow-sm">
@@ -358,18 +486,30 @@ export default function App() {
           </GameErrorBoundary>
         ) : (
           <>
-            {/* Hero Banner with Animated Cartoon Characters */}
-            <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white via-rose-50/60 to-sky-50/70 border-4 border-pink-200/80 shadow-md p-5 sm:p-7 mb-6 flex items-center justify-between gap-4 flex-wrap">
-              <div className="relative z-10 max-w-xl">
-                <span className="inline-block px-3 py-1 rounded-full bg-pink-100 text-pink-700 font-black text-xs mb-2">
-                  🧸 Học qua chơi • Lưu tiến trình tự động ngay trên máy
-                </span>
+            {/* Whimsical Low-Text Picture-Rich Hero Banner */}
+            <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white via-rose-50/70 to-sky-50/80 border-4 border-pink-200/80 shadow-md p-4 sm:p-6 mb-5 flex items-center justify-between gap-4 flex-wrap">
+              <div className="relative z-10 flex flex-col gap-3">
                 <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
-                  Chào {progress.profile.name}! Hôm nay mình chơi gì nào?
+                  Chào {progress.profile.name}! Chơi gì nào? 🎉
                 </h1>
-                <p className="text-sm sm:text-base font-bold text-slate-600 mt-1">
-                  Toàn bộ {GAMES_CONFIG.length} trò chơi mở tức thì cùng dàn nhân vật hoạt hình dễ thương, thân thiện cho iPad, iPhone, Android và máy tính.
-                </p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {[
+                    { id: 'math', icon: '🔢', label: 'Đếm Số', cls: 'bg-amber-100 border-amber-300' },
+                    { id: 'logic', icon: '🧩', label: 'Tư Duy', cls: 'bg-pink-100 border-pink-300' },
+                    { id: 'language', icon: '🇬🇧', label: 'ABC', cls: 'bg-sky-100 border-sky-300' },
+                    { id: 'playroom', icon: '🍲', label: 'Bếp & Nhạc', cls: 'bg-emerald-100 border-emerald-300' },
+                  ].map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => { playTap(); setSkillFilter(st.id); }}
+                      className={`px-3 py-1.5 rounded-2xl border-2 font-black text-sm text-slate-800 flex items-center gap-1.5 hover:-translate-y-0.5 transition-transform shadow-sm ${st.cls}`}
+                    >
+                      <span className="text-xl">{st.icon}</span>
+                      <span>{st.label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="relative z-10 flex items-center gap-3 flex-wrap">
                 <div className="flex items-end gap-2 mr-1" aria-hidden="true">
@@ -383,14 +523,12 @@ export default function App() {
                     <svg viewBox="0 0 64 64" width="46" height="46"><circle cx="32" cy="36" r="19" fill="#4ADE80" stroke="#16A34A" strokeWidth="2.5"/><path d="M24 17 L28 11 L32 17 L36 11 L40 17" fill="#FACC15" stroke="#CA8A04" strokeWidth="1.8"/><circle cx="25" cy="34" r="3" fill="#1E293B"/><circle cx="39" cy="34" r="3" fill="#1E293B"/><path d="M26 43 Q32 48 38 43" fill="none" stroke="#14532D" strokeWidth="2.5" strokeLinecap="round"/></svg>
                   </div>
                 </div>
-                <div className="flex gap-2.5 text-center">
-                  <div className="px-4 py-2.5 rounded-2xl bg-amber-50 border-2 border-amber-200 min-w-[86px]">
-                    <div className="text-2xl font-black text-amber-600">{progress.totalStars}</div>
-                    <div className="text-xs font-extrabold text-amber-800">Ngôi sao</div>
+                <div className="flex gap-2 text-center">
+                  <div className="px-3.5 py-2 rounded-2xl bg-amber-50 border-2 border-amber-200 font-black text-amber-700 text-lg">
+                    ⭐ {progress.totalStars}
                   </div>
-                  <div className="px-4 py-2.5 rounded-2xl bg-emerald-50 border-2 border-emerald-200 min-w-[86px]">
-                    <div className="text-2xl font-black text-emerald-600">{progress.playsCount}</div>
-                    <div className="text-xs font-extrabold text-emerald-800">Lượt chơi</div>
+                  <div className="px-3.5 py-2 rounded-2xl bg-emerald-50 border-2 border-emerald-200 font-black text-emerald-700 text-lg">
+                    🎮 {progress.playsCount}
                   </div>
                 </div>
               </div>
@@ -673,8 +811,8 @@ export default function App() {
           </div>
         </div>
       )}
-      {/* Floating Quick-Contact Dock (Facebook, Messenger, Zalo, Hotline — hidden while playing games) */}
-      {!activeGame && !showProfileModal && !showCertsModal && !showUpdateModal && !showReminderModal && !pleadLevel && (
+      {/* Floating Quick-Contact Dock (Facebook, Messenger, Zalo, Hotline — hidden while playing games or intro splash) */}
+      {!showIntro && !activeGame && !showProfileModal && !showCertsModal && !showUpdateModal && !showReminderModal && !pleadLevel && (
         <nav
           aria-label="Liên hệ nhanh Facebook, Messenger, Zalo, Hotline"
           className="fixed right-3 bottom-4 z-40 flex flex-col items-end gap-2.5"
