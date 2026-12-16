@@ -1524,6 +1524,14 @@ export async function renderAdminPortal(container, callbacks) {
   /* -------------------- TAB 4: COVER SHOWCASE, THEME PALETTES & SITE BACKDROP -------------------- */
   const paintDesignAndCoverTab = (body) => {
     const br = fullConfig.brand || siteConfig.brand;
+    const sliderSlots = [
+      { slot: 'promo_slide_1', title: '🎞️ Thanh Chuyển Đổi Trên — Ảnh 1', hint: 'Banner ngang đầu trang (tỷ lệ ngang rộng ~16:3, mặc định Thỏ Mây 3D)', fallback: '/images/promo-banner-1.jpg', max: 1600 },
+      { slot: 'promo_slide_2', title: '🎞️ Thanh Chuyển Đổi Trên — Ảnh 2', hint: 'Banner ngang đầu trang thứ 2 (tự chuyển mỗi 4.5 giây)', fallback: null, max: 1600 },
+      { slot: 'promo_slide_3', title: '🎞️ Thanh Chuyển Đổi Trên — Ảnh 3', hint: 'Banner ngang đầu trang thứ 3 (tùy chọn up ảnh sự kiện/ưu đãi)', fallback: null, max: 1600 },
+      { slot: 'hero_slide_1', title: '🖼️ Ảnh Bìa Lớn (Slider) — Ảnh 1', hint: 'Banner toàn chiều rộng đầu tiên (16:9, mặc định Bé học iPad)', fallback: '/images/hero-slide-1.jpg', max: 1600 },
+      { slot: 'hero_slide_2', title: '🖼️ Ảnh Bìa Lớn (Slider) — Ảnh 2', hint: 'Banner toàn chiều rộng thứ 2 (16:9, mặc định Công viên 3D Cô & Bé)', fallback: '/images/hero-slide-2.jpg', max: 1600 },
+      { slot: 'hero_slide_3', title: '🖼️ Ảnh Bìa Lớn (Slider) — Ảnh 3', hint: 'Banner toàn chiều rộng thứ 3 (mặc định ghép ảnh thực tế Cô Trang)', fallback: '/images/co-trang-portrait.jpg', max: 1600 },
+    ];
     const coverSlots = [
       { slot: 'cover_hero_1', title: '👩‍🏫 Ảnh Chính Cô Trang (Trang Bìa)', hint: 'Khung đứng bên phải trang bìa — mặc định ảnh Cô Trang áo dài hồng', fallback: '/images/co-trang-portrait.jpg', max: 1200 },
       { slot: 'cover_hero_2', title: '🏫 Ảnh Lớp Học Thực Tế (Trang Bìa)', hint: 'Khung tròn/bo góc lồng ghép — mặc định ảnh Cô Trang dạy chữ cái', fallback: '/images/co-trang-classroom.jpg', max: 1200 },
@@ -1609,6 +1617,38 @@ export async function renderAdminPortal(container, callbacks) {
           </div>
         </div>
       </form>
+
+      <!-- Upload Top Promo Slider & Main Hero Slider Images -->
+      <div class="panel-card" style="margin-bottom:18px;">
+        <h3 style="margin-bottom:4px;">🎞️ Quản Lý 6 Ảnh Thanh Chuyển Đổi Trên Trang Bìa (Slider)</h3>
+        <p style="font-size:0.86rem;color:var(--ink-500);margin-bottom:14px;">
+          Tải ảnh trực tiếp từ máy tính hoặc iPad để thay <strong>3 thanh ảnh ưu đãi trên cùng</strong> và <strong>3 ảnh bìa lớn chuyển cảnh</strong> — bấm Lưu/Up là đổi ngay lập tức ngoài trang chủ!
+        </p>
+        <div class="media-cms-grid">
+          ${sliderSlots
+            .map((s) => {
+              const uploaded = siteMedia.get(s.slot);
+              const preview = uploaded || s.fallback;
+              return `
+                <div class="media-slot-card">
+                  <div class="media-slot-preview" style="height:125px;">
+                    ${preview ? `<img src="${escapeHtml(preview)}" alt="${escapeHtml(s.title)}" style="object-position:center center;" />` : `<div class="media-slot-default"><span style="font-size:1.8rem;">🎞️</span><span>Dùng nền mặc định rực rỡ</span></div>`}
+                  </div>
+                  <strong style="font-size:0.88rem;">${escapeHtml(s.title)}</strong>
+                  <div style="font-size:0.75rem;color:var(--ink-500);font-weight:700;">${escapeHtml(s.hint)}</div>
+                  <div style="display:flex;gap:6px;margin-top:auto;">
+                    <label class="btn btn-primary btn-sm" style="flex:1;text-align:center;cursor:pointer;">
+                      📤 Thay ảnh
+                      <input type="file" accept="image/png,image/jpeg,image/webp" data-design-upload="${s.slot}" data-max="${s.max}" style="display:none;" />
+                    </label>
+                    ${uploaded ? `<button type="button" class="btn btn-ghost btn-sm" data-design-del="${s.slot}">↩️ Mặc định</button>` : ''}
+                  </div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
 
       <!-- Upload Cover Photos & Global Site Background from Computer -->
       <div class="panel-card">

@@ -4153,7 +4153,21 @@ class Database:
         scope: 'public' or 'scoped'."""
         if not isinstance(slot, str) or not slot or len(slot) > 80:
             return None
-        if slot in ("site_bg", "cover_bg", "cover_hero_1", "cover_hero_2", "teacher_avatar", "cert_bg", "payment_qr"):
+        if slot in (
+            "site_bg",
+            "cover_bg",
+            "cover_hero_1",
+            "cover_hero_2",
+            "teacher_avatar",
+            "cert_bg",
+            "payment_qr",
+            "promo_slide_1",
+            "promo_slide_2",
+            "promo_slide_3",
+            "hero_slide_1",
+            "hero_slide_2",
+            "hero_slide_3",
+        ):
             return ("public", slot, None)
         if slot.startswith("world_card:"):
             tid = slot.split(":", 1)[1]
@@ -4620,6 +4634,18 @@ class Database:
                     "Ra mắt Logo hoạt hình động 'Mẹ dạy con vui vẻ' mở màn 2.6 giây mượt mà (bấm vào Logo để xem lại bất kỳ lúc nào)",
                     "Thiết kế lại trang bìa ít chữ hơn, nhiều hình ngộ nghĩnh hơn với 6 thẻ tranh trò chơi nhún nhảy & 5 linh vật hoạt hình",
                     "Giữ nguyên giọng chính Cô Trang và đổi tên 5 giọng AI còn lại hoàn toàn độc quyền, sạch bản quyền: Chú Bình Minh, Cô Hoa Mai, Cô Sao Mai, Cô Hạt Sen, Cô Mây Hồng",
+                ],
+                [],
+                260,
+            ),
+            (
+                "v12.0",
+                "2026-12-16",
+                "Giao Diện Bìa Đẳng Cấp Kiểu Monkey, 2 Thanh Ảnh Chuyển Đổi Tự Quản Trị & Fix Toàn Diện Điện Thoại Dọc",
+                [
+                    "Thiết kế lại toàn bộ trang bìa chuyên nghiệp hiện đại: Header trắng thanh lịch, Thanh ảnh ưu đãi tự chạy trên cùng, Banner ảnh lớn chuyển cảnh & Dải 5 chỉ số nổi bật",
+                    "Cho phép Quản trị viên tự tải & thay đổi trực tiếp 6 ảnh chuyển đổi (3 banner đầu trang + 3 ảnh bìa lớn) ngay trong mục Quản Trị",
+                    "Sửa dứt điểm lỗi hộp Thông báo 🔔 bị che cạnh chữ & căn gọn thanh tiêu đề khi cầm dọc iPhone/Android",
                 ],
                 [],
                 260,

@@ -333,6 +333,18 @@ class SiteMediaStore {
     return this.map.cover_hero_2 || '/images/co-trang-classroom.jpg';
   }
 
+  getPromoSlide(n) {
+    return this.map[`promo_slide_${n}`] || null;
+  }
+
+  getHeroSlide(n) {
+    const custom = this.map[`hero_slide_${n}`];
+    if (custom) return custom;
+    if (n === 1) return '/images/hero-slide-1.jpg';
+    if (n === 2) return '/images/hero-slide-2.jpg';
+    return null;
+  }
+
   getTeacherAvatar() {
     return this.map.teacher_avatar || '/images/co-trang-portrait.jpg';
   }

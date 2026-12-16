@@ -64,6 +64,7 @@ import { appUpdater, openUpdateCenterModal } from './updater.js';
 import { openReminderSettingsModal, studyReminder } from './reminders.js';
 import { syncContactDock } from './contact-dock.js';
 import { playIntroSplash, renderMomChildLogoSvg } from './intro-splash.js';
+import { destroyAllSliders, mountSlider } from './cover-sliders.js';
 import { siteConfig, siteMedia } from './media.js';
 import { openPaymentCheckoutModal, renderPricingSectionHtml } from './payments.js';
 import { screenTime } from './screentime.js';
@@ -762,7 +763,9 @@ function renderTopbar() {
             <div class="settings-menu" id="settings-menu" hidden>
               <button type="button" class="settings-item ${updSnap.hasUpdate ? 'is-on' : ''}" id="open-update-center-btn"><span>🔄</span>${updSnap.hasUpdate ? `Cập nhật mới (${escapeHtml(updSnap.latestVersion)})` : `Cập nhật (${escapeHtml(updSnap.installedVersion)})`}</button>
               ${child ? `<button type="button" class="settings-item ${remSnap.prefs.enabled ? 'is-on' : ''}" id="open-reminder-settings-btn"><span>⏰</span>Lịch nhắc học (19h–21h)</button>` : ''}
+              <button type="button" class="settings-item hide-in-kid-lock" id="menu-install-app-btn"><span>📲</span>Cài App lên máy</button>
               <button type="button" class="settings-item" id="open-voice-settings-btn"><span>🎙️</span>6 Giọng đọc AI</button>
+              <button type="button" class="settings-item ${sound.voiceEnabled ? 'is-on' : ''}" id="menu-toggle-voice-btn"><span>${sound.voiceEnabled ? '🔊' : '🔇'}</span>${sound.voiceEnabled ? 'Giọng đọc: Bật' : 'Giọng đọc: Tắt'}</button>
               <button type="button" class="settings-item ${sound.bgmEnabled ? 'is-on' : ''}" id="toggle-bgm-btn" data-bgm-toggle="menu"><span>${sound.bgmEnabled ? '🎶' : '🔕'}</span>${sound.bgmEnabled ? 'Nhạc nền: Bật' : 'Nhạc nền: Tắt'}</button>
               ${child ? `<button type="button" class="settings-item ${isAutoNextOn() ? 'is-on' : ''}" id="toggle-auto-next-btn"><span>🔁</span>${isAutoNextOn() ? 'Tự chuyển trò: Bật' : 'Tự chuyển trò: Tắt'}</button>` : ''}
               ${
@@ -808,7 +811,7 @@ function bindTopbarEvents(root) {
       settingsBtn.setAttribute('aria-expanded', String(open));
     });
     settingsMenu.addEventListener('click', (e) => {
-      if (e.target.closest('.settings-item') && !e.target.closest('#toggle-bgm-btn, #toggle-auto-next-btn')) closeMenu();
+      if (e.target.closest('.settings-item') && !e.target.closest('#toggle-bgm-btn, #toggle-auto-next-btn, #menu-toggle-voice-btn')) closeMenu();
     });
     root.querySelector('#toggle-auto-next-btn')?.addEventListener('click', (e) => {
       sound.playTap();
@@ -928,6 +931,21 @@ function bindTopbarEvents(root) {
     state.bellOpen = false;
     openInstallAppModal();
   });
+  root.querySelector('#menu-install-app-btn')?.addEventListener('click', () => {
+    sound.playTap();
+    openInstallAppModal();
+  });
+  root.querySelector('#menu-toggle-voice-btn')?.addEventListener('click', (e) => {
+    const on = sound.toggleVoice();
+    e.currentTarget.classList.toggle('is-on', on);
+    e.currentTarget.innerHTML = `<span>${on ? '🔊' : '🔇'}</span>${on ? 'Giọng đọc: Bật' : 'Giọng đọc: Tắt'}`;
+    const tbVoice = root.querySelector('#toggle-voice-btn');
+    if (tbVoice) {
+      tbVoice.classList.toggle('is-on', on);
+      tbVoice.textContent = on ? '🔊' : '🔇';
+    }
+    showToast(on ? '🔊 Đã bật giọng đọc Cô Trang' : '🔇 Đã tắt giọng đọc');
+  });
 
   const openUpdModal = () => {
     sound.playTap();
@@ -980,6 +998,11 @@ function bindTopbarEvents(root) {
       const on = sound.toggleVoice();
       voiceBtn.classList.toggle('is-on', on);
       voiceBtn.textContent = on ? '🔊' : '🔇';
+      const mv = root.querySelector('#menu-toggle-voice-btn');
+      if (mv) {
+        mv.classList.toggle('is-on', on);
+        mv.innerHTML = `<span>${on ? '🔊' : '🔇'}</span>${on ? 'Giọng đọc: Bật' : 'Giọng đọc: Tắt'}`;
+      }
       showToast(on ? `🔊 Đã bật giọng đọc dịu dàng của ${siteConfig.brand?.teacher_name || TEACHER_NAME}` : '🔇 Đã tắt giọng đọc');
     });
   }
@@ -1334,7 +1357,7 @@ function openLandingAuthModal(initialTab = 'login') {
   const close = () => {
     modalRoot.innerHTML = '';
     const dp = document.getElementById('auth-card-panel');
-    if (dp && window.innerWidth >= 900) {
+    if (dp) {
       dp.innerHTML = renderLandingAuthCardInner();
       bindLandingAuthEvents(dp);
     }
@@ -1487,9 +1510,9 @@ function openLandingContactModal() {
 }
 
 function renderLanding(root) {
+  destroyAllSliders();
   const br = siteConfig.brand;
   const trial = siteConfig.trial;
-  const coverBg = siteMedia.getCoverBg();
   const portraitSrc = siteMedia.getCoverHero1();
   const classroomSrc = siteMedia.getCoverHero2();
   const trialEnabled = Boolean(trial.enabled && Number(trial.days) > 0);
@@ -1497,150 +1520,374 @@ function renderLanding(root) {
   const lowestPrice = getLowestPlanPriceLabel(siteConfig.plans);
   const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   const brandTitle = br.site_title || 'Vuihoccungcon';
-  const rawHeroTitle = String(br.hero_title || '').trim();
-  const shortHeroTitle = rawHeroTitle && rawHeroTitle.length <= 36 ? rawHeroTitle : 'Học Mà Chơi — Cười Khúc Khích!';
+  const teacherName = br.teacher_name || 'Cô Trang';
+  const heroSubtitle = 'Học vui toàn diện cho bé 2–5 tuổi cùng ' + teacherName;
 
   // Play the ~2.6s animated "Mẹ dạy con vui vẻ" logo intro ONCE per browser session
   playIntroSplash({ brandTitle });
 
-  const coverStickers = [
-    { cls: 'st-sun', icon: 'apple', emoji: '🔢', label: 'Đếm Số' },
-    { cls: 'st-pink', icon: 'palette', emoji: '🎨', label: 'Tô Màu' },
-    { cls: 'st-mint', icon: 'rocket', emoji: '🚂', label: 'Tàu Hỏa' },
-    { cls: 'st-peach', icon: 'cake', emoji: '🍲', label: 'Bếp Vui' },
-    { cls: 'st-sky', icon: 'book', emoji: '🇬🇧', label: 'ABC Vui' },
-    { cls: 'st-lav', icon: 'trophy', emoji: '🏅', label: 'Bé Ngoan' },
+  // 3 Top Promo Slides (Admin can replace any via promo_slide_1..3 in Admin -> Giao Diện)
+  const promoCustom1 = siteMedia.getPromoSlide(1);
+  const promoCustom2 = siteMedia.getPromoSlide(2);
+  const promoCustom3 = siteMedia.getPromoSlide(3);
+
+  const promoSlides = [
+    {
+      idx: 1,
+      customImg: promoCustom1,
+      defaultImg: '/images/promo-banner-1.jpg',
+      grad: 'linear-gradient(95deg, #FF7B9C 0%, #FFB74D 52%, #4DD0E1 100%)',
+      kicker: 'VUIHOCCUNGCON 2026',
+      headline: trialEnabled ? `TẶNG ${trialDays} NGÀY HỌC THỬ MIỄN PHÍ — 260 TRÒ CHƠI MẦM NON` : 'KHÁM PHÁ 260 TRÒ CHƠI GIÁO DỤC SỚM CHO BÉ 2–5 TUỔI',
+      cta: 'THAM GIA NGAY',
+      action: 'register',
+    },
+    {
+      idx: 2,
+      customImg: promoCustom2,
+      defaultImg: null,
+      grad: 'linear-gradient(95deg, #2563EB 0%, #38BDF8 55%, #34D399 100%)',
+      kicker: '6 GIỌNG ĐỌC AI ĐỘC QUYỀN',
+      headline: 'CÔ TRANG, CHÚ BÌNH MINH & CÁC BẠN KỂ CHUYỆN 13 MỨC TỐC ĐỘ',
+      cta: 'NGHE THỬ NGAY',
+      action: 'voice',
+    },
+    {
+      idx: 3,
+      customImg: promoCustom3,
+      defaultImg: null,
+      grad: 'linear-gradient(95deg, #7C3AED 0%, #EC4899 55%, #F59E0B 100%)',
+      kicker: 'PHÒNG CHƠI DIỆU KỲ & PHIẾU BÉ NGOAN',
+      headline: 'CÀI ĐẶT NHƯ APP TRÊN IPHONE, IPAD, ANDROID, MACBOOK & WINDOWS',
+      cta: 'TẢI APP NGAY',
+      action: 'install',
+    },
+  ];
+
+  // 3 Full-Width Editorial Hero Slides (Admin can replace any via hero_slide_1..3)
+  const heroImg1 = siteMedia.getHeroSlide(1);
+  const heroImg2 = siteMedia.getHeroSlide(2);
+  const heroImg3 = siteMedia.getHeroSlide(3);
+
+  const worldCards = [
+    { cls: 'mw-sun', mascot: 'cloud-bunny', emoji: '🔢', title: 'Số & Lượng 1–10', tag: 'Toán Tư Duy' },
+    { cls: 'mw-pink', mascot: 'capybara', emoji: '🧩', title: 'Quy Luật & Hình Khối', tag: 'Logic 2–5 Tuổi' },
+    { cls: 'mw-sky', mascot: 'shark', emoji: '🇬🇧', title: 'Tiếng Anh Chuẩn UK', tag: 'Song Ngữ Vui' },
+    { cls: 'mw-peach', mascot: 'dino', emoji: '🎨', title: 'Xưởng Vẽ & Đua Xe', tag: 'Cảm Ứng iPad' },
+    { cls: 'mw-mint', mascot: 'panda', emoji: '🧸', title: 'Phòng Chơi Diệu Kỳ', tag: '30 Trò Sáng Tạo' },
+    { cls: 'mw-lav', mascot: 'sprout', emoji: '🏅', title: 'Phiếu Bé Ngoan & Nhắc Học', tag: 'Tặng Sao 19h–21h' },
   ];
 
   root.innerHTML = `
-    <div class="landing-shell cover-onepage ${coverBg ? 'has-cover-bg' : ''}" ${coverBg ? `style="--cover-bg-url:url('${escapeHtml(coverBg)}');"` : ''}>
-      <header class="landing-header onepage-header">
-        <button type="button" class="brand brand-lockup brand-lockup-btn" id="replay-intro-logo-btn" title="Bấm xem lại Logo hoạt hình Mẹ dạy con">
-          <div class="brand-emblem brand-emblem-anim">
-            ${renderMomChildLogoSvg({ mini: true, idPrefix: 'hdr-mc' })}
-            <span class="brand-emblem-spark" aria-hidden="true">✨</span>
+    <div class="landing-shell mk-landing">
+      <!-- LAYER 1: Crisp White Monkey-Style Flagship Navigation Header -->
+      <header class="mk-header">
+        <div class="mk-header-inner">
+          <button type="button" class="brand brand-lockup brand-lockup-btn mk-brand" id="replay-intro-logo-btn" title="Bấm xem lại Logo hoạt hình Mẹ dạy con">
+            <div class="brand-emblem brand-emblem-anim mk-emblem">
+              ${renderMomChildLogoSvg({ mini: true, idPrefix: 'hdr-mc' })}
+              <span class="brand-emblem-spark" aria-hidden="true">✨</span>
+            </div>
+            <div class="brand-text-col">
+              <div class="brand-title brand-title-rainbow mk-brand-title">${escapeHtml(brandTitle)}</div>
+              <div class="mk-brand-sub">🌸 ${escapeHtml(teacherName)} • Bé 2–5 Tuổi</div>
+            </div>
+          </button>
+
+          <nav class="mk-nav" aria-label="Điều hướng trang chủ">
+            <a href="#landing-worlds-section" class="mk-nav-link">Trò chơi</a>
+            <a href="#landing-auth-section" class="mk-nav-link">Về ${escapeHtml(teacherName)}</a>
+            <button type="button" class="mk-nav-link" id="mk-nav-voice-btn">6 Giọng AI</button>
+            <button type="button" class="mk-nav-link" id="landing-install-app-btn">📲 Tải App</button>
+            <button type="button" class="mk-nav-link" id="hero-open-update-btn">🔄 ${escapeHtml(appUpdater.latestVersion)}</button>
+          </nav>
+
+          <div class="mk-head-actions">
+            <button type="button" class="btn btn-ghost btn-sm bgm-outside-pill ${sound.bgmEnabled ? 'is-on' : ''}" id="landing-bgm-btn" data-bgm-toggle="pill" title="${sound.bgmEnabled ? 'Tắt toàn bộ nhạc nền' : 'Bật nhạc nền'}" aria-label="Bật tắt nhạc nền">
+              <span class="bgm-ico">${sound.bgmEnabled ? '🎶' : '🔕'}</span><span class="bgm-lbl">${sound.bgmEnabled ? 'Nhạc' : 'Tắt'}</span>
+            </button>
+            <button type="button" class="mk-login-btn" id="landing-top-login-btn">🔑 <span>Đăng nhập</span></button>
+            <button type="button" class="mk-price-cta" id="landing-top-price-btn">Bảng Giá</button>
           </div>
-          <div class="brand-text-col">
-            <div class="brand-title brand-title-rainbow">${escapeHtml(brandTitle)}</div>
-            <div class="brand-pill">🌸 ${escapeHtml(br.teacher_name || 'Cô Trang')} • Bé 2–5 Tuổi</div>
-          </div>
-        </button>
-        <div class="onepage-head-actions">
-          <button type="button" class="btn btn-ghost btn-sm bgm-outside-pill ${sound.bgmEnabled ? 'is-on' : ''}" id="landing-bgm-btn" data-bgm-toggle="pill" title="${sound.bgmEnabled ? 'Tắt toàn bộ nhạc nền' : 'Bật nhạc nền'}" aria-label="Bật tắt nhạc nền">
-            <span class="bgm-ico">${sound.bgmEnabled ? '🎶' : '🔕'}</span><span class="bgm-lbl">${sound.bgmEnabled ? 'Nhạc: Bật' : 'Tắt nhạc'}</span>
-          </button>
-          <button type="button" class="btn btn-ghost btn-sm onepage-price-pill" id="landing-top-price-btn" title="Xem bảng giá gói học">
-            💎 <span>${escapeHtml(lowestPrice)}</span>
-          </button>
-          <button type="button" class="btn btn-ghost btn-sm onepage-app-btn" id="landing-install-app-btn" title="Cài App cho iPhone, iPad, Android, Mac, Windows">
-            📲 <span class="onepage-app-lbl">Tải App</span>
-          </button>
-          <button type="button" class="btn btn-primary btn-sm onepage-login-btn" id="landing-top-login-btn">
-            🔑 <span>Đăng nhập</span>
-          </button>
         </div>
       </header>
 
-      <main class="onepage-main">
-        <section class="onepage-hero onepage-hero-fun anim-pop">
-          <div class="onepage-hero-copy">
-            <h1 class="onepage-title onepage-title-fun">${escapeHtml(shortHeroTitle)}</h1>
+      <!-- LAYER 2: Full-Width Auto-Sliding Top Promo Carousel (Admin-Editable promo_slide_1..3) -->
+      <section class="mk-promo-slider sl" id="promo-slider" aria-label="Ưu đãi & sự kiện nổi bật">
+        <div class="sl-viewport">
+          <div class="sl-track">
+            ${promoSlides
+              .map((ps) => {
+                if (ps.customImg) {
+                  return `
+                    <button type="button" class="sl-slide mk-promo-slide has-custom-img" data-promo-action="${ps.action}" style="background:${ps.grad};">
+                      <img src="${escapeHtml(ps.customImg)}" alt="${escapeHtml(ps.headline)}" class="mk-promo-custom-img" onerror="this.remove()" />
+                      <span class="sr-only">${escapeHtml(ps.headline)}</span>
+                    </button>`;
+                }
+                return `
+                  <button type="button" class="sl-slide mk-promo-slide" data-promo-action="${ps.action}" style="background:${ps.grad};">
+                    ${ps.defaultImg ? `<img src="${escapeHtml(ps.defaultImg)}" alt="" class="mk-promo-bg-img" aria-hidden="true" onerror="this.remove()" />` : ''}
+                    <div class="mk-promo-inner">
+                      <div class="mk-promo-copy">
+                        <span class="mk-promo-kicker">${escapeHtml(ps.kicker)}</span>
+                        <strong class="mk-promo-headline">${escapeHtml(ps.headline)}</strong>
+                      </div>
+                      <span class="mk-promo-pill">${escapeHtml(ps.cta)}</span>
+                    </div>
+                  </button>`;
+              })
+              .join('')}
+          </div>
+        </div>
+        <button type="button" class="sl-arrow sl-prev mk-promo-arrow" data-sl-prev aria-label="Ảnh ưu đãi trước">‹</button>
+        <button type="button" class="sl-arrow sl-next mk-promo-arrow" data-sl-next aria-label="Ảnh ưu đãi tiếp">›</button>
+      </section>
 
-            <div class="hero-sticker-grid" aria-label="Thế giới trò chơi cho bé">
-              ${coverStickers
-                .map(
-                  (st) => `
-                  <button type="button" class="hero-sticker ${st.cls}" data-cover-sticker="${st.label}">
-                    <span class="hero-sticker-art" aria-hidden="true">${st.emoji}</span>
-                    <span class="hero-sticker-lbl">${st.label}</span>
-                  </button>`
-                )
-                .join('')}
+      <!-- LAYER 3: Full-Width Monkey-Style Editorial Hero Image Carousel (Admin-Editable hero_slide_1..3) -->
+      <section class="mk-hero-slider sl" id="hero-slider" aria-label="Giới thiệu Vuihoccungcon">
+        <div class="sl-viewport">
+          <div class="sl-track">
+            <!-- Hero Slide 1: Sunlit Editorial Photo (Vietnamese girl learning on iPad) -->
+            <div class="sl-slide mk-hero-slide mk-hero-s1">
+              ${heroImg1 ? `<img src="${escapeHtml(heroImg1)}" alt="Bé vui học cùng Vuihoccungcon" class="mk-hero-bg" onerror="this.remove()" />` : ''}
+              <div class="mk-hero-scrim"></div>
+              <div class="mk-hero-content">
+                <div class="mk-hero-copy">
+                  <div class="mk-laurels" aria-label="Chứng nhận nổi bật">
+                    <span class="mk-laurel">🏆 Chuẩn 5 Lĩnh Vực<br/>Bộ GD&amp;ĐT</span>
+                    <span class="mk-laurel">🎮 260 Trò Chơi<br/>Tương Tác</span>
+                    <span class="mk-laurel">🎙️ 6 Giọng AI<br/>${escapeHtml(teacherName)}</span>
+                  </div>
+                  <h1 class="mk-hero-brand">${escapeHtml(brandTitle)}</h1>
+                  <p class="mk-hero-sub">${escapeHtml(heroSubtitle)}</p>
+                  <div class="mk-stars" aria-label="Đánh giá 5 sao">★★★★★</div>
+                  <div class="mk-hero-ctas">
+                    <button type="button" class="mk-btn-coral" id="hero-start-trial-btn">
+                      ${trialEnabled ? `🎁 Học thử ${trialDays} ngày miễn phí` : '🚀 Đăng ký học ngay'}
+                    </button>
+                    <button type="button" class="mk-btn-glass" id="hero-login-btn">🔑 Đăng nhập</button>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div class="onepage-mobile-ctas">
-              <button type="button" class="btn btn-coral btn-lg" id="hero-start-trial-btn">
-                ${trialEnabled ? `🎁 Học thử ${trialDays} ngày` : '🚀 Đăng ký ngay'}
-              </button>
-              <button type="button" class="btn btn-ghost btn-lg onepage-ghost-cta" id="hero-login-btn">
-                🔑 Đăng nhập
-              </button>
+            <!-- Hero Slide 2: Pixar 3D Storybook Park Scene -->
+            <div class="sl-slide mk-hero-slide mk-hero-s2">
+              ${heroImg2 ? `<img src="${escapeHtml(heroImg2)}" alt="Thế giới trò chơi mầm non sinh động" class="mk-hero-bg" onerror="this.remove()" />` : ''}
+              <div class="mk-hero-scrim mk-scrim-blue"></div>
+              <div class="mk-hero-content">
+                <div class="mk-hero-copy">
+                  <div class="mk-laurels">
+                    <span class="mk-laurel">🧸 Phòng Chơi<br/>Diệu Kỳ</span>
+                    <span class="mk-laurel">🇬🇧 Tiếng Anh<br/>Chuẩn UK</span>
+                    <span class="mk-laurel">🏅 Phiếu Bé Ngoan<br/>Tự Động</span>
+                  </div>
+                  <h2 class="mk-hero-brand">Học Mà Chơi</h2>
+                  <p class="mk-hero-sub">Cười khúc khích mỗi ngày cùng 6 giọng đọc AI siêu dễ thương!</p>
+                  <div class="mk-stars">★★★★★</div>
+                  <div class="mk-hero-ctas">
+                    <button type="button" class="mk-btn-coral" data-hero-action="voice">🎙️ Nghe thử 6 Giọng AI</button>
+                    <button type="button" class="mk-btn-glass" data-hero-action="register">🎁 Dùng thử ngay</button>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div class="onepage-quick-links">
-              <button type="button" class="onepage-qbtn" id="hero-open-pricing-btn">💳 ${escapeHtml(lowestPrice)}</button>
-              <button type="button" class="onepage-qbtn" id="hero-open-voice-preview-btn">🎙️ 6 Giọng AI</button>
-              <button type="button" class="onepage-qbtn" id="hero-open-update-btn">🔄 ${escapeHtml(appUpdater.latestVersion)}</button>
-              <button type="button" class="onepage-qbtn onepage-qbtn-ico" id="hero-open-contact-btn" aria-label="Nhắn Cô Trang" title="Nhắn Cô Trang">💬</button>
+            <!-- Hero Slide 3: Authentic Cô Trang & Classroom Photo Showcase (or Admin hero_slide_3) -->
+            <div class="sl-slide mk-hero-slide mk-hero-s3">
+              ${heroImg3 ? `<img src="${escapeHtml(heroImg3)}" alt="Cô Trang và lớp học mầm non" class="mk-hero-bg" onerror="this.remove()" />` : ''}
+              <div class="mk-hero-scrim mk-scrim-rose"></div>
+              <div class="mk-hero-content mk-hero-content-split">
+                <div class="mk-hero-copy">
+                  <div class="mk-laurels">
+                    <span class="mk-laurel">🌸 Đồng Hành<br/>Cùng ${escapeHtml(teacherName)}</span>
+                    <span class="mk-laurel">⏰ Nhắc Học<br/>19h–20h–21h</span>
+                    <span class="mk-laurel">🔒 An Toàn<br/>Không Quảng Cáo</span>
+                  </div>
+                  <h2 class="mk-hero-brand">Lớp Học ${escapeHtml(teacherName)}</h2>
+                  <p class="mk-hero-sub">Gần gũi như cô mầm non — Chơi bằng Camera nghiêng đầu hoặc chạm iPad!</p>
+                  <div class="mk-hero-ctas">
+                    <button type="button" class="mk-btn-coral" data-hero-action="register">🎁 Học thử ${trialDays} ngày</button>
+                    <button type="button" class="mk-btn-glass" id="hero-open-contact-btn">💬 Nhắn ${escapeHtml(teacherName)}</button>
+                  </div>
+                </div>
+                ${
+                  !heroImg3
+                    ? `<div class="mk-teacher-collage" aria-hidden="true">
+                        <div class="mk-collage-main"><img src="${escapeHtml(portraitSrc)}" alt="${escapeHtml(teacherName)}" /></div>
+                        <div class="mk-collage-sub"><img src="${escapeHtml(classroomSrc)}" alt="Lớp học" /></div>
+                      </div>`
+                    : ''
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="sl-arrow sl-prev mk-hero-arrow" data-sl-prev aria-label="Slide trước">‹</button>
+        <button type="button" class="sl-arrow sl-next mk-hero-arrow" data-sl-next aria-label="Slide tiếp">›</button>
+        <div class="mk-hero-dots" role="tablist" aria-label="Chọn ảnh bìa">
+          <button type="button" class="sl-dot is-active" data-sl-dot="0" aria-label="Ảnh bìa 1"></button>
+          <button type="button" class="sl-dot" data-sl-dot="1" aria-label="Ảnh bìa 2"></button>
+          <button type="button" class="sl-dot" data-sl-dot="2" aria-label="Ảnh bìa 3"></button>
+        </div>
+      </section>
+
+      <!-- LAYER 4: Crisp White 5-Column Trust & Impact Stats Strip (Monkey-Style) -->
+      <section class="mk-stats-bar" aria-label="Điểm nổi bật Vuihoccungcon">
+        <div class="mk-stats-inner">
+          <div class="mk-stat-item">
+            <span class="mk-stat-ico">🏆</span>
+            <strong class="mk-stat-num">${ALL_GAMES.length}+</strong>
+            <span class="mk-stat-txt">Trò chơi mầm non<br/>từ 2 đến 5 tuổi</span>
+          </div>
+          <div class="mk-stat-item">
+            <span class="mk-stat-ico">🎙️</span>
+            <strong class="mk-stat-num">6 Giọng AI</strong>
+            <span class="mk-stat-txt">${escapeHtml(teacherName)} &amp; bạn<br/>13 mức tốc độ chậm</span>
+          </div>
+          <div class="mk-stat-item">
+            <span class="mk-stat-ico">🌟</span>
+            <strong class="mk-stat-num">5 Lĩnh Vực</strong>
+            <span class="mk-stat-txt">Chuẩn giáo dục sớm<br/>của Bộ GD&amp;ĐT</span>
+          </div>
+          <div class="mk-stat-item">
+            <span class="mk-stat-ico">⭐</span>
+            <strong class="mk-stat-num">100%</strong>
+            <span class="mk-stat-txt">An toàn tuyệt đối<br/>không quảng cáo</span>
+          </div>
+          <div class="mk-stat-item">
+            <span class="mk-stat-ico">📱</span>
+            <strong class="mk-stat-num">Đa Thiết Bị</strong>
+            <span class="mk-stat-txt">iPhone, iPad, Android<br/>MacBook &amp; Windows</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- LAYER 5A: Duolingo & Babilala-Inspired Playful Visual Learning Worlds -->
+      <section class="mk-section mk-worlds-section" id="landing-worlds-section">
+        <div class="mk-container">
+          <div class="mk-sec-head">
+            <span class="mk-sec-pill">🧸 HỌC MÀ CHƠI • CHƠI MÀ HỌC</span>
+            <h2>Bé Khám Phá Gì Trong ${escapeHtml(brandTitle)}?</h2>
+          </div>
+          <div class="mk-worlds-grid">
+            ${worldCards
+              .map(
+                (w) => `
+                <button type="button" class="mk-world-card ${w.cls}" data-cover-sticker="${escapeHtml(w.title)}">
+                  <div class="mk-world-visual">
+                    <span class="mk-world-emoji" aria-hidden="true">${w.emoji}</span>
+                    <span class="mk-world-mascot" aria-hidden="true">${renderAnimatedMascot(w.mascot, 68, { animate: !reduceMotion })}</span>
+                  </div>
+                  <span class="mk-world-tag">${escapeHtml(w.tag)}</span>
+                  <strong class="mk-world-title">${escapeHtml(w.title)}</strong>
+                </button>`
+              )
+              .join('')}
+          </div>
+        </div>
+      </section>
+
+      <!-- LAYER 5B: Babilala-Style Split Quick Registration & Login Section -->
+      <section class="mk-section mk-auth-section" id="landing-auth-section">
+        <div class="mk-container mk-auth-split">
+          <div class="mk-auth-showcase">
+            <span class="mk-sec-pill">🌸 ĐỒNG HÀNH CÙNG ${escapeHtml(teacherName.toUpperCase())}</span>
+            <h2>${trialEnabled ? `Đăng Ký Dùng Thử Miễn Phí ${trialDays} Ngày Cho Bé!` : `Vào Lớp Học Vui Nhộn Cùng ${escapeHtml(teacherName)}!`}</h2>
+            <div class="mk-showcase-photos">
+              <div class="mk-sp-main"><img src="${escapeHtml(portraitSrc)}" alt="${escapeHtml(teacherName)}" loading="lazy" /></div>
+              <div class="mk-sp-side">
+                <img src="${escapeHtml(classroomSrc)}" alt="Lớp học mầm non" loading="lazy" />
+                <div class="mk-sp-perks">
+                  <span>✅ Học 15 phút/ngày không mỏi mắt</span>
+                  <span>✅ Lịch nhắc học 7h–8h–9h tối năn nỉ bé</span>
+                  <span>✅ Tặng Phiếu Bé Ngoan &amp; Sticker mỗi bài</span>
+                </div>
+              </div>
+            </div>
+            <div class="mk-showcase-actions">
+              <button type="button" class="btn btn-sky btn-sm" id="hero-open-voice-preview-btn">🎙️ Nghe thử 6 Giọng AI</button>
+              <button type="button" class="btn btn-sun btn-sm" id="hero-open-pricing-btn">💳 Chỉ từ ${escapeHtml(lowestPrice)}</button>
             </div>
           </div>
 
-          <div class="onepage-stage" aria-label="Hình ảnh Cô Trang và các bạn hoạt hình dễ thương">
-            <div class="stage-sky" aria-hidden="true">
-              <svg class="stage-rainbow-arch" viewBox="0 0 260 150" focusable="false">
-                <path d="M 18 142 A 112 112 0 0 1 242 142" fill="none" stroke="#FB7185" stroke-width="11" stroke-linecap="round" opacity="0.55"/>
-                <path d="M 32 142 A 98 98 0 0 1 228 142" fill="none" stroke="#FBBF24" stroke-width="11" stroke-linecap="round" opacity="0.55"/>
-                <path d="M 46 142 A 84 84 0 0 1 214 142" fill="none" stroke="#34D399" stroke-width="11" stroke-linecap="round" opacity="0.55"/>
-                <path d="M 60 142 A 70 70 0 0 1 200 142" fill="none" stroke="#38BDF8" stroke-width="11" stroke-linecap="round" opacity="0.55"/>
-              </svg>
-              <svg class="stage-sun-face" viewBox="0 0 64 64" width="52" height="52" focusable="false">
-                <circle cx="32" cy="32" r="21" fill="#FDE047" stroke="#F59E0B" stroke-width="3"/>
-                <circle cx="25" cy="29" r="2.6" fill="#78350F"/><circle cx="39" cy="29" r="2.6" fill="#78350F"/>
-                <circle cx="20" cy="34" r="3.2" fill="#FDA4AF" opacity="0.75"/><circle cx="44" cy="34" r="3.2" fill="#FDA4AF" opacity="0.75"/>
-                <path d="M26 36 Q32 42 38 36" fill="none" stroke="#78350F" stroke-width="2.6" stroke-linecap="round"/>
-              </svg>
-              <span class="stage-balloon" aria-hidden="true">🎈</span>
-              <span class="stage-cloud c1"></span>
-              <span class="stage-cloud c2"></span>
-              <i class="stage-spark s1">✦</i>
-              <i class="stage-spark s2">★</i>
-              <i class="stage-spark s3">✦</i>
-            </div>
-            <div class="onepage-photo-wrap">
-              <div class="onepage-portrait">
-                <img src="${escapeHtml(portraitSrc)}" alt="${escapeHtml(br.teacher_name || 'Cô Trang')}" width="320" height="400" />
-              </div>
-              <div class="onepage-classroom">
-                <img src="${escapeHtml(classroomSrc)}" alt="Lớp học mầm non" width="160" height="120" />
-              </div>
-            </div>
-            <div class="stage-mascots" aria-hidden="true">
-              <span class="stage-mascot m-left">${renderAnimatedMascot('cloud-bunny', 84, { animate: !reduceMotion })}</span>
-              <span class="stage-mascot m-right">${renderAnimatedMascot('capybara', 82, { animate: !reduceMotion })}</span>
-              <span class="stage-mascot m-peek">${renderAnimatedMascot('dino', 70, { animate: !reduceMotion })}</span>
-              <span class="stage-mascot m-top">${renderAnimatedMascot('panda', 64, { animate: !reduceMotion })}</span>
-              <span class="stage-mascot m-shark">${renderAnimatedMascot('shark', 64, { animate: !reduceMotion })}</span>
-            </div>
+          <div class="auth-card mk-auth-card" id="auth-card-panel">
+            ${renderLandingAuthCardInner()}
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section class="auth-card onepage-auth-desktop anim-pop" id="auth-card-panel">
-          ${window.innerWidth >= 900 ? renderLandingAuthCardInner() : ''}
-        </section>
-      </main>
+      <!-- LAYER 5C: Live Admin-Synced Pricing Section -->
+      <section class="mk-section mk-pricing-section" id="landing-pricing-section">
+        <div class="mk-container">
+          <div id="landing-inline-pricing-wrap">${renderPricingSectionHtml(siteConfig.data, { compact: false })}</div>
+        </div>
+      </section>
+
+      <!-- Compact Flagship Footer -->
+      <footer class="mk-footer">
+        <div class="mk-container mk-footer-inner">
+          <div>
+            <strong>🌸 ${escapeHtml(brandTitle)}</strong> — ${escapeHtml(siteConfig.display?.footer_text || '260 trò chơi mầm non chuẩn Bộ GD&ĐT cho bé 2–5 tuổi')}
+          </div>
+          <div class="mk-footer-links">
+            <button type="button" class="mk-foot-btn" id="mk-foot-update">🔄 Cập nhật (${escapeHtml(appUpdater.latestVersion)})</button>
+            <button type="button" class="mk-foot-btn" id="mk-foot-install">📲 Cài App</button>
+            <button type="button" class="mk-foot-btn" id="mk-foot-contact">💬 Liên hệ ${escapeHtml(teacherName)}</button>
+          </div>
+        </div>
+      </footer>
     </div>
   `;
 
   bindBgmToggleButtons(root);
 
+  // Mount both leak-free auto-sliding carousels (Top Promo + Main Editorial Hero)
+  mountSlider(root.querySelector('#promo-slider'), { interval: 4500 });
+  mountSlider(root.querySelector('#hero-slider'), { interval: 5500 });
+
   const openAuth = (tab) => {
     sound.playTap();
-    if (window.innerWidth < 900) {
-      openLandingAuthModal(tab);
-      return;
-    }
-    state.authTab = tab;
-    state.pendingRegisterMsg = '';
-    renderApp();
-    setTimeout(() => {
-      document.getElementById(tab === 'login' ? 'login-email' : 'reg-name')?.focus();
-    }, 60);
+    openLandingAuthModal(tab);
   };
 
   root.querySelector('#replay-intro-logo-btn')?.addEventListener('click', () => {
     sound.playTap();
     playIntroSplash({ force: true, brandTitle });
   });
+
+  root.querySelectorAll('[data-promo-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const act = btn.dataset.promoAction;
+      if (act === 'voice') {
+        sound.unlockFromGesture();
+        sound.playTap();
+        openVoiceSettingsModal();
+      } else if (act === 'install') {
+        sound.playTap();
+        openInstallAppModal();
+      } else {
+        state.selectedRegPlan = '';
+        openAuth('register');
+      }
+    });
+  });
+
+  root.querySelectorAll('[data-hero-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const act = btn.dataset.heroAction;
+      if (act === 'voice') {
+        sound.unlockFromGesture();
+        sound.playTap();
+        openVoiceSettingsModal();
+      } else {
+        state.selectedRegPlan = '';
+        openAuth('register');
+      }
+    });
+  });
+
   root.querySelectorAll('[data-cover-sticker]').forEach((stBtn) => {
     stBtn.addEventListener('click', () => {
       state.selectedRegPlan = '';
@@ -1655,48 +1902,60 @@ function renderLanding(root) {
   root.querySelector('#hero-login-btn')?.addEventListener('click', () => openAuth('login'));
   root.querySelector('#landing-top-login-btn')?.addEventListener('click', () => openAuth('login'));
 
+  root.querySelector('#landing-top-price-btn')?.addEventListener('click', () => {
+    sound.playTap();
+    const sec = document.getElementById('landing-pricing-section');
+    if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else openLandingPricingModal();
+  });
   root.querySelector('#hero-open-pricing-btn')?.addEventListener('click', () => {
     sound.playTap();
     openLandingPricingModal();
   });
-  root.querySelector('#landing-top-price-btn')?.addEventListener('click', () => {
-    sound.playTap();
-    openLandingPricingModal();
-  });
-  root.querySelector('#hero-open-contact-btn')?.addEventListener('click', () => {
-    sound.playTap();
-    openLandingContactModal();
-  });
-  root.querySelector('#hero-open-update-btn')?.addEventListener('click', () => {
-    sound.playTap();
-    openUpdateCenterModal({ showToast, isLoggedIn: false });
-  });
-  root.querySelector('#hero-open-voice-preview-btn')?.addEventListener('click', () => {
+
+  const handleVoice = () => {
     sound.unlockFromGesture();
     sound.playTap();
     openVoiceSettingsModal();
-  });
-  root.querySelector('#landing-install-app-btn')?.addEventListener('click', () => {
+  };
+  root.querySelector('#mk-nav-voice-btn')?.addEventListener('click', handleVoice);
+  root.querySelector('#hero-open-voice-preview-btn')?.addEventListener('click', handleVoice);
+
+  const handleContact = () => {
+    sound.playTap();
+    openLandingContactModal();
+  };
+  root.querySelector('#hero-open-contact-btn')?.addEventListener('click', handleContact);
+  root.querySelector('#mk-foot-contact')?.addEventListener('click', handleContact);
+
+  const handleUpdate = () => {
+    sound.playTap();
+    openUpdateCenterModal({ showToast, isLoggedIn: false });
+  };
+  root.querySelector('#hero-open-update-btn')?.addEventListener('click', handleUpdate);
+  root.querySelector('#mk-foot-update')?.addEventListener('click', handleUpdate);
+
+  const handleInstall = () => {
     sound.playTap();
     openInstallAppModal();
-  });
+  };
+  root.querySelector('#landing-install-app-btn')?.addEventListener('click', handleInstall);
+  root.querySelector('#mk-foot-install')?.addEventListener('click', handleInstall);
 
-  const desktopAuthPanel = root.querySelector('#auth-card-panel');
-  if (desktopAuthPanel && window.innerWidth >= 900) {
-    bindLandingAuthEvents(desktopAuthPanel);
+  // Embedded Babilala-style Auth card events
+  const embeddedAuthPanel = root.querySelector('#auth-card-panel');
+  if (embeddedAuthPanel) {
+    bindLandingAuthEvents(embeddedAuthPanel);
   }
-  if (!window.__vtbnLandingResizeBound) {
-    window.__vtbnLandingResizeBound = true;
-    window.addEventListener('resize', () => {
-      if (state.user) return;
-      const dp = document.getElementById('auth-card-panel');
-      const hasModal = Boolean(document.getElementById('modal-root')?.firstElementChild);
-      if (dp && window.innerWidth >= 900 && !dp.innerHTML.trim() && !hasModal) {
-        dp.innerHTML = renderLandingAuthCardInner();
-        bindLandingAuthEvents(dp);
-      }
-    });
-  }
+
+  // Inline Pricing plan buttons -> open register modal pre-selected to that plan
+  root.querySelector('#landing-inline-pricing-wrap')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-select-plan]');
+    if (!btn) return;
+    sound.playTap();
+    state.selectedRegPlan = btn.dataset.selectPlan;
+    openAuth('register');
+  });
 }
 
 /* ==================== View 2: Child Profile Picker ==================== */
@@ -3542,6 +3801,7 @@ function renderApp() {
     refreshFloatingDock();
     return;
   }
+  destroyAllSliders();
   if (state.view === 'admin' && state.user.role === 'admin') {
     renderAdminView(root);
     refreshFloatingDock();
@@ -3610,11 +3870,13 @@ async function boot() {
 
         // Always live-update outside price pills & any open Pricing Modal or plan dropdown
         const lowestPrice = getLowestPlanPriceLabel(siteConfig.plans);
-        const topPriceSpan = document.querySelector('#landing-top-price-btn span');
-        if (topPriceSpan) topPriceSpan.textContent = lowestPrice;
         const heroPriceBtn = document.getElementById('hero-open-pricing-btn');
-        if (heroPriceBtn) heroPriceBtn.textContent = `💳 ${lowestPrice}`;
+        if (heroPriceBtn) heroPriceBtn.textContent = `💳 Chỉ từ ${lowestPrice}`;
 
+        const inlinePricingWrap = document.getElementById('landing-inline-pricing-wrap');
+        if (inlinePricingWrap) {
+          inlinePricingWrap.innerHTML = renderPricingSectionHtml(siteConfig.data, { compact: false });
+        }
         const modalPricingWrap = document.getElementById('modal-landing-pricing-wrap');
         if (modalPricingWrap) {
           modalPricingWrap.innerHTML = renderPricingSectionHtml(siteConfig.data, { compact: true });

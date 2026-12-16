@@ -12,7 +12,7 @@ import { sound } from './audio.js';
 import { escapeHtml, formatDateVN } from './curriculum.js';
 import { siteConfig, siteMedia } from './media.js';
 
-export const CLIENT_BUILD_VERSION = 'v11.5';
+export const CLIENT_BUILD_VERSION = 'v12.0';
 const STORAGE_INSTALLED_VER = 'vtbn_app_version';
 const SESSION_RELOAD_TS = 'vtbn_upd_reload_ts';
 const SESSION_PENDING_VER = 'vtbn_upd_pending_ver';

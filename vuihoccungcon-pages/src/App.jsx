@@ -40,7 +40,7 @@ class GameErrorBoundary extends Component {
   }
 }
 
-const PAGES_VERSION = 'v1.4';
+const PAGES_VERSION = 'v1.5';
 const PAGES_CONTACT = {
   facebook: 'https://vuihoccungcon.ap.vn/',
   messenger: 'https://vuihoccungcon.ap.vn/',
@@ -49,6 +49,16 @@ const PAGES_CONTACT = {
   phoneDisplay: '0355.346.135',
 };
 const PAGES_RELEASES = [
+  {
+    version: 'v1.5',
+    date: '16/12/2026',
+    title: 'Bìa Đẳng Cấp Kiểu Monkey, 2 Thanh Ảnh Chuyển Đổi & Dải 5 Chỉ Số Nổi Bật',
+    notes: [
+      'Nâng cấp thanh đầu trang trắng thanh lịch kèm thanh ưu đãi tự chạy trên cùng',
+      'Thêm banner ảnh lớn chuyển cảnh với 2 hình minh họa phòng thu siêu nét',
+      'Thêm dải 5 chỉ số nổi bật & tối ưu hoàn hảo khi cầm dọc điện thoại',
+    ],
+  },
   {
     version: 'v1.4',
     date: '16/12/2026',
@@ -246,6 +256,9 @@ export default function App() {
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [pleadLevel, setPleadLevel] = useState(null);
+  const [promoIdx, setPromoIdx] = useState(0);
+  const [heroIdx, setHeroIdx] = useState(0);
+  const [slidersPaused, setSlidersPaused] = useState(false);
   const [showIntro, setShowIntro] = useState(() => {
     try {
       if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return false;
@@ -264,6 +277,15 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => { clearTimeout(t); window.removeEventListener('keydown', onKey); };
   }, [showIntro]);
+
+  // Auto-advance top promo & hero sliders (pauses on hover, active game, intro or reduced motion)
+  useEffect(() => {
+    if (activeGameId || showIntro || slidersPaused) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+    const pIv = setInterval(() => setPromoIdx((v) => (v + 1) % 3), 4500);
+    const hIv = setInterval(() => setHeroIdx((v) => (v + 1) % 2), 5500);
+    return () => { clearInterval(pIv); clearInterval(hIv); };
+  }, [activeGameId, showIntro, slidersPaused]);
   const [remEnabled, setRemEnabled] = useState(() => {
     try { return localStorage.getItem('vp_rem_enabled') !== '0'; } catch { return true; }
   });
@@ -385,9 +407,9 @@ export default function App() {
         </div>
       )}
 
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b-2 border-pink-100 shadow-sm">
-        <div className="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2.5 flex-wrap">
+      {/* Header — Clean Monkey-Style Pure White Flagship Bar */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-100 shadow-sm">
+        <div className="max-w-6xl mx-auto px-3 sm:px-5 py-2 flex items-center justify-between gap-2 flex-wrap">
           <button
             type="button"
             onClick={() => {
@@ -396,59 +418,164 @@ export default function App() {
               setShowIntro(true);
             }}
             title="Bấm xem lại Logo hoạt hình Mẹ dạy con"
-            className="flex items-center gap-3 text-left min-w-0"
+            className="flex items-center gap-2.5 text-left min-w-0"
           >
-            <span className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white shadow-md flex-shrink-0 p-0.5">
+            <span className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white shadow flex-shrink-0 p-0.5">
               <MomChildSvg mini idPrefix="hdr-pmc" />
-              <span className="absolute -top-1 -right-1 text-sm" aria-hidden="true">✨</span>
+              <span className="absolute -top-1 -right-1 text-xs" aria-hidden="true">✨</span>
             </span>
             <div className="min-w-0">
-              <div className="text-2xl sm:text-3xl font-black leading-none tracking-tight bg-gradient-to-r from-rose-500 via-amber-500 to-sky-500 bg-clip-text text-transparent truncate max-w-[54vw] sm:max-w-none drop-shadow-sm">
+              <div className="text-xl sm:text-2xl font-black leading-none tracking-tight bg-gradient-to-r from-rose-500 via-amber-500 to-sky-500 bg-clip-text text-transparent truncate max-w-[44vw] sm:max-w-none">
                 Vuihoccungcon
               </div>
-              <div className="mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-[11px] font-black text-amber-800">
+              <div className="hidden sm:block text-[11px] font-extrabold text-slate-500 mt-0.5">
                 🌸 Cô Trang • Bé 2–5 Tuổi
               </div>
             </div>
           </button>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             <button
               type="button"
               onClick={() => { playTap(); setShowUpdateModal(true); }}
-              className="px-3 py-2 rounded-2xl bg-emerald-50 border-2 border-emerald-200 font-extrabold text-sm text-emerald-800"
+              className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 font-extrabold text-xs sm:text-sm text-emerald-800"
               title="Kiểm tra & cập nhật trò chơi mới"
             >
-              🔄 Cập nhật ({PAGES_VERSION})
+              🔄 <span className="hidden sm:inline">Cập nhật</span> ({PAGES_VERSION})
             </button>
             <button
               type="button"
               onClick={() => { playTap(); setShowReminderModal(true); }}
-              className="px-3 py-2 rounded-2xl bg-rose-50 border-2 border-rose-200 font-extrabold text-sm text-rose-700"
+              className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 font-extrabold text-xs sm:text-sm text-rose-700"
               title="Lịch nhắc học 7h–8h–9h tối cùng Cô Trang"
             >
-              ⏰ Nhắc học
+              ⏰ <span className="hidden sm:inline">Nhắc học</span>
             </button>
             <button
               type="button"
               onClick={() => { playTap(); setShowProfileModal(true); }}
-              className="px-3.5 py-2 rounded-2xl bg-sky-50 border-2 border-sky-200 font-extrabold text-sm text-sky-900 flex items-center gap-1.5"
+              className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 font-extrabold text-xs sm:text-sm text-sky-900 flex items-center gap-1"
             >
-              <span className="text-lg">{progress.profile.avatar}</span>
-              <span>{progress.profile.name} ({progress.profile.age}t)</span>
+              <span>{progress.profile.avatar}</span>
+              <span className="max-w-[78px] sm:max-w-none truncate">{progress.profile.name}</span>
             </button>
             <button
               type="button"
               onClick={() => { playTap(); setShowCertsModal(true); }}
-              className="px-3.5 py-2 rounded-2xl bg-amber-100 border-2 border-amber-300 font-black text-sm text-amber-900"
+              className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-rose-500 text-white font-black text-xs sm:text-sm shadow-sm hover:bg-rose-600"
             >
-              ⭐ {progress.totalStars} • 🏅 {progress.certificates.length} Phiếu
+              ⭐ {progress.totalStars} • 🏅 {progress.certificates.length}
             </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 pt-6">
+      {/* Top Promo Auto-Sliding Banner + Editorial Hero Carousel + 5-Column Trust Bar */}
+      {!activeGame && (
+        <div onMouseEnter={() => setSlidersPaused(true)} onMouseLeave={() => setSlidersPaused(false)}>
+          {/* Top Promo Strip */}
+          <section className="relative w-full h-[72px] sm:h-[94px] overflow-hidden">
+            {[
+              { bg: 'from-rose-400 via-amber-400 to-cyan-400', img: '/images/promo-banner-1.jpg', tag: 'VUIHOCCUNGCON 2026', txt: 'HỌC QUA CHƠI MIỄN PHÍ — TỰ LƯU SAO & PHIẾU BÉ NGOAN!', cta: 'CHƠI NGAY' },
+              { bg: 'from-blue-600 via-sky-500 to-emerald-400', img: null, tag: 'LỊCH NHẮC HỌC 19H–20H–21H', txt: 'CÔ TRANG TỰ ĐỘNG NHẮC & NĂN NỈ BÉ VÀO HỌC MỖI TỐI!', cta: 'CÀI LỊCH' },
+              { bg: 'from-purple-600 via-pink-500 to-amber-400', img: null, tag: 'PHÒNG CHƠI DIỆU KỲ', txt: 'MỞ TỨC THÌ TRÊN IPHONE, IPAD, ANDROID, MACBOOK & WINDOWS!', cta: 'KHÁM PHÁ' },
+            ].map((s, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => { playTap(); if (i === 1) setShowReminderModal(true); else document.getElementById('pages-games-grid')?.scrollIntoView({ behavior: 'smooth' }); }}
+                className={`absolute inset-0 w-full h-full bg-gradient-to-r ${s.bg} transition-opacity duration-500 flex items-center justify-center px-3 sm:px-10 text-left ${promoIdx === i ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none'}`}
+              >
+                {s.img && <img src={s.img} alt="" className="absolute inset-0 w-full h-full object-cover object-center opacity-85" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+                <div className="relative z-10 max-w-5xl w-full flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="inline-block px-2 py-0.5 rounded-full bg-white/95 text-rose-700 font-black text-[10px] sm:text-xs">{s.tag}</span>
+                    <div className="text-white font-black text-xs sm:text-lg drop-shadow truncate">{s.txt}</div>
+                  </div>
+                  <span className="flex-shrink-0 px-3 sm:px-4 py-1.5 rounded-full bg-amber-300 text-amber-950 font-black text-[11px] sm:text-xs shadow">{s.cta}</span>
+                </div>
+              </button>
+            ))}
+          </section>
+
+          {/* Editorial Hero Image Carousel */}
+          <section className="relative w-full h-[300px] sm:h-[380px] bg-slate-900 overflow-hidden">
+            {[
+              { img: '/images/hero-slide-1.jpg', scrim: 'from-stone-950/75 via-stone-900/45 to-transparent', title: 'Vuihoccungcon', sub: `Chào ${progress.profile.name}! Học vui toàn diện cho bé 2–5 tuổi cùng Cô Trang` },
+              { img: '/images/hero-slide-2.jpg', scrim: 'from-indigo-950/80 via-blue-900/45 to-transparent', title: 'Học Mà Chơi', sub: 'Phòng Chơi Diệu Kỳ, Toán Tư Duy, Tiếng Anh & Phiếu Bé Ngoan siêu vui!' },
+            ].map((hs, i) => (
+              <div
+                key={i}
+                className={`absolute inset-0 transition-opacity duration-700 flex items-center ${heroIdx === i ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none'}`}
+              >
+                <img src={hs.img} alt={hs.title} className="absolute inset-0 w-full h-full object-cover object-center" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                <div className={`absolute inset-0 bg-gradient-to-r ${hs.scrim}`} />
+                <div className="relative z-10 max-w-6xl w-full mx-auto px-5 sm:px-10 pr-16 sm:pr-10">
+                  <div className="max-w-xl text-white">
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      <span className="px-2.5 py-1 rounded-lg bg-white/20 backdrop-blur border border-white/40 text-[11px] font-extrabold">🏆 Chuẩn Bộ GD&amp;ĐT</span>
+                      <span className="px-2.5 py-1 rounded-lg bg-white/20 backdrop-blur border border-white/40 text-[11px] font-extrabold">🧸 Phòng Chơi Diệu Kỳ</span>
+                      <span className="px-2.5 py-1 rounded-lg bg-white/20 backdrop-blur border border-white/40 text-[11px] font-extrabold">🏅 Phiếu Bé Ngoan</span>
+                    </div>
+                    <h1 className="text-3xl sm:text-5xl font-black leading-tight drop-shadow">{hs.title}</h1>
+                    <p className="text-sm sm:text-lg font-bold text-white/95 mt-1.5 drop-shadow">{hs.sub}</p>
+                    <div className="text-amber-300 text-lg tracking-widest mt-1 mb-3">★★★★★</div>
+                    <div className="flex flex-wrap gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => { playTap(); document.getElementById('pages-games-grid')?.scrollIntoView({ behavior: 'smooth' }); }}
+                        className="px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-black text-sm sm:text-base shadow-lg"
+                      >
+                        🎮 Vào chơi ngay!
+                      </button>
+                      <a
+                        href="https://vuihoccungcon.ap.vn/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-4 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 backdrop-blur border-2 border-white/75 text-white font-black text-sm sm:text-base"
+                      >
+                        🚀 Bản đầy đủ 260 trò
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex gap-2">
+              {[0, 1].map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setHeroIdx(d)}
+                  aria-label={`Ảnh bìa ${d + 1}`}
+                  className={`h-2.5 rounded-full transition-all ${heroIdx === d ? 'w-7 bg-white' : 'w-2.5 bg-white/55'}`}
+                />
+              ))}
+            </div>
+          </section>
+
+          {/* 5-Column Trust & Impact Stats Strip */}
+          <section className="bg-white border-b border-slate-100 shadow-sm">
+            <div className="max-w-6xl mx-auto px-3 py-3 grid grid-cols-2 sm:grid-cols-5 gap-2 sm:divide-x sm:divide-rose-100 text-center">
+              {[
+                { ico: '🏆', num: `${GAMES_CONFIG.length} Trò`, txt: 'Mở tức thì 0.3s' },
+                { ico: '⭐', num: `${progress.totalStars} Sao`, txt: 'Bé đã sưu tầm' },
+                { ico: '🏅', num: `${progress.certificates.length} Phiếu`, txt: 'Phiếu Bé Ngoan' },
+                { ico: '🔒', num: '100%', txt: 'Không quảng cáo' },
+                { ico: '📱', num: 'Đa Thiết Bị', txt: 'iOS · Android · PC' },
+              ].map((st, idx) => (
+                <div key={idx} className="px-2 py-1">
+                  <div className="text-lg leading-none">{st.ico}</div>
+                  <div className="text-base sm:text-lg font-black text-rose-600 leading-tight mt-0.5">{st.num}</div>
+                  <div className="text-[11px] font-bold text-slate-600">{st.txt}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      <main className="max-w-5xl mx-auto px-4 pt-6" id="pages-games-grid">
         {rewardBanner && !activeGame && (
           <div className="anim-pop mb-6 rounded-3xl bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400 p-5 text-white shadow-lg flex items-center justify-between gap-4 flex-wrap">
             <div>
@@ -489,9 +616,9 @@ export default function App() {
             {/* Whimsical Low-Text Picture-Rich Hero Banner */}
             <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white via-rose-50/70 to-sky-50/80 border-4 border-pink-200/80 shadow-md p-4 sm:p-6 mb-5 flex items-center justify-between gap-4 flex-wrap">
               <div className="relative z-10 flex flex-col gap-3">
-                <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
+                <h2 className="text-xl sm:text-2xl font-black text-slate-900">
                   Chào {progress.profile.name}! Chơi gì nào? 🎉
-                </h1>
+                </h2>
                 <div className="flex items-center gap-2 flex-wrap">
                   {[
                     { id: 'math', icon: '🔢', label: 'Đếm Số', cls: 'bg-amber-100 border-amber-300' },

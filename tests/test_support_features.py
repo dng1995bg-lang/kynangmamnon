@@ -413,7 +413,7 @@ class SupportFeaturesTests(unittest.TestCase):
         st_hz, hz = anon.req("GET", "/healthz")
         self.assertEqual(st_hz, 200)
         self.assertTrue(hz["ok"])
-        self.assertEqual(hz["version"], "11.5")
+        self.assertEqual(hz["version"], "12.0")
 
         # 3. Admin creates a customer directly with custom plan & formula-injection test name
         admin = self._admin()
@@ -540,9 +540,9 @@ class SupportFeaturesTests(unittest.TestCase):
         anon = HttpClient(self.port)
         st_r, rels = anon.req("GET", "/api/app/releases")
         self.assertEqual(st_r, 200)
-        self.assertEqual(rels["current"], "v11.5")
+        self.assertEqual(rels["current"], "v12.0")
         vers = [r["version"] for r in rels["releases"]]
-        self.assertEqual(vers[:5], ["v11.5", "v11.4", "v11.3", "v11.2", "v11.0"])
+        self.assertEqual(vers[:6], ["v12.0", "v11.5", "v11.4", "v11.3", "v11.2", "v11.0"])
 
         # 2. Create parent customer + child
         admin = self._admin()
@@ -561,12 +561,12 @@ class SupportFeaturesTests(unittest.TestCase):
         self.assertEqual(st_ch, 200)
         cid = ch_data["children"][0]["id"]
 
-        # 3. Non-admin cannot publish release (403); admin next-version suggests v11.6
-        st_forb, _ = parent.req("POST", "/api/admin/releases", {"version": "v11.6", "title": "Hack"})
+        # 3. Non-admin cannot publish release (403); admin next-version suggests v12.1
+        st_forb, _ = parent.req("POST", "/api/admin/releases", {"version": "v12.1", "title": "Hack"})
         self.assertEqual(st_forb, 403)
         st_nxt, nxt = admin.req("GET", "/api/admin/releases/next")
         self.assertEqual(st_nxt, 200)
-        self.assertEqual(nxt["next_version"], "v11.6")
+        self.assertEqual(nxt["next_version"], "v12.1")
 
         # Duplicate version -> 409 (including canonical variants v11.03 & v11.3.0); bad/huge/unicode -> 400
         st_dup, _ = admin.req("POST", "/api/admin/releases", {"version": "v11.3", "title": "Trùng bản cũ"})
@@ -605,20 +605,20 @@ class SupportFeaturesTests(unittest.TestCase):
         c_ori.close()
         self.assertEqual(r_ori.status, 403)
 
-        # Admin publishes v11.6 -> parent sees unread release inside /api/events!
+        # Admin publishes v12.1 -> parent sees unread release inside /api/events!
         st_pub, pub = admin.req("POST", "/api/admin/releases", {
-            "version": "v11.6",
+            "version": "v12.1",
             "title": "Thêm 5 trò chơi mới cho bé 2–5 tuổi",
             "notes": ["Thêm Đếm Sao Vũ Trụ", "Nhanh hơn trên iPhone"],
             "new_games": [{"id": "new-1", "name": "Đếm Sao Vũ Trụ", "emoji": "🚀"}],
             "total_games": 265,
         })
         self.assertEqual(st_pub, 201, pub)
-        self.assertEqual(pub["current"], "v11.6")
+        self.assertEqual(pub["current"], "v12.1")
 
         st_ev, ev_data = parent.req("GET", "/api/events")
         self.assertEqual(st_ev, 200)
-        self.assertEqual(ev_data["current_version"], "v11.6")
+        self.assertEqual(ev_data["current_version"], "v12.1")
         self.assertGreaterEqual(ev_data["unread_releases"], 1)
         self.assertGreaterEqual(ev_data["unread_count"], 1)
 
@@ -711,6 +711,12 @@ class SupportFeaturesTests(unittest.TestCase):
         cleaned_cfg = self.server.db.get_site_config()
         self.assertNotIn("Montessori", cleaned_cfg["brand"]["hero_badge"])
         self.assertIn("Bộ GD&ĐT", cleaned_cfg["brand"]["hero_badge"])
+
+        # 6. v12.0 Admin Slider Slots (promo_slide_1..3, hero_slide_1..3) accepted & invalid slot rejected
+        for sl in ("promo_slide_1", "promo_slide_2", "promo_slide_3", "hero_slide_1", "hero_slide_2", "hero_slide_3"):
+            parsed_sl = self.server.db.parse_media_slot(sl)
+            self.assertEqual(parsed_sl, ("public", sl, None))
+        self.assertIsNone(self.server.db.parse_media_slot("promo_slide_99"))
 
 
 class SixVoicesTests(unittest.TestCase):
