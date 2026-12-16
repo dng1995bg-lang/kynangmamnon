@@ -1,5 +1,5 @@
 // Vuihoccungcon v11.3 Service Worker — Instant Stale-While-Revalidate Shell + 1-Click Update + Study Reminders
-const STATIC_CACHE = 'vuihoccungcon-static-v11.5';
+const STATIC_CACHE = 'vuihoccungcon-static-v11.5.1';
 const KEEP_CACHES = new Set([STATIC_CACHE, 'vuihoccungcon-tts-v10']);
 const CORE_SHELL = [
   '/',
@@ -64,23 +64,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // CSS / JS / Catalog JSON -> Stale-While-Revalidate (instant paint + background refresh kept alive via waitUntil)
+  // CSS / JS / Catalog JSON -> Network-first (instant live updates on first load) with current STATIC_CACHE offline fallback
   if (url.pathname.startsWith('/css/') || url.pathname.startsWith('/js/') || url.pathname.startsWith('/data/')) {
     event.respondWith(
-      caches.match(req).then((cached) => {
-        const net = fetch(req)
-          .then(async (res) => {
-            if (res && res.ok && res.type === 'basic') {
-              const clone = res.clone();
-              const cache = await caches.open(STATIC_CACHE);
-              await cache.put(req, clone).catch(() => {});
-            }
-            return res;
-          })
-          .catch(() => cached);
-        event.waitUntil(net);
-        return cached || net;
-      })
+      (async () => {
+        const cache = await caches.open(STATIC_CACHE);
+        try {
+          const res = await fetch(req);
+          if (res && res.ok && res.type === 'basic') {
+            cache.put(req, res.clone()).catch(() => {});
+          }
+          return res;
+        } catch {
+          return cache.match(req);
+        }
+      })()
     );
     return;
   }

@@ -7,7 +7,7 @@
  */
 
 import { api } from './api.js';
-import { BGM_TRACKS, EN_ACCENTS, sound, SPEED_STEPS, VOICE_PERSONAS } from './audio.js';
+import { BGM_TRACKS, EN_ACCENTS, sound, SPEED_STEPS, VOICE_PERSONAS } from './audio.js?v=11.5';
 import {
   ALL_GAMES,
   AVATARS,
