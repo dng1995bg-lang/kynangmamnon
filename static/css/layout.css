@@ -5900,15 +5900,16 @@ body:has(#vhcc-intro-splash) .onepage-stage * {
     --mk-promo: 72px;
     --mk-stats: 82px;
   }
-  .mk-header-inner { padding: 6px 10px; gap: 6px; }
-  .mk-emblem { width: 40px !important; height: 40px !important; }
-  .mk-brand-title { font-size: clamp(1.06rem, 4.3vw, 1.32rem) !important; max-width: 39vw; }
+  .mk-header-inner { padding: 6px 8px; gap: 4px; }
+  .mk-brand { gap: 6px; min-width: 0; flex: 1 1 auto !important; overflow: hidden; }
+  .mk-emblem { width: 34px !important; height: 34px !important; flex-shrink: 0; }
+  .mk-brand-title { font-size: clamp(0.9rem, 3.8vw, 1.16rem) !important; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mk-brand-sub { display: none; }
-  .mk-head-actions { gap: 5px; }
+  .mk-head-actions { gap: 4px; flex-shrink: 0; }
   .mk-header .bgm-lbl { display: none; }
-  .mk-header .bgm-outside-pill { min-width: 36px; min-height: 36px; padding: 4px 7px; }
-  .mk-login-btn { min-height: 36px; padding: 5px 9px; font-size: 0.78rem; }
-  .mk-price-cta { min-height: 36px; padding: 6px 11px; font-size: 0.78rem; }
+  .mk-header .bgm-outside-pill { min-width: 32px; width: 32px; min-height: 32px; height: 32px; padding: 0; justify-content: center; }
+  .mk-login-btn { min-height: 32px; padding: 4px 8px; font-size: 0.74rem; gap: 3px; border-radius: 10px; }
+  .mk-price-cta { min-height: 32px; padding: 4px 9px; font-size: 0.74rem; border-radius: 10px; }
 
   .mk-promo-inner { padding: 0 12px; gap: 8px; }
   .mk-promo-kicker { font-size: 0.62rem; padding: 1px 7px; }
@@ -5928,23 +5929,34 @@ body:has(#vhcc-intro-splash) .onepage-stage * {
   .mk-btn-coral, .mk-btn-glass { width: 100%; min-height: 44px; font-size: 0.92rem; padding: 8px 14px; }
 
   .mk-stats-inner {
-    padding: 10px 8px;
-    display: grid;
-    grid-auto-flow: column;
-    grid-template-columns: none;
-    grid-auto-columns: 38%;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
+    padding: 12px 54px 12px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 6px;
+    overflow: visible;
   }
-  .mk-stats-inner::-webkit-scrollbar { display: none; }
-  .mk-stat-item { scroll-snap-align: start; padding: 4px 6px; }
-  .mk-stat-num { font-size: 1.05rem; }
-  .mk-stat-txt { font-size: 0.7rem; }
+  .mk-stat-item {
+    flex: 0 1 calc(50% - 6px);
+    padding: 7px 6px;
+    border-radius: 14px;
+    background: #FFF8FA;
+    border: 1px solid #FFE4E6;
+  }
+  .mk-stat-item + .mk-stat-item::before { display: none; }
+  .mk-stat-ico { font-size: 1.3rem; margin-bottom: 2px; }
+  .mk-stat-num { font-size: 1.02rem; }
+  .mk-stat-txt { font-size: 0.68rem; }
 
   .mk-section { padding: 26px 12px; }
   .mk-showcase-photos { grid-template-columns: 1fr; }
   .mk-sp-main { max-height: 240px; }
+}
+
+@media (max-width: 380px) {
+  .mk-emblem { width: 30px !important; height: 30px !important; }
+  .mk-brand-title { font-size: 0.86rem !important; }
+  .mk-login-btn, .mk-price-cta { padding: 4px 7px; font-size: 0.7rem; }
 }
 
 /* ==================== BULLETPROOF MOBILE PORTRAIT FIX (Fixes iPhone Bell Popover Left-Edge Clipping & 3-Row Topbar!) ==================== */

@@ -564,7 +564,7 @@ export default function App() {
                 { ico: '🔒', num: '100%', txt: 'Không quảng cáo' },
                 { ico: '📱', num: 'Đa Thiết Bị', txt: 'iOS · Android · PC' },
               ].map((st, idx) => (
-                <div key={idx} className="px-2 py-1">
+                <div key={idx} className={`px-2 py-1 ${idx === 4 ? 'col-span-2 sm:col-span-1' : ''}`}>
                   <div className="text-lg leading-none">{st.ico}</div>
                   <div className="text-base sm:text-lg font-black text-rose-600 leading-tight mt-0.5">{st.num}</div>
                   <div className="text-[11px] font-bold text-slate-600">{st.txt}</div>

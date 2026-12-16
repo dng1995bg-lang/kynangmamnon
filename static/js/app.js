@@ -582,13 +582,13 @@ function syncAllBgmButtons() {
     if (mode === 'pill') {
       btn.innerHTML = on
         ? `<span class="bgm-ico">🎶</span><span class="bgm-lbl">Nhạc: Bật</span>`
-        : `<span class="bgm-ico">🔕</span><span class="bgm-lbl">Tắt nhạc</span>`;
+        : `<span class="bgm-ico">🔇</span><span class="bgm-lbl">Tắt nhạc</span>`;
     } else if (mode === 'menu') {
-      btn.innerHTML = on ? '<span>🎶</span>Nhạc nền: Bật' : '<span>🔕</span>Nhạc nền: Tắt';
+      btn.innerHTML = on ? '<span>🎶</span>Nhạc nền: Bật' : '<span>🔇</span>Nhạc nền: Tắt';
     } else if (mode === 'modal') {
-      btn.textContent = on ? '🎶 Nhạc nền: BẬT' : '🔕 Nhạc nền: TẮT';
+      btn.textContent = on ? '🎶 Nhạc nền: BẬT' : '🔇 Nhạc nền: TẮT';
     } else {
-      btn.textContent = on ? '🎶' : '🔕';
+      btn.textContent = on ? '🎶' : '🔇';
     }
   });
 }
@@ -605,7 +605,7 @@ function bindBgmToggleButtons(container) {
       sound.unlockFromGesture();
       const on = sound.toggleBgm();
       syncAllBgmButtons();
-      showToast(on ? `🎶 Đang phát nhạc nền: ${sound.getBgmTrack().name}` : '🔕 Đã tắt hết nhạc nền');
+      showToast(on ? `🎶 Đang phát nhạc nền: ${sound.getBgmTrack().name}` : '🔇 Đã tắt hết nhạc nền');
     });
   });
   syncAllBgmButtons();
@@ -676,7 +676,7 @@ function renderTopbar() {
             ${sound.voiceEnabled ? '🔊' : '🔇'}
           </button>
           <button type="button" class="icon-btn-big bgm-outside-btn ${sound.bgmEnabled ? 'is-on' : ''}" id="topbar-bgm-btn" data-bgm-toggle="icon" title="${sound.bgmEnabled ? 'Tắt toàn bộ nhạc nền' : 'Bật nhạc nền'}" aria-label="Bật/tắt toàn bộ nhạc nền">
-            ${sound.bgmEnabled ? '🎶' : '🔕'}
+            ${sound.bgmEnabled ? '🎶' : '🔇'}
           </button>
           <div class="bell-wrap hide-in-kid-lock">
             <button type="button" class="bell-btn" id="toggle-bell-btn" title="Thông báo sự kiện từ Cô Trang" aria-label="Thông báo sự kiện">
@@ -766,7 +766,7 @@ function renderTopbar() {
               <button type="button" class="settings-item hide-in-kid-lock" id="menu-install-app-btn"><span>📲</span>Cài App lên máy</button>
               <button type="button" class="settings-item" id="open-voice-settings-btn"><span>🎙️</span>6 Giọng đọc AI</button>
               <button type="button" class="settings-item ${sound.voiceEnabled ? 'is-on' : ''}" id="menu-toggle-voice-btn"><span>${sound.voiceEnabled ? '🔊' : '🔇'}</span>${sound.voiceEnabled ? 'Giọng đọc: Bật' : 'Giọng đọc: Tắt'}</button>
-              <button type="button" class="settings-item ${sound.bgmEnabled ? 'is-on' : ''}" id="toggle-bgm-btn" data-bgm-toggle="menu"><span>${sound.bgmEnabled ? '🎶' : '🔕'}</span>${sound.bgmEnabled ? 'Nhạc nền: Bật' : 'Nhạc nền: Tắt'}</button>
+              <button type="button" class="settings-item ${sound.bgmEnabled ? 'is-on' : ''}" id="toggle-bgm-btn" data-bgm-toggle="menu"><span>${sound.bgmEnabled ? '🎶' : '🔇'}</span>${sound.bgmEnabled ? 'Nhạc nền: Bật' : 'Nhạc nền: Tắt'}</button>
               ${child ? `<button type="button" class="settings-item ${isAutoNextOn() ? 'is-on' : ''}" id="toggle-auto-next-btn"><span>🔁</span>${isAutoNextOn() ? 'Tự chuyển trò: Bật' : 'Tự chuyển trò: Tắt'}</button>` : ''}
               ${
                 child && siteConfig.safety?.enable_kid_lock !== false
@@ -1604,7 +1604,7 @@ function renderLanding(root) {
 
           <div class="mk-head-actions">
             <button type="button" class="btn btn-ghost btn-sm bgm-outside-pill ${sound.bgmEnabled ? 'is-on' : ''}" id="landing-bgm-btn" data-bgm-toggle="pill" title="${sound.bgmEnabled ? 'Tắt toàn bộ nhạc nền' : 'Bật nhạc nền'}" aria-label="Bật tắt nhạc nền">
-              <span class="bgm-ico">${sound.bgmEnabled ? '🎶' : '🔕'}</span><span class="bgm-lbl">${sound.bgmEnabled ? 'Nhạc' : 'Tắt'}</span>
+              <span class="bgm-ico">${sound.bgmEnabled ? '🎶' : '🔇'}</span><span class="bgm-lbl">${sound.bgmEnabled ? 'Nhạc' : 'Tắt'}</span>
             </button>
             <button type="button" class="mk-login-btn" id="landing-top-login-btn">🔑 <span>Đăng nhập</span></button>
             <button type="button" class="mk-price-cta" id="landing-top-price-btn">Bảng Giá</button>
@@ -3258,10 +3258,10 @@ function openVoiceSettingsModal() {
             <strong style="font-size:0.95rem;color:var(--ink-900);">🎶 Chọn 1 Trong 5 Nhạc Nền Trẻ Em &amp; Mức Âm Lượng</strong>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="audio-toggle ${sound.bgmEnabled ? 'is-on' : ''}" id="modal-toggle-bgm" data-bgm-toggle="modal">
-                ${sound.bgmEnabled ? '🎶 Nhạc nền: BẬT' : '🔕 Nhạc nền: TẮT'}
+                ${sound.bgmEnabled ? '🎶 Nhạc nền: BẬT' : '🔇 Nhạc nền: TẮT'}
               </button>
               <button type="button" class="audio-toggle ${sound.sfxEnabled ? 'is-on' : ''}" id="modal-toggle-sfx">
-                ${sound.sfxEnabled ? '👏 Vỗ tay: BẬT' : '🔕 Vỗ tay: TẮT'}
+                ${sound.sfxEnabled ? '👏 Vỗ tay: BẬT' : '🔇 Vỗ tay: TẮT'}
               </button>
             </div>
           </div>
@@ -3515,7 +3515,7 @@ function openVoiceSettingsModal() {
     sound.unlockFromGesture();
     const on = sound.toggleSfx();
     e.currentTarget.classList.toggle('is-on', on);
-    e.currentTarget.textContent = on ? '👏 Vỗ tay: BẬT' : '🔕 Vỗ tay: TẮT';
+    e.currentTarget.textContent = on ? '👏 Vỗ tay: BẬT' : '🔇 Vỗ tay: TẮT';
     if (on) sound.playApplause(false);
   });
 
