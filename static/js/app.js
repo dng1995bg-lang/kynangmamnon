@@ -9,6 +9,11 @@
 import { api } from './api.js';
 import { BGM_TRACKS, EN_ACCENTS, sound, SPEED_STEPS, VOICE_PERSONAS } from './audio.js';
 import {
+  destroyClassroomTimers,
+  mountStudentClassroomView,
+  mountTeacherWorkspaceView,
+} from './classroom.js';
+import {
   ALL_GAMES,
   AVATARS,
   DIFFICULTY_META,
@@ -316,6 +321,7 @@ async function selectChild(childId, targetView = 'hub') {
 function navigate(nextView, extra = {}) {
   stopRunner();
   closeUpNextOverlay();
+  destroyClassroomTimers();
   if (extra.topicId) {
     state.selectedTopicId = extra.topicId;
     state.topicDiffFilter = 'all';
@@ -630,6 +636,7 @@ function isMobileAppBarDismissed() {
 function renderTopbar() {
   const child = getActiveChild();
   const isAdmin = state.user?.role === 'admin';
+  const isTeacher = state.user?.role === 'teacher';
   const brandTitle = siteConfig.brand?.site_title || 'Vuihoccungcon';
   const unread = state.eventsData?.unread_count || 0;
   const recentEvs = (state.eventsData?.events || []).slice(0, 4);
@@ -652,22 +659,28 @@ function renderTopbar() {
         </button>
 
         ${
-          (child && state.view !== 'profiles') || isAdmin
+          (child && state.view !== 'profiles') || isAdmin || isTeacher
             ? `<nav class="nav-links" aria-label="Điều hướng chính">
                 ${
-                  child
-                    ? `<button type="button" class="nav-tab nav-big ${state.view === 'hub' || state.view === 'topic' || state.view === 'play' ? 'active' : ''}" data-nav="hub"><span class="nav-ico">🏠</span><span>Học</span></button>
-                       <button type="button" class="nav-tab nav-big ${state.view === 'rewards' ? 'active' : ''}" data-nav="rewards"><span class="nav-ico">🏅</span><span>Phiếu</span></button>
-                       <button type="button" class="nav-tab nav-big hide-in-kid-lock ${state.view === 'dashboard' || state.view === 'events' ? 'active' : ''}" data-nav="dashboard"><span class="nav-ico">👨‍👩‍👧</span><span>Bố mẹ</span></button>`
-                    : ''
-                }
-                ${
-                  isAdmin
-                    ? `<button type="button" class="nav-tab nav-tab-admin hide-in-kid-lock ${state.view === 'admin' ? 'active' : ''}" data-nav="admin">
-                        🛡️ Quản Trị
-                        <span id="admin-pending-badge" class="pending-count-badge" style="display:${state.adminPendingCount > 0 ? 'inline-flex' : 'none'};">${state.adminPendingCount || ''}</span>
-                      </button>`
-                    : ''
+                  isTeacher
+                    ? `<button type="button" class="nav-tab nav-big ${state.view === 'teacher' ? 'active' : ''}" data-nav="teacher"><span class="nav-ico">👩‍🏫</span><span>Lớp Của Tôi</span></button>`
+                    : `${
+                        child
+                          ? `<button type="button" class="nav-tab nav-big ${state.view === 'hub' || state.view === 'topic' || state.view === 'play' ? 'active' : ''}" data-nav="hub"><span class="nav-ico">🏠</span><span>Học</span></button>
+                             <button type="button" class="nav-tab nav-big ${state.view === 'classroom' || (isAdmin && state.view === 'teacher') ? 'active' : ''}" data-nav="${isAdmin ? 'teacher' : 'classroom'}"><span class="nav-ico">🎥</span><span>${isAdmin ? 'Dạy Online' : 'Lớp Online'}</span></button>
+                             <button type="button" class="nav-tab nav-big ${state.view === 'rewards' ? 'active' : ''}" data-nav="rewards"><span class="nav-ico">🏅</span><span>Phiếu</span></button>
+                             <button type="button" class="nav-tab nav-big hide-in-kid-lock ${state.view === 'dashboard' || state.view === 'events' ? 'active' : ''}" data-nav="dashboard"><span class="nav-ico">👨‍👩‍👧</span><span>Bố mẹ</span></button>`
+                          : ''
+                      }
+                      ${
+                        isAdmin
+                          ? `${!child ? `<button type="button" class="nav-tab nav-big ${state.view === 'teacher' ? 'active' : ''}" data-nav="teacher"><span class="nav-ico">🎥</span><span>Dạy Online</span></button>` : ''}
+                             <button type="button" class="nav-tab nav-tab-admin hide-in-kid-lock ${state.view === 'admin' ? 'active' : ''}" data-nav="admin">
+                              🛡️ Quản Trị
+                              <span id="admin-pending-badge" class="pending-count-badge" style="display:${state.adminPendingCount > 0 ? 'inline-flex' : 'none'};">${state.adminPendingCount || ''}</span>
+                            </button>`
+                          : ''
+                      }`
                 }
               </nav>`
             : ''
@@ -790,8 +803,8 @@ function renderTopbar() {
                   : ''
               }
               ${canCustomMedia && state.user ? `<button type="button" class="settings-item hide-in-kid-lock" id="open-profile-media-btn"><span>🎨</span>Đổi ảnh</button>` : ''}
-              ${!isAdmin && state.user ? `<button type="button" class="settings-item hide-in-kid-lock" id="open-redeem-promo-btn"><span>🎟️</span>Nhập mã miễn phí</button>` : ''}
-              ${!isAdmin && state.user ? `<button type="button" class="settings-item hide-in-kid-lock" id="open-upgrade-btn"><span>💎</span>Gói học</button>` : ''}
+              ${!isAdmin && !isTeacher && state.user ? `<button type="button" class="settings-item hide-in-kid-lock" id="open-redeem-promo-btn"><span>🎟️</span>Nhập mã miễn phí</button>` : ''}
+              ${!isAdmin && !isTeacher && state.user ? `<button type="button" class="settings-item hide-in-kid-lock" id="open-upgrade-btn"><span>💎</span>Gói học</button>` : ''}
               ${state.user ? `<button type="button" class="settings-item hide-in-kid-lock" id="open-customer-msg-btn"><span>💬</span>Nhắn Cô Trang</button>` : ''}
               <button type="button" class="settings-item hide-in-kid-lock" id="logout-btn"><span>🚪</span>Thoát</button>
             </div>
@@ -849,6 +862,10 @@ function bindTopbarEvents(root) {
   root.querySelector('#nav-brand-home')?.addEventListener('click', () => {
     sound.playTap();
     state.bellOpen = false;
+    if (state.user?.role === 'teacher') {
+      navigate('teacher');
+      return;
+    }
     navigate(getActiveChild() ? 'hub' : state.user?.role === 'admin' ? 'admin' : 'profiles');
   });
 
@@ -1247,7 +1264,9 @@ function bindLandingAuthEvents(scope, { onAfterAuthTabSwitch = null, closeModal 
     await Promise.all([refreshAdminPendingCount(), refreshEventsData()]);
     startEventsPolling();
     startReminderWatcher();
-    if (state.children.length === 1) {
+    if (state.user.role === 'teacher') {
+      navigate('teacher');
+    } else if (state.children.length === 1) {
       await selectChild(state.children[0].id, 'hub');
     } else if (state.children.length > 1) {
       navigate('profiles');
@@ -3160,6 +3179,31 @@ function renderEventsView(root) {
   });
 }
 
+function renderClassroomView(root) {
+  root.innerHTML = `${renderTopbar()}<main id="classroom-mount"></main>`;
+  bindTopbarEvents(root);
+  const mount = root.querySelector('#classroom-mount');
+  mountStudentClassroomView(mount, {
+    user: state.user,
+    showToast,
+    onBack: () => navigate(getActiveChild() ? 'hub' : 'profiles'),
+  });
+}
+
+function renderTeacherView(root) {
+  if (state.user?.role !== 'teacher' && state.user?.role !== 'admin') {
+    navigate('classroom');
+    return;
+  }
+  root.innerHTML = `${renderTopbar()}<main id="teacher-mount"></main>`;
+  bindTopbarEvents(root);
+  const mount = root.querySelector('#teacher-mount');
+  mountTeacherWorkspaceView(mount, {
+    user: state.user,
+    showToast,
+  });
+}
+
 function renderAdminView(root) {
   if (state.user?.role !== 'admin') {
     navigate('hub');
@@ -3816,6 +3860,9 @@ async function openCustomerMessageModal() {
 function getEffectiveView() {
   if (!state.user) return 'landing';
   if (state.view === 'admin' && state.user.role === 'admin') return 'admin';
+  if (state.user.role === 'teacher') return 'teacher';
+  if (state.view === 'teacher' && state.user.role === 'admin') return 'teacher';
+  if (state.view === 'classroom') return 'classroom';
   if (!getActiveChild() || state.view === 'profiles') return 'profiles';
   return state.view;
 }
@@ -3844,8 +3891,19 @@ function renderApp() {
     return;
   }
   destroyAllSliders();
+  destroyClassroomTimers();
   if (state.view === 'admin' && state.user.role === 'admin') {
     renderAdminView(root);
+    refreshFloatingDock();
+    return;
+  }
+  if (state.user.role === 'teacher' || (state.view === 'teacher' && state.user.role === 'admin')) {
+    renderTeacherView(root);
+    refreshFloatingDock();
+    return;
+  }
+  if (state.view === 'classroom') {
+    renderClassroomView(root);
     refreshFloatingDock();
     return;
   }
@@ -4085,7 +4143,9 @@ async function boot() {
       await Promise.all([refreshAdminPendingCount(), refreshEventsData()]);
       startEventsPolling();
       const active = getActiveChild();
-      if (active) {
+      if (state.user.role === 'teacher') {
+        state.view = 'teacher';
+      } else if (active) {
         state.activeChildId = active.id;
         await loadChildDashboard(active.id);
         state.view = 'hub';

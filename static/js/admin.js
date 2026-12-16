@@ -22,6 +22,7 @@ import { EVENT_CATEGORIES, renderChildAvatarHtml } from './events.js';
 import { THEME_PRESETS, compressImageFile, siteConfig, siteMedia } from './media.js';
 import { formatVndClient, renderPricingSectionHtml } from './payments.js';
 import { renderCertificateSvg, renderIconSvg } from './svg-art.js';
+import { mountAdminClassroomTab } from './classroom.js';
 
 const BANK_PRESETS = [
   { bin: '970418', short: 'BIDV', name: 'BIDV' },
@@ -43,6 +44,12 @@ function getDaysRemaining(isoStr) {
 
 function renderStatusBadge(u) {
   if (u.role === 'admin') return '<span class="pill pill-plum">👑 Quản trị viên</span>';
+  if (u.role === 'teacher') {
+    if (u.approval_status === 'suspended' || u.approval_status === 'rejected') {
+      return '<span class="pill" style="background:#FFE4E6;color:#BE123C;border:1.5px solid #FDA4AF;">🔒 Giáo viên (Khóa)</span>';
+    }
+    return '<span class="pill pill-sky">👩‍🏫 Giáo viên</span>';
+  }
   if (u.access_state === 'pending' || u.approval_status === 'pending') {
     return '<span class="pill" style="background:#FFF3CD;color:#9A5B00;border:1.5px solid #F7C948;">⏳ Chờ duyệt</span>';
   }
@@ -70,6 +77,7 @@ function renderOrderBadge(st) {
 
 function renderExpiryInfo(u) {
   if (u.role === 'admin') return 'Không giới hạn';
+  if (u.role === 'teacher') return '<strong style="color:#0284C7;">Tài khoản Giáo viên</strong>';
   if (u.approval_status === 'pending') return 'Chưa kích hoạt';
   if (u.approval_status === 'suspended' || u.approval_status === 'rejected') return 'Đã thu hồi phiên';
   if (!u.access_expires_at) return '<strong style="color:#047857;">∞ Vĩnh viễn</strong>';
@@ -226,10 +234,13 @@ export async function renderAdminPortal(container, callbacks) {
           </div>
         </div>
 
-        <!-- 9 Pro Self-Serve Admin Studio Tabs -->
+        <!-- 10 Pro Self-Serve Admin Studio Tabs -->
         <div class="admin-main-tabs">
           <button type="button" class="btn btn-sm ${activeTab === 'users' ? 'btn-primary' : 'btn-ghost'}" data-atab="users">
             👥 Học Viên (${uStats.total}) ${uStats.pending > 0 ? `<span class="pending-count-badge" style="display:inline-flex;">${uStats.pending}</span>` : ''}
+          </button>
+          <button type="button" class="btn btn-sm ${activeTab === 'classroom' ? 'btn-sky' : 'btn-ghost'}" data-atab="classroom">
+            🎥 Lớp Online &amp; Giáo Viên
           </button>
           <button type="button" class="btn btn-sm ${activeTab === 'messages' ? 'btn-coral' : 'btn-ghost'}" data-atab="messages">
             📩 Tin Nhắn Khách (${msgData.stats?.total || 0}) ${(msgData.unread || 0) > 0 ? `<span class="pending-count-badge" style="display:inline-flex;">${msgData.unread}</span>` : ''}
@@ -283,6 +294,7 @@ export async function renderAdminPortal(container, callbacks) {
 
     const body = container.querySelector('#admin-tab-body');
     if (activeTab === 'users') paintUsersTab(body);
+    else if (activeTab === 'classroom') mountAdminClassroomTab(body, { showToast: callbacks.showToast });
     else if (activeTab === 'messages') paintMessagesTab(body);
     else if (activeTab === 'promos') paintPromosTab(body);
     else if (activeTab === 'pricing') paintPricingAndOrdersTab(body);

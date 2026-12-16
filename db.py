@@ -1184,6 +1184,8 @@ class Database:
         st = user_row["approval_status"] if isinstance(user_row, sqlite3.Row) else user_row.get("approval_status")
         if st in ("suspended", "rejected"):
             return "suspended"
+        if role == "teacher":
+            return "ok"
         if st == "pending":
             return "pending"
         exp = user_row["access_expires_at"] if isinstance(user_row, sqlite3.Row) else user_row.get("access_expires_at")
@@ -1601,6 +1603,7 @@ class Database:
                    FROM users u
                    ORDER BY
                      CASE WHEN u.approval_status = 'pending' THEN 0
+                          WHEN u.role = 'teacher' THEN 2
                           WHEN u.role = 'admin' THEN 3
                           ELSE 1 END ASC,
                      u.created_at DESC"""
@@ -1649,13 +1652,13 @@ class Database:
                     days_rem = int(math.ceil((exp_dt - now_dt).total_seconds() / 86400.0))
                 d["days_remaining"] = days_rem
                 d["is_lifetime"] = bool(
-                    d["role"] != "admin"
+                    d["role"] not in ("admin", "teacher")
                     and d["approval_status"] == "approved"
                     and d["access_expires_at"] is None
                     and state == "ok"
                 )
                 d["expiring_soon"] = bool(
-                    d["role"] != "admin"
+                    d["role"] not in ("admin", "teacher")
                     and state == "ok"
                     and days_rem is not None
                     and 0 < days_rem <= 7
@@ -1663,7 +1666,7 @@ class Database:
                 d["user_bg_url"] = media_lookup.get(f"user_bg:{d['id']}")
                 d["user_avatar_url"] = media_lookup.get(f"user_avatar:{d['id']}")
                 d["children"] = children_by_user.get(d["id"], [])
-                if d["role"] != "admin":
+                if d["role"] not in ("admin", "teacher"):
                     stats["total"] += 1
                     if state == "pending":
                         stats["pending"] += 1
@@ -1820,6 +1823,12 @@ class Database:
                 (target_user_id,),
             ).fetchone()
             conn.execute("COMMIT")
+            if action in ("suspend", "reject"):
+                try:
+                    import classroom_store
+                    classroom_store.close_teacher_live_rooms(self, target_user_id, reason="locked")
+                except Exception:
+                    pass
             out = dict(updated)
             out["access_state"] = self.access_state(updated)
             return out, None
@@ -1849,6 +1858,11 @@ class Database:
             conn.execute("DELETE FROM users WHERE id = ?", (target_user_id,))
             self._log_audit(conn, admin_id, target_user_id, "delete_user", {"deleted_user_id": target_user_id})
             conn.execute("COMMIT")
+            try:
+                import classroom_store
+                classroom_store.close_teacher_live_rooms(self, target_user_id, reason="locked")
+            except Exception:
+                pass
             return True, None
         except Exception:
             conn.execute("ROLLBACK")
@@ -2639,6 +2653,11 @@ class Database:
                 return False, "Không tìm thấy hồ sơ bé."
             conn.execute("DELETE FROM site_media WHERE slot = ?", (f"child_avatar:{child_id}",))
             conn.execute("COMMIT")
+            try:
+                import classroom_store
+                classroom_store.close_teacher_live_rooms(self, target_user_id, reason="locked")
+            except Exception:
+                pass
             return True, None
         except Exception:
             conn.execute("ROLLBACK")
@@ -4646,6 +4665,19 @@ class Database:
                     "Thiết kế lại toàn bộ trang bìa chuyên nghiệp hiện đại: Header trắng thanh lịch, Thanh ảnh ưu đãi tự chạy trên cùng, Banner ảnh lớn chuyển cảnh & Dải 5 chỉ số nổi bật",
                     "Cho phép Quản trị viên tự tải & thay đổi trực tiếp 6 ảnh chuyển đổi (3 banner đầu trang + 3 ảnh bìa lớn) ngay trong mục Quản Trị",
                     "Sửa dứt điểm lỗi hộp Thông báo 🔔 bị che cạnh chữ & căn gọn thanh tiêu đề khi cầm dọc iPhone/Android",
+                ],
+                [],
+                260,
+            ),
+            (
+                "v13.0",
+                "2026-12-16",
+                "Lớp Học Online Trực Tuyến Kiểu Zoom, Lịch Học Theo Tài Khoản & Phân Quyền Giáo Viên Riêng",
+                [
+                    "Ra mắt mục Lớp Học Online (kiểu Zoom / VDO tương tác trực tiếp ngay trong web) để bé vào nghe cô giảng đúng khung giờ",
+                    "Xếp lịch học linh hoạt theo từng tài khoản học viên (Thứ 2–Chủ Nhật, khung giờ riêng & bảng đếm ngược giờ học)",
+                    "Hệ thống phân quyền Giáo viên (teacher) độc lập: mỗi cô quản lý riêng lớp học, mở/đóng phòng trực tuyến, điểm danh & nhận xét học sinh lớp mình mà không ảnh hưởng quyền Quản trị chính",
+                    "Nâng cấp nút Tải App nổi bật góc trên phải & hộp thoại Cài App kiểu App Store cho đủ 5 nền tảng",
                 ],
                 [],
                 260,

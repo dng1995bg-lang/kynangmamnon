@@ -20,7 +20,7 @@ WORKDIR /app
 RUN pip install --no-cache-dir "sherpa-onnx==1.12.40" "lameenc==1.8.1"
 
 COPY huggingface/prepare_models.py /app/prepare_models.py
-COPY db.py support_store.py vbee_tts.py server.py prewarm_tts.py /app/
+COPY db.py support_store.py classroom_store.py vbee_tts.py server.py prewarm_tts.py /app/
 COPY static /app/static
 
 RUN mkdir -p /app/data/tts_cache /app/data/tts_models && chown -R user:user /app

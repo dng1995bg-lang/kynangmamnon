@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 from db import Database, MAX_SQLITE_INT, PAYMENT_PLANS, VALID_AGES
+import classroom_store
 import support_store
 from vbee_tts import VbeeTTSService
 
@@ -139,6 +140,7 @@ class AppHTTPServer(http.server.ThreadingHTTPServer):
         self.tts_limiter = SlidingWindowRateLimiter(max_hits=120, window_sec=60.0)
         self.tts_bg_limiter = SlidingWindowRateLimiter(max_hits=300, window_sec=60.0)
         self.req_semaphore = threading.BoundedSemaphore(MAX_CONCURRENT_REQUESTS)
+        classroom_store.ensure_tables(self.db)
         super().__init__(server_address, RequestHandlerClass)
 
 
@@ -244,6 +246,12 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
 
     def _current_user(self) -> Optional[Dict[str, Any]]:
         return self.server.db.get_user_by_session(self._get_session_token())
+
+    def _require_role(self, user: Dict[str, Any], *roles: str, msg: str = "Bạn không có quyền truy cập mục này.") -> bool:
+        if user.get("role") not in roles:
+            self._send_json({"error": msg}, status=403)
+            return False
+        return True
 
     def _require_active(self, user: Dict[str, Any]) -> bool:
         """Hard paywall gate: blocks all learning/game/profile APIs once 3-day trial or paid plan expires."""
@@ -354,12 +362,19 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
 
     def _send_security_headers(self) -> None:
         self.send_header("X-Content-Type-Options", "nosniff")
+        embed_origins = '"https://vdo.ninja" "https://meet.ffmuc.net" "https://jitsi.riot.im"'
         if self._is_hf_space():
             self.send_header("Content-Security-Policy", "frame-ancestors 'self' https://huggingface.co https://*.hf.space")
-            self.send_header("Permissions-Policy", 'camera=(self "https://huggingface.co")')
+            self.send_header(
+                "Permissions-Policy",
+                f'camera=(self "https://huggingface.co" {embed_origins}), microphone=(self {embed_origins}), display-capture=(self {embed_origins})',
+            )
         else:
             self.send_header("X-Frame-Options", "SAMEORIGIN")
-            self.send_header("Permissions-Policy", "camera=(self)")
+            self.send_header(
+                "Permissions-Policy",
+                f"camera=(self {embed_origins}), microphone=(self {embed_origins}), display-capture=(self {embed_origins})",
+            )
 
     def _send_json(
         self,
@@ -479,7 +494,7 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
         path = parsed.path
 
         if path in ("/api/health", "/healthz"):
-            self._send_json({"ok": True, "app": "Vuihoccungcon", "domain": "vuihoccungcon.ap.vn", "version": "12.0"})
+            self._send_json({"ok": True, "app": "Vuihoccungcon", "domain": "vuihoccungcon.ap.vn", "version": "13.0"})
             return
 
         if path == "/api/app/releases":
@@ -785,6 +800,85 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json({"unread_messages": support_store.count_unread_messages(self.server.db)})
             return
 
+        # ---------- v13.0 Online Classroom & Scoped Teacher RBAC (GET) ----------
+        if path == "/api/classroom/mine":
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if not self._require_active(user):
+                return
+            self._send_json(classroom_store.student_list_my_classes(self.server.db, user))
+            return
+
+        m_cls_join = re.fullmatch(r"/api/classroom/(\d+)/join", path)
+        if m_cls_join:
+            cid = _valid_id(m_cls_join.group(1))
+            if cid is None:
+                self._send_json({"error": "Mã lớp học không hợp lệ."}, status=400)
+                return
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if not self._require_active(user):
+                return
+            if not self.server.auth_limiter.allow(f"cls_join:{user['id']}"):
+                self._send_json({"error": "Bạn thao tác vào lớp quá nhanh. Vui lòng thử lại sau vài giây."}, status=429)
+                return
+            data, jerr, jst = classroom_store.student_join_class(self.server.db, user, cid)
+            if jerr or not data:
+                self._send_json({"error": jerr or "Không thể vào lớp học lúc này."}, status=jst)
+                return
+            self._send_json(data)
+            return
+
+        if path == "/api/teacher/classes":
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if not self._require_role(user, "teacher", "admin", msg="Chỉ Giáo viên hoặc Quản trị viên mới xem được mục này."):
+                return
+            if not self._require_active(user):
+                return
+            self._send_json(classroom_store.teacher_list_classes(self.server.db, user))
+            return
+
+        m_tch_cls = re.fullmatch(r"/api/teacher/classes/(\d+)", path)
+        if m_tch_cls:
+            cid = _valid_id(m_tch_cls.group(1))
+            if cid is None:
+                self._send_json({"error": "Mã lớp học không hợp lệ."}, status=400)
+                return
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if not self._require_role(user, "teacher", "admin", msg="Chỉ Giáo viên hoặc Quản trị viên mới xem được lớp học này."):
+                return
+            if not self._require_active(user):
+                return
+            detail = classroom_store.teacher_get_class_detail(self.server.db, user, cid)
+            if not detail:
+                self._send_json({"error": "Không tìm thấy lớp học."}, status=404)
+                return
+            self._send_json(detail)
+            return
+
+        if path in ("/api/admin/teachers", "/api/admin/classes"):
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if not self._require_role(user, "admin", msg="Chỉ Quản trị viên chính mới xem được mục này."):
+                return
+            if path == "/api/admin/teachers":
+                self._send_json({"teachers": classroom_store.admin_list_teachers(self.server.db)})
+            else:
+                self._send_json(classroom_store.admin_list_classes(self.server.db))
+            return
+
         if path.startswith("/api/"):
             self._send_json({"error": "API endpoint không tồn tại."}, status=404)
             return
@@ -812,7 +906,7 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 email=body.get("email"),
                 password=body.get("password"),
                 full_name=body.get("full_name"),
-                role=body.get("role", "parent"),
+                role="parent",
                 first_child_name=body.get("child_name"),
                 first_child_age=child_age,
                 first_child_avatar=body.get("child_avatar", "capybara"),
@@ -1722,6 +1816,172 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json({"event": saved, "events": self.server.db.admin_list_events()}, status=201)
             return
 
+        # ---------- v13.0 Online Classroom & Scoped Teacher RBAC (POST) ----------
+        if path == "/api/admin/teachers":
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if not self._require_role(user, "admin", msg="Chỉ Quản trị viên chính mới được tạo tài khoản giáo viên."):
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            t_user, temp_pw, terr = classroom_store.admin_create_teacher(self.server.db, user["id"], body, ip=client_ip)
+            if terr or not t_user:
+                self._send_json({"error": terr or "Không tạo được tài khoản giáo viên."}, status=400)
+                return
+            self._send_json(
+                {
+                    "teacher": t_user,
+                    "temp_password": temp_pw,
+                    "teachers": classroom_store.admin_list_teachers(self.server.db),
+                },
+                status=201,
+            )
+            return
+
+        if path == "/api/admin/classes":
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if not self._require_role(user, "admin", msg="Chỉ Quản trị viên chính mới được tạo lớp học mới."):
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            cls, cerr = classroom_store.admin_create_class(self.server.db, user["id"], body)
+            if cerr or not cls:
+                self._send_json({"error": cerr or "Không tạo được lớp học."}, status=400)
+                return
+            self._send_json({"classroom": cls, **classroom_store.admin_list_classes(self.server.db)}, status=201)
+            return
+
+        m_adm_enr = re.fullmatch(r"/api/admin/classes/(\d+)/students", path)
+        if m_adm_enr:
+            cid = _valid_id(m_adm_enr.group(1))
+            if cid is None:
+                self._send_json({"error": "Mã lớp học không hợp lệ."}, status=400)
+                return
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if not self._require_role(user, "admin", msg="Chỉ Quản trị viên chính mới được xếp học sinh vào lớp."):
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            enr, eerr = classroom_store.admin_enroll_student(self.server.db, cid, body)
+            if eerr or not enr:
+                self._send_json({"error": eerr or "Không xếp được học viên vào lớp."}, status=400)
+                return
+            self._send_json({"enrollment": enr, **classroom_store.admin_list_classes(self.server.db)}, status=201)
+            return
+
+        m_tch_live = re.fullmatch(r"/api/teacher/classes/(\d+)/live", path)
+        if m_tch_live:
+            cid = _valid_id(m_tch_live.group(1))
+            if cid is None:
+                self._send_json({"error": "Mã lớp học không hợp lệ."}, status=400)
+                return
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if not self._require_role(user, "teacher", "admin", msg="Chỉ Giáo viên hoặc Quản trị viên mới được mở/đóng lớp học."):
+                return
+            if not self._require_active(user):
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            detail, lerr, lst = classroom_store.teacher_set_live(self.server.db, user, cid, body.get("action") or "")
+            if lerr or not detail:
+                self._send_json({"error": lerr or "Không thể thay đổi trạng thái phòng học."}, status=lst)
+                return
+            self._send_json(detail)
+            return
+
+        m_tch_hb = re.fullmatch(r"/api/teacher/classes/(\d+)/heartbeat", path)
+        if m_tch_hb:
+            cid = _valid_id(m_tch_hb.group(1))
+            if cid is None:
+                self._send_json({"error": "Mã lớp học không hợp lệ."}, status=400)
+                return
+            if not self._check_same_origin():
+                self._send_json({"error": "Origin không hợp lệ."}, status=403)
+                return
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if not self._require_role(user, "teacher", "admin"):
+                return
+            if not self._require_active(user):
+                return
+            ok, hst = classroom_store.teacher_heartbeat(self.server.db, user, cid)
+            if hst == 404:
+                self._send_json({"error": "Không tìm thấy lớp học."}, status=404)
+                return
+            self._send_json({"ok": ok})
+            return
+
+        m_tch_att = re.fullmatch(r"/api/teacher/classes/(\d+)/attendance", path)
+        if m_tch_att:
+            cid = _valid_id(m_tch_att.group(1))
+            if cid is None:
+                self._send_json({"error": "Mã lớp học không hợp lệ."}, status=400)
+                return
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if not self._require_role(user, "teacher", "admin", msg="Chỉ Giáo viên phụ trách lớp mới được điểm danh."):
+                return
+            if not self._require_active(user):
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            res, aerr, ast = classroom_store.teacher_mark_attendance(self.server.db, user, cid, body)
+            if aerr or not res:
+                self._send_json({"error": aerr or "Không lưu được điểm danh."}, status=ast)
+                return
+            self._send_json(res)
+            return
+
+        m_tch_note = re.fullmatch(r"/api/teacher/classes/(\d+)/notes", path)
+        if m_tch_note:
+            cid = _valid_id(m_tch_note.group(1))
+            if cid is None:
+                self._send_json({"error": "Mã lớp học không hợp lệ."}, status=400)
+                return
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if not self._require_role(user, "teacher", "admin", msg="Chỉ Giáo viên phụ trách lớp mới gửi được nhận xét."):
+                return
+            if not self._require_active(user):
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            res, nerr, nst = classroom_store.teacher_add_note(self.server.db, user, cid, body)
+            if nerr or not res:
+                self._send_json({"error": nerr or "Không lưu được nhận xét."}, status=nst)
+                return
+            self._send_json({"note": res}, status=201)
+            return
+
         self._send_json({"error": "API endpoint không tồn tại."}, status=404)
 
     def do_PATCH(self) -> None:
@@ -1750,6 +2010,88 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json({"error": serr or "Không lưu được lịch nhắc học."}, status=400)
                 return
             self._send_json({"ok": True, "prefs": saved})
+            return
+
+        # ---------- v13.0 Online Classroom & Scoped Teacher RBAC (PUT) ----------
+        m_adm_tch_upd = re.fullmatch(r"/api/admin/teachers/(\d+)", path)
+        if m_adm_tch_upd:
+            tid = _valid_id(m_adm_tch_upd.group(1))
+            if tid is None:
+                self._send_json({"error": "Mã giáo viên không hợp lệ."}, status=400)
+                return
+            if not self._require_role(user, "admin", msg="Chỉ Quản trị viên chính mới được sửa tài khoản giáo viên."):
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            res, uerr = classroom_store.admin_update_teacher(self.server.db, user["id"], tid, body, ip=client_ip)
+            if uerr or not res:
+                self._send_json({"error": uerr or "Không cập nhật được giáo viên."}, status=400)
+                return
+            self._send_json({"ok": True, "teachers": classroom_store.admin_list_teachers(self.server.db)})
+            return
+
+        m_adm_cls_upd = re.fullmatch(r"/api/admin/classes/(\d+)", path)
+        if m_adm_cls_upd:
+            cid = _valid_id(m_adm_cls_upd.group(1))
+            if cid is None:
+                self._send_json({"error": "Mã lớp học không hợp lệ."}, status=400)
+                return
+            if not self._require_role(user, "admin", msg="Chỉ Quản trị viên chính mới được chỉnh sửa lớp học."):
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            res, cerr = classroom_store.admin_update_class(self.server.db, cid, body)
+            if cerr or not res:
+                self._send_json({"error": cerr or "Không cập nhật được lớp học."}, status=400)
+                return
+            self._send_json({"classroom": res, **classroom_store.admin_list_classes(self.server.db)})
+            return
+
+        m_tch_room = re.fullmatch(r"/api/teacher/classes/(\d+)/room", path)
+        if m_tch_room:
+            cid = _valid_id(m_tch_room.group(1))
+            if cid is None:
+                self._send_json({"error": "Mã lớp học không hợp lệ."}, status=400)
+                return
+            if not self._require_role(user, "teacher", "admin", msg="Chỉ Giáo viên phụ trách mới cấu hình được phòng học."):
+                return
+            if not self._require_active(user):
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            detail, rerr, rst = classroom_store.teacher_update_room(self.server.db, user, cid, body)
+            if rerr or not detail:
+                self._send_json({"error": rerr or "Không lưu được cấu hình phòng học."}, status=rst)
+                return
+            self._send_json(detail)
+            return
+
+        m_stu_slots = re.fullmatch(r"/api/teacher/classes/(\d+)/students/(\d+)/slots", path)
+        if m_stu_slots:
+            cid = _valid_id(m_stu_slots.group(1))
+            suid = _valid_id(m_stu_slots.group(2))
+            if cid is None or suid is None:
+                self._send_json({"error": "Mã lớp hoặc mã học viên không hợp lệ."}, status=400)
+                return
+            if not self._require_role(user, "teacher", "admin", msg="Chỉ Giáo viên phụ trách hoặc Quản trị viên mới xếp được lịch riêng."):
+                return
+            if not self._require_active(user):
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            res, serr, sst = classroom_store.set_student_schedule_override(self.server.db, user, cid, suid, body)
+            if serr or not res:
+                self._send_json({"error": serr or "Không cập nhật được lịch học riêng."}, status=sst)
+                return
+            self._send_json(res)
             return
 
         m_admin_user_upd = re.fullmatch(r"/api/admin/users/(\d+)", path)
@@ -1974,6 +2316,37 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json({"error": "Không tìm thấy mã."}, status=404)
                 return
             self._send_json({"promos": support_store.admin_list_promos(self.server.db)})
+            return
+
+        # ---------- v13.0 Online Classroom (DELETE — Admin Only) ----------
+        m_del_cls = re.fullmatch(r"/api/admin/classes/(\d+)", path)
+        if m_del_cls:
+            if not self._require_role(user, "admin", msg="Chỉ Quản trị viên chính mới được xóa/lưu trữ lớp học."):
+                return
+            cid = _valid_id(m_del_cls.group(1))
+            if cid is None:
+                self._send_json({"error": "Mã lớp học không hợp lệ."}, status=400)
+                return
+            ok, derr = classroom_store.admin_archive_class(self.server.db, cid)
+            if not ok:
+                self._send_json({"error": derr or "Không tìm thấy lớp học."}, status=404)
+                return
+            self._send_json({"ok": True, **classroom_store.admin_list_classes(self.server.db)})
+            return
+
+        m_del_enr = re.fullmatch(r"/api/admin/classes/(\d+)/students/(\d+)", path)
+        if m_del_enr:
+            if not self._require_role(user, "admin", msg="Chỉ Quản trị viên chính mới được gỡ học viên khỏi lớp."):
+                return
+            cid = _valid_id(m_del_enr.group(1))
+            suid = _valid_id(m_del_enr.group(2))
+            if cid is None or suid is None:
+                self._send_json({"error": "Mã lớp hoặc học viên không hợp lệ."}, status=400)
+                return
+            if not classroom_store.admin_remove_student(self.server.db, cid, suid):
+                self._send_json({"error": "Không tìm thấy học viên trong lớp."}, status=404)
+                return
+            self._send_json({"ok": True, **classroom_store.admin_list_classes(self.server.db)})
             return
 
         m_child = re.fullmatch(r"/api/children/(\d+)", path)

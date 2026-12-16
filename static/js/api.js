@@ -188,4 +188,37 @@ export const api = {
   getSiteMedia: () => request('/api/site-media', { method: 'GET' }),
   adminUploadMedia: (slot, blob) => uploadBinary(`/api/admin/media/${encodeURIComponent(slot)}`, blob),
   adminDeleteMedia: (slot) => request(`/api/admin/media/${encodeURIComponent(slot)}`, { method: 'DELETE' }),
+
+  // v13.0 Online Classroom & Scoped Teacher RBAC
+  getMyClassrooms: () => request('/api/classroom/mine', { method: 'GET' }),
+  joinClassroom: (classId) => request(`/api/classroom/${classId}/join`, { method: 'GET' }),
+
+  teacherListClasses: () => request('/api/teacher/classes', { method: 'GET' }),
+  teacherGetClass: (classId) => request(`/api/teacher/classes/${classId}`, { method: 'GET' }),
+  teacherSetLive: (classId, action) =>
+    request(`/api/teacher/classes/${classId}/live`, { method: 'POST', body: { action } }),
+  teacherHeartbeat: (classId) =>
+    request(`/api/teacher/classes/${classId}/heartbeat`, { method: 'POST', body: {} }),
+  teacherUpdateRoom: (classId, payload) =>
+    request(`/api/teacher/classes/${classId}/room`, { method: 'PUT', body: payload }),
+  setStudentSchedule: (classId, userId, payload) =>
+    request(`/api/teacher/classes/${classId}/students/${userId}/slots`, { method: 'PUT', body: payload }),
+  teacherMarkAttendance: (classId, payload) =>
+    request(`/api/teacher/classes/${classId}/attendance`, { method: 'POST', body: payload }),
+  teacherAddNote: (classId, payload) =>
+    request(`/api/teacher/classes/${classId}/notes`, { method: 'POST', body: payload }),
+
+  adminListTeachers: () => request('/api/admin/teachers', { method: 'GET' }),
+  adminCreateTeacher: (payload) => request('/api/admin/teachers', { method: 'POST', body: payload }),
+  adminUpdateTeacher: (teacherId, payload) =>
+    request(`/api/admin/teachers/${teacherId}`, { method: 'PUT', body: payload }),
+  adminListClasses: () => request('/api/admin/classes', { method: 'GET' }),
+  adminCreateClass: (payload) => request('/api/admin/classes', { method: 'POST', body: payload }),
+  adminUpdateClass: (classId, payload) =>
+    request(`/api/admin/classes/${classId}`, { method: 'PUT', body: payload }),
+  adminArchiveClass: (classId) => request(`/api/admin/classes/${classId}`, { method: 'DELETE' }),
+  adminEnrollStudent: (classId, payload) =>
+    request(`/api/admin/classes/${classId}/students`, { method: 'POST', body: payload }),
+  adminRemoveStudent: (classId, userId) =>
+    request(`/api/admin/classes/${classId}/students/${userId}`, { method: 'DELETE' }),
 };
