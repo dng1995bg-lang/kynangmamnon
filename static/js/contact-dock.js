@@ -48,7 +48,7 @@ export function sanitizeHttpsUrl(raw) {
   if (!s) return null;
   try {
     const u = new URL(s);
-    if (u.protocol !== 'https:') return null;
+    if (u.protocol !== 'https:' || !u.hostname || u.username || u.password) return null;
     return u.toString();
   } catch {
     return null;

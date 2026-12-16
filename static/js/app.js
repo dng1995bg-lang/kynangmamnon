@@ -3468,10 +3468,17 @@ async function openCustomerMessageModal() {
 
 /* ==================== Main Render & Boot ==================== */
 
+function getEffectiveView() {
+  if (!state.user) return 'landing';
+  if (state.view === 'admin' && state.user.role === 'admin') return 'admin';
+  if (!getActiveChild() || state.view === 'profiles') return 'profiles';
+  return state.view;
+}
+
 function refreshFloatingDock() {
   syncContactDock({
     user: state.user,
-    view: state.user ? state.view : 'landing',
+    view: getEffectiveView(),
     kidLockActive: screenTime.kidLockActive,
     bank: siteConfig.bank,
     onFallbackContact: openLandingContactModal,

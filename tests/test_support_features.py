@@ -669,11 +669,15 @@ class SupportFeaturesTests(unittest.TestCase):
         self.assertEqual(st_dst, 200)
         self.assertTrue(rem_dst["studied_today"])
 
-        # 5. v11.4 Contact Dock config validation (Facebook & Messenger HTTPS-only) + Montessori cleanup migration
+        # 5. v11.4 Contact Dock config validation (Facebook & Messenger HTTPS-only + malformed/port checks) + Montessori cleanup migration
         st_fb_bad, _ = admin.req("PUT", "/api/admin/site-config", {"bank": {"support_facebook": "http://insecure.example"}})
         self.assertEqual(st_fb_bad, 400)
+        st_fb_mal, _ = admin.req("PUT", "/api/admin/site-config", {"bank": {"support_facebook": "https://[invalid"}})
+        self.assertEqual(st_fb_mal, 400)
         st_ms_bad, _ = admin.req("PUT", "/api/admin/site-config", {"bank": {"support_messenger": "javascript:alert(1)"}})
         self.assertEqual(st_ms_bad, 400)
+        st_ms_port, _ = admin.req("PUT", "/api/admin/site-config", {"bank": {"support_messenger": "https://m.me:99999/page"}})
+        self.assertEqual(st_ms_port, 400)
         st_ms_ok, ms_ok = admin.req("PUT", "/api/admin/site-config", {
             "bank": {
                 "support_facebook": "https://facebook.com/vuihoccungcon",

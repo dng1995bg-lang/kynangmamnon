@@ -3417,15 +3417,41 @@ class Database:
                     current["bank"]["support_hotline"] = clean_str(b_in["support_hotline"], 30)
                 if "support_facebook" in b_in:
                     fb = clean_str(b_in["support_facebook"], 180)
-                    if fb and not fb.startswith("https://"):
-                        conn.execute("ROLLBACK")
-                        return None, "Link Facebook phải bắt đầu bằng https://"
+                    if fb:
+                        try:
+                            u_fb = urllib.parse.urlsplit(fb)
+                            _ = u_fb.port
+                            fb_valid = (
+                                u_fb.scheme == "https"
+                                and bool(u_fb.hostname)
+                                and not u_fb.username
+                                and not u_fb.password
+                                and not any(ch.isspace() for ch in fb)
+                            )
+                        except ValueError:
+                            fb_valid = False
+                        if not fb_valid:
+                            conn.execute("ROLLBACK")
+                            return None, "Link Facebook phải là địa chỉ https:// hợp lệ (VD: https://facebook.com/...)"
                     current["bank"]["support_facebook"] = fb
                 if "support_messenger" in b_in:
                     ms = clean_str(b_in["support_messenger"], 180)
-                    if ms and not ms.startswith("https://"):
-                        conn.execute("ROLLBACK")
-                        return None, "Link Messenger phải bắt đầu bằng https:// (VD: https://m.me/...)"
+                    if ms:
+                        try:
+                            u_ms = urllib.parse.urlsplit(ms)
+                            _ = u_ms.port
+                            ms_valid = (
+                                u_ms.scheme == "https"
+                                and bool(u_ms.hostname)
+                                and not u_ms.username
+                                and not u_ms.password
+                                and not any(ch.isspace() for ch in ms)
+                            )
+                        except ValueError:
+                            ms_valid = False
+                        if not ms_valid:
+                            conn.execute("ROLLBACK")
+                            return None, "Link Messenger phải là địa chỉ https:// hợp lệ (VD: https://m.me/...)"
                     current["bank"]["support_messenger"] = ms
 
             if isinstance(patch.get("brand"), dict):

@@ -4682,9 +4682,6 @@ body:has(#modal-root > *) .contact-dock {
   gap: 10px;
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
-.contact-dock.is-collapsed .contact-dock-items {
-  display: none;
-}
 .dock-btn {
   position: relative;
   display: inline-flex;
@@ -4810,6 +4807,7 @@ body:has(#modal-root > *) .contact-dock {
   .stage-mascot.m-peek { --m-size: 48px; right: 2px; bottom: -4px; }
   .onepage-stage .onepage-classroom { left: -12px; bottom: -4px; }
   .dock-toggle-btn { display: inline-flex; }
+  .contact-dock.is-collapsed .contact-dock-items { display: none; }
   .contact-dock {
     right: max(8px, env(safe-area-inset-right));
     bottom: max(10px, env(safe-area-inset-bottom));

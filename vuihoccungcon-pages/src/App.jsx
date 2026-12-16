@@ -679,8 +679,7 @@ export default function App() {
           aria-label="Liên hệ nhanh Facebook, Messenger, Zalo, Hotline"
           className="fixed right-3 bottom-4 z-40 flex flex-col items-end gap-2.5"
         >
-          {!dockCollapsed && (
-            <div className="flex flex-col items-end gap-2.5">
+          <div className={`${dockCollapsed ? 'hidden sm:flex' : 'flex'} flex-col items-end gap-2.5`}>
               <a
                 href={PAGES_CONTACT.facebook}
                 target="_blank"
@@ -741,7 +740,6 @@ export default function App() {
                 </svg>
               </a>
             </div>
-          )}
           <button
             type="button"
             onClick={() => { playTap(); setDockCollapsed((v) => !v); }}
