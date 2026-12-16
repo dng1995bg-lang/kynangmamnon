@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { playApplause, playCorrect, playTap, playWrong, speakVi, stopSpeak } from '../utils';
+import React, { useEffect, useRef, useState } from 'react';
+import { playApplause, playCorrect, playTap, playWrong, speakVi, stopSpeak, useSafeTimers } from '../utils';
 
 const ROUNDS = [
   { seq: ['🍎', '🍌', '🍎', '🍌', '🍎'], answer: '🍌', options: ['🍌', '🍇', '🍎'] },
@@ -14,6 +14,8 @@ export default function PatternTrainGame({ onComplete, onBack, childName = 'Bé 
   const [mistakes, setMistakes] = useState(0);
   const [feedback, setFeedback] = useState('');
   const [locked, setLocked] = useState(false);
+  const doneRef = useRef(false);
+  const { schedule } = useSafeTimers();
 
   const r = ROUNDS[idx];
 
@@ -23,12 +25,13 @@ export default function PatternTrainGame({ onComplete, onBack, childName = 'Bé 
   }, [idx, childName]);
 
   const handlePick = (opt) => {
-    if (locked) return;
+    if (locked || doneRef.current) return;
     if (opt === r.answer) {
       setLocked(true);
       playCorrect();
       setFeedback('🚂 Tu tu! Bé tìm đúng quy luật rồi!');
-      setTimeout(() => {
+      if (idx + 1 >= ROUNDS.length) doneRef.current = true;
+      schedule(() => {
         if (idx + 1 >= ROUNDS.length) {
           playApplause();
           onComplete(mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1);

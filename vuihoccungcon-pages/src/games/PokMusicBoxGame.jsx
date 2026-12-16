@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { playApplause, playCorrect, playPentatonic, playTap, speakVi, stopSpeak } from '../utils';
+import React, { useEffect, useRef, useState } from 'react';
+import { playApplause, playCorrect, playPentatonic, playTap, speakVi, stopSpeak, useSafeTimers } from '../utils';
 
 const BARS = [
   { label: 'Đô', icon: '🔴', cls: 'from-rose-400 to-red-500' },
@@ -15,6 +15,8 @@ const MELODY = [0, 2, 3, 4, 5];
 export default function PokMusicBoxGame({ onComplete, onBack }) {
   const [step, setStep] = useState(0);
   const [note, setNote] = useState('🎵 Bé chạm phím nào cũng ra nhạc hay — gõ phím phát sáng để hoàn thành bản nhạc!');
+  const doneRef = useRef(false);
+  const { schedule } = useSafeTimers();
 
   const targetBar = MELODY[step];
 
@@ -26,12 +28,14 @@ export default function PokMusicBoxGame({ onComplete, onBack }) {
   }, [step]);
 
   const handleBar = (idx) => {
+    if (doneRef.current) return;
     playPentatonic(idx);
     if (idx === targetBar) {
       setNote(`🎶 Tiếng đàn ${BARS[idx].label} trong trẻo quá!`);
       if (step + 1 >= MELODY.length) {
+        doneRef.current = true;
         playCorrect();
-        setTimeout(() => {
+        schedule(() => {
           playApplause();
           onComplete(3);
         }, 850);

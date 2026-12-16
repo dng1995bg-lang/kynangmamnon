@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { playApplause, playCorrect, playPentatonic, playTap, speakVi, stopSpeak } from '../utils';
+import React, { useEffect, useRef, useState } from 'react';
+import { playApplause, playCorrect, playPentatonic, playTap, speakVi, stopSpeak, useSafeTimers } from '../utils';
 
 const STEPS = [
   { icon: '🥕', label: 'Cho cà rốt', speak: 'Bé chạm củ cà rốt cho vào nồi súp nhé!' },
@@ -13,6 +13,8 @@ export default function PokKitchenGame({ onComplete, onBack }) {
   const [step, setStep] = useState(0);
   const [inPot, setInPot] = useState([]);
   const [note, setNote] = useState('Chạm các nguyên liệu sáng để nấu nồi súp cầu vồng!');
+  const doneRef = useRef(false);
+  const { schedule } = useSafeTimers();
 
   useEffect(() => {
     if (step < STEPS.length) speakVi(STEPS[step].speak);
@@ -20,14 +22,16 @@ export default function PokKitchenGame({ onComplete, onBack }) {
   }, [step]);
 
   const handleStepTap = (idx) => {
+    if (doneRef.current) return;
     playPentatonic(idx);
     if (idx === step) {
       const nextPot = [...inPot, STEPS[idx].icon];
       setInPot(nextPot);
       setNote(`✨ Tuyệt vời! Đã hoàn thành: ${STEPS[idx].label}`);
       if (idx + 1 >= STEPS.length) {
+        doneRef.current = true;
         playCorrect();
-        setTimeout(() => {
+        schedule(() => {
           playApplause();
           onComplete(3);
         }, 900);

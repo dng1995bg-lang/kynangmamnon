@@ -1,10 +1,11 @@
 /**
  * Lưu trữ hồ sơ bé, số sao, tiến trình trò chơi và Phiếu Bé Ngoan vào localStorage
- * với namespace có phiên bản (vhcc:v1:) và fallback trong RAM khi trình duyệt chặn storage.
+ * với namespace có phiên bản (vhcc:v1:) và fallback RAM an toàn khi trình duyệt chặn ghi.
  */
 
 const STORAGE_KEY = 'vhcc:v1:state';
 let memoryFallback = null;
+let storageWriteFailed = false;
 
 export const AVATARS = ['🐰', '🐻', '🦫', '🦄', '🦖', '🐱', '🦊', '🐼'];
 
@@ -44,6 +45,9 @@ function migrateState(raw) {
 }
 
 export function loadProgress() {
+  if (storageWriteFailed && memoryFallback) {
+    return migrateState(memoryFallback);
+  }
   try {
     const str = window.localStorage.getItem(STORAGE_KEY);
     if (!str) return memoryFallback ? migrateState(memoryFallback) : cloneDefault();
@@ -58,8 +62,9 @@ export function saveProgress(nextState) {
   memoryFallback = clean;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+    storageWriteFailed = false;
   } catch {
-    /* Safari private mode / quota fallback stays in memoryFallback */
+    storageWriteFailed = true;
   }
   return clean;
 }

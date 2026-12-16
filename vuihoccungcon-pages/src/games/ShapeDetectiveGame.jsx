@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { playApplause, playCorrect, playTap, playWrong, speakVi, stopSpeak } from '../utils';
+import React, { useEffect, useRef, useState } from 'react';
+import { playApplause, playCorrect, playTap, playWrong, speakVi, stopSpeak, useSafeTimers } from '../utils';
 
 const ROUNDS = [
   { ask: 'Hình Tròn', correct: 'circle', items: [{ id: 'circle', icon: '🟡', label: 'Hình Tròn' }, { id: 'square', icon: '🟦', label: 'Hình Vuông' }, { id: 'tri', icon: '🔺', label: 'Tam Giác' }] },
@@ -14,6 +14,8 @@ export default function ShapeDetectiveGame({ onComplete, onBack, childName = 'B�
   const [mistakes, setMistakes] = useState(0);
   const [feedback, setFeedback] = useState('');
   const [locked, setLocked] = useState(false);
+  const doneRef = useRef(false);
+  const { schedule } = useSafeTimers();
 
   const r = ROUNDS[idx];
 
@@ -23,12 +25,13 @@ export default function ShapeDetectiveGame({ onComplete, onBack, childName = 'B�
   }, [idx, childName, r.ask]);
 
   const handlePick = (item) => {
-    if (locked) return;
+    if (locked || doneRef.current) return;
     if (item.id === r.correct) {
       setLocked(true);
       playCorrect();
       setFeedback(`⭐ Tuyệt vời! Bé chọn đúng ${r.ask}!`);
-      setTimeout(() => {
+      if (idx + 1 >= ROUNDS.length) doneRef.current = true;
+      schedule(() => {
         if (idx + 1 >= ROUNDS.length) {
           playApplause();
           onComplete(mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1);

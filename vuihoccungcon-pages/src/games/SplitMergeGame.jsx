@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { playApplause, playCorrect, playTap, playWrong, speakVi, stopSpeak } from '../utils';
+import React, { useEffect, useRef, useState } from 'react';
+import { playApplause, playCorrect, playTap, playWrong, speakVi, stopSpeak, useSafeTimers } from '../utils';
 
 const ROUNDS = [
   { a: 2, b: 1, icon: '🧁', options: [2, 3, 4] },
@@ -14,6 +14,8 @@ export default function SplitMergeGame({ onComplete, onBack, childName = 'Bé y�
   const [mistakes, setMistakes] = useState(0);
   const [feedback, setFeedback] = useState('');
   const [locked, setLocked] = useState(false);
+  const doneRef = useRef(false);
+  const { schedule } = useSafeTimers();
 
   const r = ROUNDS[idx];
   const answer = r.a + r.b;
@@ -24,12 +26,13 @@ export default function SplitMergeGame({ onComplete, onBack, childName = 'Bé y�
   }, [idx, childName, r.a, r.b]);
 
   const handlePick = (val) => {
-    if (locked) return;
+    if (locked || doneRef.current) return;
     if (val === answer) {
       setLocked(true);
       playCorrect();
       setFeedback(`🌟 Giỏi quá! ${r.a} gộp ${r.b} bằng ${answer}!`);
-      setTimeout(() => {
+      if (idx + 1 >= ROUNDS.length) doneRef.current = true;
+      schedule(() => {
         if (idx + 1 >= ROUNDS.length) {
           playApplause();
           onComplete(mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1);

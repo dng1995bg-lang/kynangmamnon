@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { playApplause, playCorrect, playTap, playWrong, speakVi, stopSpeak } from '../utils';
+import React, { useEffect, useRef, useState } from 'react';
+import { playApplause, playCorrect, playTap, playWrong, speakVi, stopSpeak, useSafeTimers } from '../utils';
 
 const ROUNDS = [
   { icon: '🍎', name: 'quả táo', count: 3, options: [2, 3, 4] },
@@ -14,6 +14,8 @@ export default function CountFruitsGame({ onComplete, onBack, childName = 'Bé y
   const [mistakes, setMistakes] = useState(0);
   const [feedback, setFeedback] = useState('');
   const [locked, setLocked] = useState(false);
+  const doneRef = useRef(false);
+  const { schedule } = useSafeTimers();
 
   const round = ROUNDS[idx];
 
@@ -23,12 +25,13 @@ export default function CountFruitsGame({ onComplete, onBack, childName = 'Bé y
   }, [idx, childName, round.name]);
 
   const handlePick = (val) => {
-    if (locked) return;
+    if (locked || doneRef.current) return;
     if (val === round.count) {
       setLocked(true);
       playCorrect();
       setFeedback(`🎉 Chính xác! Có ${round.count} ${round.name}!`);
-      setTimeout(() => {
+      if (idx + 1 >= ROUNDS.length) doneRef.current = true;
+      schedule(() => {
         if (idx + 1 >= ROUNDS.length) {
           playApplause();
           onComplete(mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1);

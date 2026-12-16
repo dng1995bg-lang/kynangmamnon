@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { playApplause, playCorrect, playTap, playWrong, speakVi, stopSpeak } from '../utils';
+import React, { useEffect, useRef, useState } from 'react';
+import { playApplause, playCorrect, playTap, playWrong, speakVi, stopSpeak, useSafeTimers } from '../utils';
 
 const ITEMS = [
   { id: 'red', label: 'Màu Đỏ', icon: '🍓', hex: '#EF4444' },
@@ -14,6 +14,8 @@ export default function ColorMatchGame({ onComplete, onBack, childName = 'Bé y�
   const [mistakes, setMistakes] = useState(0);
   const [feedback, setFeedback] = useState('');
   const [locked, setLocked] = useState(false);
+  const doneRef = useRef(false);
+  const { schedule } = useSafeTimers();
 
   const target = ITEMS[idx];
   const choices = [
@@ -28,12 +30,13 @@ export default function ColorMatchGame({ onComplete, onBack, childName = 'Bé y�
   }, [idx, childName, target.label]);
 
   const handlePick = (item) => {
-    if (locked) return;
+    if (locked || doneRef.current) return;
     if (item.id === target.id) {
       setLocked(true);
       playCorrect();
       setFeedback(`🌈 Đúng rồi! ${item.icon} có ${target.label}!`);
-      setTimeout(() => {
+      if (idx + 1 >= ITEMS.length) doneRef.current = true;
+      schedule(() => {
         if (idx + 1 >= ITEMS.length) {
           playApplause();
           onComplete(mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1);

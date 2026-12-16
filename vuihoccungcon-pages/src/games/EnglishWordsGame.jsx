@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { playApplause, playCorrect, playTap, playWrong, speakEn, speakVi, stopSpeak } from '../utils';
+import React, { useEffect, useRef, useState } from 'react';
+import { playApplause, playCorrect, playTap, playWrong, speakEn, speakVi, stopSpeak, useSafeTimers } from '../utils';
 
 const WORDS = [
   { word: 'APPLE', vi: 'Quả Táo', icon: '🍎' },
@@ -14,6 +14,8 @@ export default function EnglishWordsGame({ onComplete, onBack }) {
   const [mistakes, setMistakes] = useState(0);
   const [feedback, setFeedback] = useState('');
   const [locked, setLocked] = useState(false);
+  const doneRef = useRef(false);
+  const { schedule } = useSafeTimers();
 
   const target = WORDS[idx];
   const choices = [target, WORDS[(idx + 1) % WORDS.length], WORDS[(idx + 2) % WORDS.length]].sort((a, b) =>
@@ -26,13 +28,14 @@ export default function EnglishWordsGame({ onComplete, onBack }) {
   }, [idx, target.word]);
 
   const handlePick = (item) => {
-    if (locked) return;
+    if (locked || doneRef.current) return;
     if (item.word === target.word) {
       setLocked(true);
       playCorrect();
       speakEn(`Great! ${target.word}`);
       setFeedback(`🇬🇧 Xuất sắc! ${target.word} là ${target.vi}!`);
-      setTimeout(() => {
+      if (idx + 1 >= WORDS.length) doneRef.current = true;
+      schedule(() => {
         if (idx + 1 >= WORDS.length) {
           playApplause();
           onComplete(mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1);
@@ -46,8 +49,8 @@ export default function EnglishWordsGame({ onComplete, onBack }) {
       setMistakes((m) => m + 1);
       playWrong();
       setFeedback(`💡 Nghe lại từ "${target.word}" rồi chọn lại nhé!`);
-      speakVi(`Thử lại nhé!`);
-      setTimeout(() => speakEn(target.word), 600);
+      speakVi('Thử lại nhé!');
+      schedule(() => speakEn(target.word), 600);
     }
   };
 

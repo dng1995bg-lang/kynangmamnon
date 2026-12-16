@@ -1,7 +1,9 @@
 # Vuihoccungcon Home Server 24/7 (macOS / Linux / Windows + Cloudflare Tunnel)
 # - Runs ONLY the Python + SQLite + 6 AI Voices app on localhost:8000 (no Caddy / no port 80/443 conflict)
-# - Cloudflare Tunnel terminates HTTPS automatically and forwards vuihoccungcon.ap.vn -> http://localhost:8000
-# - Persistent SQLite DB + uploaded media + TTS cache stored in ./data
+# - Uses a Docker named volume (`vuihoccungcon_home_data:/app/data`) so:
+#     * Docker automatically seeds all 6 baked ONNX models & 2,507 MP3s with UID 1000 ownership on first start
+#     * SQLite WAL runs natively on Linux ext4 (zero VirtioFS locking/permission issues)
+#     * All customer accounts, orders, photos & progress persist across `docker compose up -d --build`
 # - Usage: docker compose -f docker-compose.home.yml --env-file .env.home up -d --build
 services:
   app:
@@ -16,8 +18,8 @@ services:
       HOST: "0.0.0.0"
       PORT: "10000"
       TRUST_PROXY: "1"
-      # Auto-sets Secure cookie whenever Cloudflare Tunnel sends HTTPS (X-Forwarded-Proto / CF-Visitor),
-      # while still allowing local http://localhost:8000 testing on this Mac.
+      # Auto-sets Secure cookie whenever Cloudflare Tunnel forwards HTTPS (CF-Visitor / X-Forwarded-Proto),
+      # while still allowing local http://localhost:8000 checks on this machine.
       COOKIE_SECURE: "${COOKIE_SECURE:-0}"
       ALLOW_TTS_CONFIG: "0"
       LOW_MEM_TTS: "0"
@@ -26,10 +28,13 @@ services:
       ADMIN_EMAIL: "${ADMIN_EMAIL:-admin@vuihoccungcon.ap.vn}"
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env.home}"
     volumes:
-      - ./data:/app/data
+      - vuihoccungcon_home_data:/app/data
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:10000/healthz', timeout=5)"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 20s
+
+volumes:
+  vuihoccungcon_home_data:

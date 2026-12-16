@@ -1,4 +1,4 @@
-import React, { Component, Suspense, useMemo, useState } from 'react';
+import React, { Component, Suspense, useEffect, useMemo, useState } from 'react';
 import { GAMES_CONFIG, SKILL_GROUPS } from './data/gamesConfig.js';
 import {
   AVATARS,
@@ -71,9 +71,23 @@ export default function App() {
     const { state, starsEarned, newCert } = recordGameResult(activeGame, stars);
     setProgress(state);
     setActiveGameId(null);
-    setRewardBanner({ gameTitle: activeGame.title, starsEarned, newCert });
-    speakVi(`Hoan hô ${state.profile.name}! Con đạt ${starsEarned} ngôi sao ở trò ${activeGame.title}!`);
+    setRewardBanner({
+      gameTitle: activeGame.title,
+      childName: state.profile.name,
+      starsEarned,
+      newCert,
+    });
   };
+
+  // Trigger congratulatory speech AFTER the outgoing game has unmounted & run its stopSpeak() cleanup
+  useEffect(() => {
+    if (!activeGameId && rewardBanner) {
+      const id = setTimeout(() => {
+        speakVi(`Hoan hô ${rewardBanner.childName}! Con đạt ${rewardBanner.starsEarned} ngôi sao ở trò ${rewardBanner.gameTitle}!`);
+      }, 120);
+      return () => clearTimeout(id);
+    }
+  }, [activeGameId, rewardBanner]);
 
   const handleSaveProfile = (e) => {
     e.preventDefault();
