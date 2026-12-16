@@ -3697,11 +3697,20 @@ body.is-landing {
 
 @media (max-width: 520px) {
   .onepage-header {
-    padding: 6px 10px;
-    min-height: 48px;
+    padding: 6px 8px;
+    min-height: 46px;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .onepage-header .brand-mark {
+    width: 32px;
+    height: 32px;
   }
   .onepage-header .brand-title {
-    font-size: 0.96rem;
+    font-size: 0.9rem;
+  }
+  .onepage-head-actions {
+    gap: 4px;
   }
   .onepage-header .bgm-lbl,
   .onepage-header .onepage-app-lbl {
@@ -3709,13 +3718,43 @@ body.is-landing {
   }
   .onepage-header .bgm-outside-pill,
   .onepage-header .onepage-app-btn {
-    padding: 6px 9px;
-    min-height: 36px;
+    padding: 5px 8px;
+    min-height: 34px;
+    min-width: 34px;
+    justify-content: center;
   }
   .onepage-price-pill {
-    padding: 5px 9px;
-    min-height: 36px;
-    font-size: 0.78rem;
+    padding: 5px 8px;
+    min-height: 34px;
+    font-size: 0.74rem;
+  }
+  /* Keep logged-in topbar 100% inside 360-390px iPhone/Android (including Admin & outside BGM button) */
+  .topbar-inner {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .topbar .topbar-controls {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  .topbar #topbar-install-app-btn {
+    padding: 4px 8px;
+    font-size: 0.76rem;
+    min-height: 38px;
+  }
+  .topbar .icon-btn-big,
+  .topbar .bell-btn {
+    width: 38px;
+    height: 38px;
+    font-size: 1.12rem;
+  }
+  .child-chip.child-chip-big {
+    min-height: 38px;
+    padding: 3px 8px 3px 3px;
+  }
+  .child-chip.child-chip-big .child-chip-name {
+    max-width: 56px;
+    font-size: 0.8rem;
   }
 }
 

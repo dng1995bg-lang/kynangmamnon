@@ -998,8 +998,9 @@ export function renderCertificateSvg(cert, childName, customBgUrl = null, option
   const rawChild = String(childName || 'Bé Ngoan').trim();
   const childSize = rawChild.length > 22 ? 22 : rawChild.length > 15 ? 27 : 33;
 
-  const signerShort = String(cert.issuer_name || opts.signerName || 'Cô Trang').trim();
-  const signerClean = signerShort.length > 26 ? `${signerShort.slice(0, 25)}…` : signerShort;
+  const rawSigner = String(cert.issuer_name || opts.signerName || 'Cô Trang').trim();
+  const signerShort = rawSigner.includes('•') ? rawSigner.split('•')[0].trim() : rawSigner;
+  const signerClean = signerShort.length > 22 ? `${signerShort.slice(0, 21).trim()}…` : signerShort;
 
   // Keep text concise (up to 2 crisp wrapped lines, matching editor maxlength=84)
   const customNote = String(cert.praise_note || '').trim();

@@ -1,5 +1,5 @@
-// Vuihoccungcon v11.2 Service Worker — Instant Stale-While-Revalidate Shell + PWA
-const STATIC_CACHE = 'vuihoccungcon-static-v11.2';
+// Vuihoccungcon v11.2.2 Service Worker — Instant Stale-While-Revalidate Shell + PWA
+const STATIC_CACHE = 'vuihoccungcon-static-v11.2.2';
 const KEEP_CACHES = new Set([STATIC_CACHE, 'vuihoccungcon-tts-v10']);
 const CORE_SHELL = [
   '/',
