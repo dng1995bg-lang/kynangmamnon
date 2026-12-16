@@ -239,7 +239,7 @@ export async function renderAdminPortal(container, callbacks) {
           <button type="button" class="btn btn-sm ${activeTab === 'users' ? 'btn-primary' : 'btn-ghost'}" data-atab="users">
             👥 Học Viên (${uStats.total}) ${uStats.pending > 0 ? `<span class="pending-count-badge" style="display:inline-flex;">${uStats.pending}</span>` : ''}
           </button>
-          <button type="button" class="btn btn-sm ${activeTab === 'classroom' ? 'btn-sky' : 'btn-ghost'}" data-atab="classroom">
+          <button type="button" class="btn btn-sm ${activeTab === 'classroom' ? 'btn-primary' : 'btn-ghost'}" data-atab="classroom">
             🎥 Lớp Online &amp; Giáo Viên
           </button>
           <button type="button" class="btn btn-sm ${activeTab === 'messages' ? 'btn-coral' : 'btn-ghost'}" data-atab="messages">

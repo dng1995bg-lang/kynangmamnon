@@ -790,7 +790,7 @@ export async function mountTeacherWorkspaceView(container, { user, showToast }) 
 
                                            <form class="cls-note-form" data-note-uid="${st.user_id}">
                                              <input type="text" name="note" class="input" maxlength="500" placeholder="Gửi nhận xét buổi học cho phụ huynh bé..." required />
-                                             <button type="submit" class="btn btn-sky btn-sm">💌 Gửi</button>
+                                             <button type="submit" class="btn btn-primary btn-sm">💌 Gửi</button>
                                            </form>
 
                                            ${
@@ -1144,7 +1144,7 @@ export async function mountAdminClassroomTab(container, { showToast }) {
                                )
                                .join('')}
                            </select>
-                           <button type="submit" class="btn btn-sky btn-sm" style="white-space:nowrap;">➕ Xếp vào lớp</button>
+                           <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">➕ Xếp vào lớp</button>
                          </form>`
                       : ''
                   }
