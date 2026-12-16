@@ -12,6 +12,7 @@ import { sound, randomPraise } from '../audio.js';
 import { COACH_LINES, TEACHER_NAME, pickCoachLine, stripLangTags } from '../coach-lines.js';
 import { confetti, showAnswerFx } from '../confetti.js';
 import { renderTeacherSvg } from '../svg-art.js';
+import { bindSafeTapDelegated } from './touch_common.js';
 
 const OPTION_BADGES = ['A', 'B', 'C', 'D'];
 const OPTION_COLORS = ['#2E9BFF', '#FF5DA2', '#22B573', '#F59E0B'];
@@ -140,7 +141,7 @@ export class QuadChoiceRunner extends GameSessionRunner {
 
           <div class="game-icon-bar">
             <button type="button" class="icon-btn-big icon-btn-hint" id="btn-hint-prompt" title="Gợi ý" aria-label="Gợi ý">💡</button>
-            <button type="button" class="icon-btn-big" id="btn-toggle-bgm" title="Nhạc" aria-label="Bật tắt nhạc">${sound.bgmEnabled ? '🎵' : '🔇'}</button>
+            <button type="button" class="icon-btn-big ${sound.bgmEnabled ? 'is-on' : ''}" id="btn-toggle-bgm" data-bgm-toggle="icon" title="${sound.bgmEnabled ? 'Tắt nhạc nền' : 'Bật nhạc nền'}" aria-label="Bật tắt nhạc nền">${sound.bgmEnabled ? '🎶' : '🔕'}</button>
           </div>
         </div>
       </div>
@@ -173,36 +174,39 @@ export class QuadChoiceRunner extends GameSessionRunner {
       sound.speakScript(hintMsg, { force: true, gentle: true });
       if (typeof round.onHint === 'function') round.onHint(this.container.querySelector('#tilt-question-stage'));
     });
-    this.container.querySelector('#btn-toggle-bgm').addEventListener('click', (e) => {
-      sound.playTap();
-      const on = sound.toggleBgm();
-      e.currentTarget.textContent = on ? '🎵' : '🔇';
-    });
-    this.container.querySelector('#quad-grid').addEventListener('pointerdown', (e) => {
-      const spk = e.target.closest('.quad-card-say');
-      if (spk) {
-        e.stopPropagation();
-        e.preventDefault();
+    const bgmBtn = this.container.querySelector('#btn-toggle-bgm');
+    if (bgmBtn) {
+      const syncBgm = () => {
+        bgmBtn.classList.toggle('is-on', sound.bgmEnabled);
+        bgmBtn.textContent = sound.bgmEnabled ? '🎶' : '🔕';
+        bgmBtn.title = sound.bgmEnabled ? 'Tắt nhạc nền' : 'Bật nhạc nền';
+      };
+      bgmBtn.addEventListener('click', () => {
         sound.unlockFromGesture();
         sound.playTap();
-        const opt = this.quad[this.currentIdx]?.options[Number(spk.dataset.sayOpt)];
-        const sayText = opt?.speak || stripLangTags(opt?.label || '');
-        if (sayText) sound.speakScript(sayText, { force: true, gentle: false, interrupt: true });
-        return;
-      }
-      const card = e.target.closest('.quad-card');
-      if (!card || card.disabled || this.phase !== 'listening') return;
-      e.preventDefault();
-      sound.unlockFromGesture();
-      this._submitChoice(Number(card.dataset.opt));
-    });
-    this.container.querySelector('#quad-grid').addEventListener('click', (e) => {
-      if (e.detail !== 0) return; // Pointer taps already handled at 0ms on pointerdown; keep keyboard click
-      const card = e.target.closest('.quad-card');
-      if (!card || card.disabled || this.phase !== 'listening') return;
-      sound.unlockFromGesture();
-      this._submitChoice(Number(card.dataset.opt));
-    });
+        sound.toggleBgm();
+        syncBgm();
+      });
+      window.addEventListener('vtbn-bgm-change', syncBgm);
+      this._tapDisposers.push(() => window.removeEventListener('vtbn-bgm-change', syncBgm));
+    }
+    const quadGrid = this.container.querySelector('#quad-grid');
+    this._tapDisposers.push(
+      bindSafeTapDelegated(quadGrid, '.quad-card-say, .quad-card', (e, target) => {
+        if (target.classList.contains('quad-card-say')) {
+          e.stopPropagation();
+          sound.unlockFromGesture();
+          sound.playTap();
+          const opt = this.quad[this.currentIdx]?.options[Number(target.dataset.sayOpt)];
+          const sayText = opt?.speak || stripLangTags(opt?.label || '');
+          if (sayText) sound.speakScript(sayText, { force: true, gentle: false, interrupt: true });
+          return;
+        }
+        if (target.disabled || this.phase !== 'listening') return;
+        sound.unlockFromGesture();
+        this._submitChoice(Number(target.dataset.opt));
+      })
+    );
   }
 
   async _startRound() {

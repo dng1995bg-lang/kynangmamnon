@@ -188,7 +188,7 @@ PAYMENT_PLANS: Dict[str, Dict[str, Any]] = {
         "enabled": True,
         "perks": [
             "Tiết kiệm lớn — học xuyên suốt cả năm học 2–5 tuổi",
-            "Mở khóa Vẽ Crayola, Ghép hình Vkids, Phonics Monkey & Gõ phím PC",
+            "Mở khóa Phòng Chơi Diệu Kỳ, Xưởng Vẽ, Ghép hình, Song ngữ & Gõ phím PC",
             "Hỗ trợ nhiều hồ sơ bé, ảnh nền riêng & nhắc giờ học 20 phút an toàn",
         ],
     },
@@ -417,6 +417,7 @@ class Database:
         self._init_schema()
         self._ensure_admin_account()
         self._migrate_brand_v10()
+        self._migrate_trademarks_v112()
         if self.seed_demo:
             self._seed_demo_data()
 
@@ -844,6 +845,33 @@ class Database:
             raise
         finally:
             conn.close()
+
+    def _migrate_trademarks_v112(self) -> None:
+        """One-shot idempotent cleanup removing legacy third-party app names from stored plan perks."""
+        if self.get_setting("trademark_cleanup_v112", "") == "1":
+            return
+        raw_cfg = self.get_setting("site_config", "")
+        if raw_cfg:
+            try:
+                cur = self._merge_site_config_raw(raw_cfg)
+                plans = cur.get("plans")
+                changed = False
+                if isinstance(plans, list):
+                    for p in plans:
+                        if isinstance(p, dict) and isinstance(p.get("perks"), list):
+                            new_perks = []
+                            for pk in p["perks"]:
+                                if isinstance(pk, str) and re.search(r"Crayola|Vkids|Monkey|Typing Fingers|Pok Pok|Montessori", pk, re.I):
+                                    new_perks.append("Mở khóa Phòng Chơi Diệu Kỳ, Xưởng Vẽ, Ghép hình, Song ngữ & Gõ phím PC")
+                                    changed = True
+                                else:
+                                    new_perks.append(pk)
+                            p["perks"] = new_perks
+                    if changed:
+                        self.save_site_config({"plans": plans}, save_backup=False)
+            except Exception:
+                return
+        self.set_setting("trademark_cleanup_v112", "1")
 
     def _migrate_brand_v10(self) -> None:
         """One-shot idempotent migration updating legacy stored site_config & seeded events to Vuihoccungcon

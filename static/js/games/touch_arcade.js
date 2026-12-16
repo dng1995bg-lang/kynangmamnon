@@ -6,8 +6,8 @@
  *  - paint  : Free Drawing & Coloring Canvas with 2026 Heroes / Shapes + PNG save
  *  - trace  : Dotted Letter / Number / Shape Tracing with glowing waypoint & coverage check
  *  - drive  : Car Garage Picker + 3-Lane Smooth iPad Road Driving (tap lane / swipe / buttons)
- *  - bubble : Floating Flashcard Bubble Pop (Monkey Junior English, Bé Học Chữ, Numbers)
- *  - sort   : Smooth Pointer Drag-and-Drop + 1-Tap Basket Sorting (Khan Kids style)
+ *  - bubble : Floating Flashcard Bubble Pop (Song Ngữ Anh–Việt, Chữ Cái, Số Đếm)
+ *  - sort   : Smooth Pointer Drag-and-Drop + 1-Tap Basket Sorting
  *  - xylo   : 8-Key Rainbow Xylophone with Guided Light-Up Songs & Free Play
  *
  * Lifecycle contract matches GameSessionRunner: { start(), destroy() }
@@ -19,7 +19,7 @@ import { confetti, showAnswerFx } from '../confetti.js';
 import { escapeHtml } from '../curriculum.js';
 import { renderIconSvg, renderTeacherSvg } from '../svg-art.js';
 import { pickRandom, shuffle } from './engine.js';
-import { formatChildLabel, makePlayId, setupHiDpiCanvas } from './touch_common.js';
+import { bindSafeTap, formatChildLabel, makePlayId, setupHiDpiCanvas } from './touch_common.js';
 
 export class TouchArcadeRunner {
   constructor(container, config) {
@@ -229,7 +229,7 @@ export class TouchArcadeRunner {
   }
 
   /* =====================================================================
-     1. PAINT & COLORING STUDIO (Khan Kids Style — iPad Canvas)
+     1. PAINT & COLORING STUDIO (iPad & Touch Canvas)
      ===================================================================== */
   _mountPaint() {
     const pack = (this.game.params || {}).pack || 'heroes';
@@ -263,7 +263,7 @@ export class TouchArcadeRunner {
       { id: '#8B5A2B', name: 'Nâu gấu' },
       { id: '#1E293B', name: 'Đen nét' },
       { id: 'rainbow', name: '🌈 Cầu vồng' },
-      { id: 'glitter', name: '✨ Kim tuyến Crayola' },
+      { id: 'glitter', name: '✨ Kim tuyến cầu vồng' },
       { id: 'eraser', name: '🧽 Tẩy' },
     ];
     const stamps = ['⭐', '🌸', '🦋', '🚗', '❤️', '🌈'];
@@ -319,7 +319,7 @@ export class TouchArcadeRunner {
         </div>
       </div>
       `,
-      '🎨 Xưởng vẽ Crayola: Chạm ngón tay hoặc chuột để vẽ, cọ kim tuyến & đóng dấu!'
+      '🎨 Xưởng vẽ sáng tạo: Chạm ngón tay hoặc chuột để vẽ, cọ kim tuyến & đóng dấu!'
     );
 
     this._setScore(0, 5);
@@ -1535,11 +1535,11 @@ export class TouchArcadeRunner {
 
       let locked = false;
       sky.querySelectorAll('.pop-bubble-btn').forEach((btn) => {
-        this._on(btn, 'pointerdown', (e) => {
-          e.preventDefault();
-          if (locked) return;
-          sound.unlockFromGesture();
-          if (btn.dataset.bid === target.id) {
+        this._cleanups.push(
+          bindSafeTap(btn, () => {
+            if (locked) return;
+            sound.unlockFromGesture();
+            if (btn.dataset.bid === target.id) {
             locked = true;
             btn.classList.add('is-popped');
             sound.playPop();
@@ -1564,7 +1564,8 @@ export class TouchArcadeRunner {
             sound.speakScript('Chưa đúng rồi, bé thử lại nhé!', { gentle: true });
             this._later(() => btn.classList.remove('is-wiggle'), 450);
           }
-        });
+          })
+        );
       });
     };
 
@@ -1572,7 +1573,7 @@ export class TouchArcadeRunner {
   }
 
   /* =====================================================================
-     5. DRAG-AND-DROP + 1-TAP BASKET SORTING (Khan Kids Style)
+     5. DRAG-AND-DROP + 1-TAP BASKET SORTING
      ===================================================================== */
   _mountSort() {
     const pack = (this.game.params || {}).pack || 'vehicles';
@@ -1754,7 +1755,7 @@ export class TouchArcadeRunner {
   }
 
   /* =====================================================================
-     6. RAINBOW XYLOPHONE STUDIO (Khan Kids Guided Light-Up Songs)
+     6. RAINBOW XYLOPHONE STUDIO (Guided Light-Up Songs)
      ===================================================================== */
   _mountXylo() {
     const keys = [

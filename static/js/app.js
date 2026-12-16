@@ -562,6 +562,45 @@ async function startGame(gameId) {
 
 /* ==================== Topbar Renderer ==================== */
 
+function syncAllBgmButtons() {
+  const on = sound.bgmEnabled;
+  document.querySelectorAll('[data-bgm-toggle]').forEach((btn) => {
+    const mode = btn.dataset.bgmToggle;
+    btn.classList.toggle('is-on', on);
+    btn.title = on ? 'Tắt toàn bộ nhạc nền' : 'Bật nhạc nền';
+    btn.setAttribute('aria-pressed', String(on));
+    if (mode === 'pill') {
+      btn.innerHTML = on
+        ? `<span class="bgm-ico">🎶</span><span class="bgm-lbl">Nhạc: Bật</span>`
+        : `<span class="bgm-ico">🔕</span><span class="bgm-lbl">Tắt nhạc</span>`;
+    } else if (mode === 'menu') {
+      btn.innerHTML = on ? '<span>🎶</span>Nhạc nền: Bật' : '<span>🔕</span>Nhạc nền: Tắt';
+    } else if (mode === 'modal') {
+      btn.textContent = on ? '🎶 Nhạc nền: BẬT' : '🔕 Nhạc nền: TẮT';
+    } else {
+      btn.textContent = on ? '🎶' : '🔕';
+    }
+  });
+}
+
+function bindBgmToggleButtons(container) {
+  if (!window.__vtbnBgmListenerBound) {
+    window.__vtbnBgmListenerBound = true;
+    window.addEventListener('vtbn-bgm-change', syncAllBgmButtons);
+  }
+  (container || document).querySelectorAll('[data-bgm-toggle]').forEach((btn) => {
+    if (btn.dataset.bgmBound) return;
+    btn.dataset.bgmBound = '1';
+    btn.addEventListener('click', () => {
+      sound.unlockFromGesture();
+      const on = sound.toggleBgm();
+      syncAllBgmButtons();
+      showToast(on ? `🎶 Đang phát nhạc nền: ${sound.getBgmTrack().name}` : '🔕 Đã tắt hết nhạc nền');
+    });
+  });
+  syncAllBgmButtons();
+}
+
 function renderTopbar() {
   const child = getActiveChild();
   const isAdmin = state.user?.role === 'admin';
@@ -611,6 +650,9 @@ function renderTopbar() {
           <button type="button" class="icon-btn-big ${sound.voiceEnabled ? 'is-on' : ''}" id="toggle-voice-btn" title="Bật/tắt giọng đọc Cô Trang" aria-label="Bật/tắt giọng đọc">
             ${sound.voiceEnabled ? '🔊' : '🔇'}
           </button>
+          <button type="button" class="icon-btn-big bgm-outside-btn ${sound.bgmEnabled ? 'is-on' : ''}" id="topbar-bgm-btn" data-bgm-toggle="icon" title="${sound.bgmEnabled ? 'Tắt toàn bộ nhạc nền' : 'Bật nhạc nền'}" aria-label="Bật/tắt toàn bộ nhạc nền">
+            ${sound.bgmEnabled ? '🎶' : '🔕'}
+          </button>
           <div class="bell-wrap hide-in-kid-lock">
             <button type="button" class="bell-btn" id="toggle-bell-btn" title="Thông báo sự kiện từ Cô Trang" aria-label="Thông báo sự kiện">
               🔔
@@ -659,7 +701,7 @@ function renderTopbar() {
             <button type="button" class="icon-btn-big" id="open-settings-menu" aria-haspopup="true" aria-expanded="false" title="Cài đặt">⚙️</button>
             <div class="settings-menu" id="settings-menu" hidden>
               <button type="button" class="settings-item" id="open-voice-settings-btn"><span>🎙️</span>6 Giọng đọc AI</button>
-              <button type="button" class="settings-item ${sound.bgmEnabled ? 'is-on' : ''}" id="toggle-bgm-btn"><span>${sound.bgmEnabled ? '🎶' : '🔕'}</span>${sound.bgmEnabled ? 'Nhạc: Bật' : 'Nhạc: Tắt'}</button>
+              <button type="button" class="settings-item ${sound.bgmEnabled ? 'is-on' : ''}" id="toggle-bgm-btn" data-bgm-toggle="menu"><span>${sound.bgmEnabled ? '🎶' : '🔕'}</span>${sound.bgmEnabled ? 'Nhạc nền: Bật' : 'Nhạc nền: Tắt'}</button>
               ${child ? `<button type="button" class="settings-item ${isAutoNextOn() ? 'is-on' : ''}" id="toggle-auto-next-btn"><span>🔁</span>${isAutoNextOn() ? 'Tự chuyển trò: Bật' : 'Tự chuyển trò: Tắt'}</button>` : ''}
               ${
                 child && siteConfig.safety?.enable_kid_lock !== false
@@ -835,16 +877,7 @@ function bindTopbarEvents(root) {
     openVoiceSettingsModal();
   });
 
-  const bgmBtn = root.querySelector('#toggle-bgm-btn');
-  if (bgmBtn) {
-    bgmBtn.addEventListener('click', () => {
-      sound.unlockFromGesture();
-      const on = sound.toggleBgm();
-      bgmBtn.classList.toggle('is-on', on);
-      bgmBtn.innerHTML = on ? '<span>🎶</span>Nhạc: Bật' : '<span>🔕</span>Nhạc: Tắt';
-      showToast(on ? `🎶 Đang phát nhạc nền: ${sound.getBgmTrack().name}` : '🔕 Đã tắt nhạc nền');
-    });
-  }
+  bindBgmToggleButtons(root);
 
   root.querySelector('#open-upgrade-btn')?.addEventListener('click', () => {
     sound.playTap();
@@ -882,499 +915,154 @@ function bindTopbarEvents(root) {
   });
 }
 
-/* ==================== View 1: Flagship Cover with Real Cô Trang Photos, 3-Day Trial & Live Pricing ==================== */
+/* ==================== View 1: Zero-Scroll 1-Screen Cover (iPhone, Android, macOS & Windows) ==================== */
 
-function renderLanding(root) {
+function getLowestPlanPriceLabel(plans) {
+  const active = (plans || []).filter((p) => p && p.enabled !== false && Number(p.amount) > 0);
+  if (!active.length) return '99k';
+  const minPlan = active.reduce((best, p) => (Number(p.amount) < Number(best.amount) ? p : best), active[0]);
+  return minPlan.price_label || `${Math.round(Number(minPlan.amount) / 1000)}k`;
+}
+
+function renderLandingAuthCardInner() {
   const isRegister = state.authTab === 'register';
-  const br = siteConfig.brand;
   const trial = siteConfig.trial;
   const bank = siteConfig.bank;
   const livePlans = (siteConfig.plans || []).filter((p) => p.enabled !== false);
-  const coverBg = siteMedia.getCoverBg();
-  const portraitSrc = siteMedia.getCoverHero1();
-  const classroomSrc = siteMedia.getCoverHero2();
   const trialEnabled = Boolean(trial.enabled && Number(trial.days) > 0);
   const trialDays = Number(trial.days || 3);
 
-  root.innerHTML = `
-    <div class="landing-shell cover-flagship">
-      ${br.announcement_bar ? `<div class="announcement-bar">${escapeHtml(br.announcement_bar)}</div>` : ''}
-
-      <header class="landing-header">
-        <div class="brand">
-          <div class="brand-mark" style="overflow:hidden;padding:0;">
-            <img src="${escapeHtml(siteMedia.getTeacherAvatar())}" alt="${escapeHtml(br.site_title)}" style="width:100%;height:100%;object-fit:cover;object-position:center top;" />
-          </div>
-          <div>
-            <div class="brand-title">${escapeHtml(br.site_title || 'Vuihoccungcon')}</div>
-            <div class="brand-sub">${escapeHtml((br.school_name || 'LỘ TRÌNH PHÁT TRIỂN TOÀN DIỆN 2–5 TUỔI').toUpperCase())}</div>
-          </div>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-ghost btn-sm" id="landing-install-app-btn" style="background:rgba(255,255,255,0.92);font-weight:800;">📲 Tải App</button>
-          <button type="button" class="btn btn-primary landing-login-top" id="landing-top-login-btn">🔑 Đăng nhập</button>
-        </div>
-      </header>
-
-      <!-- Flagship 2-Photo Real Cô Trang Cover Showcase -->
-      <div class="container" style="padding-top:4px;padding-bottom:10px;">
-        <section class="co-trang-showcase ${coverBg ? 'has-cover-bg' : ''} anim-pop" ${coverBg ? `style="background-image:url('${escapeHtml(coverBg)}');"` : ''}>
-          <div>
-            <div class="hero-eyebrow">${escapeHtml(br.hero_badge || '🌸 Vuihoccungcon • 2–5 Tuổi')}</div>
-            <h1 class="hero-title cover-main-title" style="margin-top:10px;">
-              ${escapeHtml(br.hero_title || 'Hãy để bé phát triển toàn diện nhất cùng Vuihoccungcon')}
-            </h1>
-            <div class="landing-icon-facts" aria-label="Điểm nổi bật">
-              <span><b>🎮</b>${ALL_GAMES.length} trò chơi</span>
-              <span><b>🗣️</b>Cô đọc cho bé</span>
-              <span><b>🏅</b>Phiếu bé ngoan</span>
-            </div>
-            <div class="trial-hero-cta-row landing-big-cta">
-              <button type="button" class="btn btn-coral btn-lg" id="hero-start-trial-btn">
-                ${trialEnabled ? `🎁 Học thử miễn phí ${trialDays} ngày` : '🚀 Đăng ký cho bé'}
-              </button>
-              <button type="button" class="btn btn-ghost btn-lg" id="hero-login-btn" style="background:rgba(255,255,255,0.95);">
-                🔑 Đăng nhập
-              </button>
-            </div>
-            <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:6px;">
-              <button type="button" class="landing-price-link" id="hero-scroll-pricing-btn">💳 Xem bảng giá</button>
-              <button type="button" class="landing-price-link" id="hero-open-voice-preview-btn">🎙️ Nghe thử 6 giọng Cô Trang</button>
-              <button type="button" class="landing-price-link" id="hero-install-app-btn">📲 Cài App (iPhone / iPad / Mac / Windows / Android)</button>
-              <button type="button" class="landing-price-link" id="hero-scroll-contact-btn">💬 Nhắn tin cho Cô Trang</button>
-            </div>
-          </div>
-
-          <div class="co-trang-photo-collage" aria-label="Hình ảnh Cô Trang và lớp học thực tế">
-            <div class="co-trang-portrait-frame">
-              <img src="${escapeHtml(portraitSrc)}" alt="${escapeHtml(br.teacher_name || 'Cô Trang')} tại lớp học mầm non" width="320" height="427" />
-            </div>
-            <div class="co-trang-classroom-bubble">
-              <img src="${escapeHtml(classroomSrc)}" alt="Cô Trang hướng dẫn các bé học chữ cái trên lớp" width="184" height="142" />
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <main class="landing-grid" style="padding-top:8px;">
-        <section class="hero-card cover-hero-panel anim-pop">
-          <!-- Floating 2026 Hot Characters & Top YT Kids Animated Showcase -->
-          <div class="cover-mascot-stage" aria-label="Nhân vật hoạt hình sinh động & Phiếu Bé Ngoan Top YT Kids">
-            <div class="cover-mascot-chip anim-float">${renderAnimatedMascot('melon', 60)}</div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:0.2s;">${renderAnimatedMascot('twins', 60)}</div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:0.4s;">${renderAnimatedMascot('shark', 60)}</div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:0.6s;">${renderAnimatedMascot('panda', 60)}</div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:0.8s;">${renderAnimatedMascot('sprout', 60)}</div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:1s;">${renderAnimatedMascot('capybara', 60)}</div>
-            <div class="cover-mascot-chip anim-float" style="animation-delay:1.2s;">${renderAnimatedMascot('cloud-bunny', 60)}</div>
-          </div>
-
-          <!-- Bé sẽ chơi gì? (hình to, 1–2 chữ) -->
-          <div class="landing-worlds" aria-label="Các thế giới trò chơi">
-            ${TOPICS.slice(0, 12)
-              .map(
-                (t) => `
-              <div class="landing-world" style="--w-color:${t.color};--w-bg:${t.softBg || '#F8FAFC'};">
-                <span class="landing-world-art">${renderIconSvg(t.icon, 64)}</span>
-                <span class="landing-world-name">${escapeHtml(simpleWorldName(t))}</span>
-              </div>`
-              )
-              .join('')}
-          </div>
-        </section>
-
-        <!-- Clean Secure Login / 3-Day Free Trial Registration Card (ZERO exposed credentials!) -->
-        <section class="auth-card anim-pop" id="auth-card-panel">
-          <div class="auth-card-badge">🔑</div>
-
-          <div class="auth-tabs" role="tablist">
-            <button type="button" class="auth-tab ${!isRegister ? 'active' : ''}" data-auth-tab="login">Đăng nhập</button>
-            <button type="button" class="auth-tab ${isRegister ? 'active' : ''}" data-auth-tab="register">${trialEnabled ? `Dùng thử ${trialDays} ngày` : 'Đăng ký học'}</button>
-          </div>
-
-          <div id="auth-error-box"></div>
-
-          ${
-            state.pendingRegisterMsg
-              ? `<div class="pending-success-box">
-                  <div style="font-size:2.1rem;margin-bottom:6px;">🎉</div>
-                  <h3 style="color:#0E6B3E;margin-bottom:6px;">Đăng ký tài khoản thành công!</h3>
-                  <p style="font-size:0.89rem;color:#1F2A44;margin-bottom:12px;">${escapeHtml(state.pendingRegisterMsg)}</p>
-                  <div style="display:flex;flex-direction:column;gap:8px;">
-                    ${
-                      state.pendingCheckout
-                        ? `<button type="button" class="btn btn-coral" id="open-pending-qr-btn">💳 Mở Mã VietQR Thanh Toán Ngay</button>`
-                        : ''
-                    }
-                    <button type="button" class="btn btn-primary btn-sm" id="back-to-login-after-reg">Quay lại Đăng nhập</button>
-                  </div>
-                </div>`
-              : !isRegister
-                ? `<form id="login-form" autocomplete="on">
-                    <div class="form-group">
-                      <label for="login-email">Email tài khoản</label>
-                      <input id="login-email" class="form-control" type="email" required placeholder="Nhập email của bạn..." autocomplete="username" />
-                    </div>
-                    <div class="form-group">
-                      <label for="login-password">Mật khẩu</label>
-                      <input id="login-password" class="form-control" type="password" required placeholder="Nhập mật khẩu..." autocomplete="current-password" />
-                    </div>
-                    <button type="submit" class="btn btn-primary btn-lg" style="width:100%;margin-top:6px;">▶ Vào học</button>
-                  </form>
-                  <div class="auth-security-note">
-                    ${
-                      trialEnabled
-                        ? `🎁 Chưa có tài khoản? Bấm <strong>“Dùng thử ${trialDays} ngày”</strong> để chơi miễn phí.`
-                        : `🛡️ Chưa có tài khoản? Bấm <strong>“Đăng ký học”</strong> hoặc gọi Zalo <strong>${escapeHtml(bank.zalo_phone)}</strong>.`
-                    }
-                  </div>`
-                : `<form id="register-form">
-                    ${
-                      trialEnabled
-                        ? `<div style="padding:10px 12px;border-radius:14px;background:#FFFBEB;border:1.5px solid #F59E0B;font-size:0.82rem;font-weight:800;color:#92400E;margin-bottom:10px;">
-                            🎁 Đăng ký xong bé được <strong>vào học MIỄN PHÍ ${trialDays} ngày</strong> ngay lập tức! Sau ${trialDays} ngày sẽ khóa tính năng để ba mẹ chọn gói nâng cấp.
-                           </div>`
-                        : ''
-                    }
-                    <div class="form-row-2">
-                      <div class="form-group">
-                        <label for="reg-name">Họ tên Phụ huynh / GV</label>
-                        <input id="reg-name" class="form-control" type="text" required placeholder="Ví dụ: Mẹ Lan..." />
-                      </div>
-                      <div class="form-group">
-                        <label for="reg-role">Vai trò</label>
-                        <select id="reg-role" class="form-control">
-                          <option value="parent">Phụ huynh</option>
-                          <option value="teacher">Giáo viên mầm non</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div class="form-row-2">
-                      <div class="form-group">
-                        <label for="reg-email">Email đăng nhập</label>
-                        <input id="reg-email" class="form-control" type="email" required placeholder="tenban@email.com" />
-                      </div>
-                      <div class="form-group">
-                        <label for="reg-phone">Số điện thoại (Zalo)</label>
-                        <input id="reg-phone" class="form-control" type="tel" placeholder="09xx xxx xxx" />
-                      </div>
-                    </div>
-                    <div class="form-group">
-                      <label for="reg-password">Mật khẩu (tối thiểu 6 ký tự)</label>
-                      <input id="reg-password" class="form-control" type="password" required minlength="6" placeholder="Tạo mật khẩu dễ nhớ" />
-                    </div>
-                    <div class="form-row-2">
-                      <div class="form-group">
-                        <label for="reg-child-name">Tên bé yêu</label>
-                        <input id="reg-child-name" class="form-control" type="text" required placeholder="Bé Bông, Bé Bin..." />
-                      </div>
-                      <div class="form-group">
-                        <label for="reg-child-age">Độ tuổi của bé</label>
-                        <select id="reg-child-age" class="form-control">
-                          <option value="2">2 tuổi (Nhà Trẻ • Dễ)</option>
-                          <option value="3">3 tuổi (Lớp Mầm)</option>
-                          <option value="4" selected>4 tuổi (Lớp Chồi)</option>
-                          <option value="5">5 tuổi (Lớp Lá • Tiền Tiểu Học)</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div class="form-group">
-                      <label for="reg-plan">Tùy chọn bắt đầu</label>
-                      <select id="reg-plan" class="form-control">
-                        ${trialEnabled ? `<option value="" ${!state.selectedRegPlan ? 'selected' : ''}>🎁 Dùng thử miễn phí ${trialDays} ngày trước (Vào học ngay)</option>` : `<option value="" ${!state.selectedRegPlan ? 'selected' : ''}>⏳ Đăng ký trước, chờ Cô Trang duyệt sau</option>`}
-                        ${livePlans
-                          .map(
-                            (p) =>
-                              `<option value="${escapeHtml(p.id)}" ${state.selectedRegPlan === p.id ? 'selected' : ''}>💳 ${escapeHtml(p.name)} — ${escapeHtml(p.price_label)} ${escapeHtml(p.period_label)}</option>`
-                          )
-                          .join('')}
-                      </select>
-                    </div>
-                    <div class="form-group">
-                      <label for="reg-promo">🎟️ Mã giảm giá / quà tặng miễn phí (nếu có)</label>
-                      <input id="reg-promo" class="form-control" type="text" maxlength="24" placeholder="Nhập mã Cô Trang tặng (VD: TANG30, FREE...)" style="text-transform:uppercase;font-weight:800;" />
-                    </div>
-                    <button type="submit" class="btn btn-success btn-lg" style="width:100%;margin-top:4px;">
-                      ${trialEnabled && !state.selectedRegPlan ? `🎁 Bắt Đầu Dùng Thử ${trialDays} Ngày Miễn Phí` : '✨ Đăng Ký & Mở Học / VietQR'}
-                    </button>
-                  </form>`
-          }
-        </section>
-      </main>
-
-      ${
-        false && siteConfig.display?.show_smart_filter !== false
-          ? (() => {
-              const matched = filterGames({
-                device: state.coverDevice === 'android' ? 'tablet' : state.coverDevice,
-                goal: state.coverGoal,
-              });
-              const sampleNames = matched
-                .slice(0, 4)
-                .map((g) => g.title)
-                .join(' • ');
-              const recPlanMap = { trial: '', monthly: 'monthly', yearly: 'yearly', lifetime: 'lifetime' };
-              const recLabelMap = {
-                trial: `Dùng thử miễn phí ${trialDays} ngày trọn bộ ${ALL_GAMES.length} trò chơi`,
-                monthly: 'Gói 1 Tháng linh hoạt',
-                yearly: 'Gói 1 Năm tiết kiệm 66%',
-                lifetime: 'Gói VIP Trọn Đời học mãi mãi',
-              };
-              return `
-        <div class="container" style="padding-top:6px;padding-bottom:6px;">
-          <section class="smart-recommender-card anim-pop" id="cover-smart-filter">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
-              <div>
-                <span class="pill pill-sky">🧭 Lọc Đúng Nhất Cho Bé (Không Quảng Cáo • Song Ngữ Anh–Việt)</span>
-                <h2 style="font-size:1.3rem;margin-top:6px;">Chọn Thiết Bị, Mục Tiêu &amp; Ngân Sách Phù Hợp Cho Bé</h2>
-              </div>
-              <span class="pill pill-mint">✨ Khớp ${matched.length} trò chơi sẵn sàng</span>
-            </div>
-            <div class="smart-rec-rows">
-              <div class="smart-rec-group">
-                <span class="smart-rec-label">1. Thiết bị đang dùng:</span>
-                <div class="smart-rec-pills">
-                  <button type="button" class="stage-filter-pill ${state.coverDevice === 'tablet' ? 'active' : ''}" data-cov-dev="tablet">📱 iPad / iPhone</button>
-                  <button type="button" class="stage-filter-pill ${state.coverDevice === 'android' ? 'active' : ''}" data-cov-dev="android">🤖 Android</button>
-                  <button type="button" class="stage-filter-pill ${state.coverDevice === 'pc' ? 'active' : ''}" data-cov-dev="pc">💻 Windows / MacBook</button>
-                </div>
-              </div>
-              <div class="smart-rec-group">
-                <span class="smart-rec-label">2. Mục tiêu chính:</span>
-                <div class="smart-rec-pills">
-                  ${GOAL_FILTERS.map(
-                    (gf) =>
-                      `<button type="button" class="stage-filter-pill ${state.coverGoal === gf.id ? 'active' : ''}" data-cov-goal="${gf.id}">${escapeHtml(gf.label)}</button>`
-                  ).join('')}
-                </div>
-              </div>
-              <div class="smart-rec-group">
-                <span class="smart-rec-label">3. Ngân sách gia đình:</span>
-                <div class="smart-rec-pills">
-                  <button type="button" class="stage-filter-pill ${state.coverBudget === 'trial' ? 'active' : ''}" data-cov-budget="trial">🎁 Miễn phí ${trialDays} ngày</button>
-                  <button type="button" class="stage-filter-pill ${state.coverBudget === 'monthly' ? 'active' : ''}" data-cov-budget="monthly">📅 Gói theo tháng</button>
-                  <button type="button" class="stage-filter-pill ${state.coverBudget === 'yearly' ? 'active' : ''}" data-cov-budget="yearly">⭐ Gói tiết kiệm năm</button>
-                  <button type="button" class="stage-filter-pill ${state.coverBudget === 'lifetime' ? 'active' : ''}" data-cov-budget="lifetime">👑 VIP trọn đời</button>
-                </div>
-              </div>
-            </div>
-            <div class="smart-rec-result">
-              <div>
-                <strong>🎯 Gợi ý chuẩn cho bé: ${matched.length} trò chơi (${escapeHtml(recLabelMap[state.coverBudget] || '')})</strong>
-                <div style="font-size:0.82rem;color:var(--ink-600);margin-top:3px;">Tiêu biểu: ${escapeHtml(sampleNames || 'Toán tư duy, Chữ cái, Tiếng Anh, Vẽ & Luyện chuột')}</div>
-              </div>
-              <button type="button" class="btn btn-coral btn-sm" id="cov-rec-go-btn" data-rec-plan="${recPlanMap[state.coverBudget] || ''}">
-                🚀 Bắt Đầu Ngay
-              </button>
-            </div>
-          </section>
-        </div>`;
-            })()
-          : ''
-      }
-
-      <!-- Live Editable Pricing Showcase (Instantly synced with Admin!) -->
-      <div class="landing-pricing-wrap" id="landing-pricing-wrap">
-        ${renderPricingSectionHtml(siteConfig.data, { compact: true, recommendedPlanId: state.coverBudget !== 'trial' ? state.coverBudget : '' })}
-      </div>
-
-      <!-- Hộp Tin Nhắn Của Khách -> Gửi Thẳng Tới Thông Báo Quản Trị Cô Trang -->
-      <section class="container" id="contact-section" style="padding-top:10px;padding-bottom:24px;">
-        <div class="panel-card contact-guest-card">
-          <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
-            <div style="width:52px;height:52px;border-radius:50%;overflow:hidden;border:3px solid #FBCFE8;flex-shrink:0;">
-              <img src="${escapeHtml(siteMedia.getTeacherAvatar())}" alt="Cô Trang" style="width:100%;height:100%;object-fit:cover;object-position:center top;" />
-            </div>
-            <div>
-              <h2 style="font-size:1.3rem;">💬 Để Lại Tin Nhắn / Yêu Cầu Cho Cô Trang</h2>
-              <p style="font-size:0.86rem;color:var(--ink-500);margin-top:2px;">
-                Phụ huynh cần tư vấn lộ trình, xin mã học thử, góp ý trò chơi hoặc hỗ trợ kỹ thuật cứ để lại lời nhắn — Cô Trang sẽ nhận thông báo ngay!
-              </p>
-            </div>
-          </div>
-          <div id="guest-msg-feedback"></div>
-          <form id="guest-contact-form">
-            <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;" aria-hidden="true" />
-            <div class="form-row-2">
-              <div class="form-group">
-                <label for="guest-msg-name">Tên phụ huynh / khách hàng *</label>
-                <input id="guest-msg-name" class="form-control" type="text" required minlength="2" maxlength="80" placeholder="Ví dụ: Mẹ Bé Bông, Chị Lan..." />
-              </div>
-              <div class="form-group">
-                <label for="guest-msg-contact">Số điện thoại / Zalo hoặc Email *</label>
-                <input id="guest-msg-contact" class="form-control" type="text" required minlength="6" maxlength="120" placeholder="Để Cô Trang phản hồi lại cho bạn..." />
-              </div>
-            </div>
-            <div class="form-group">
-              <label for="guest-msg-topic">Bạn cần Cô Trang hỗ trợ việc gì?</label>
-              <select id="guest-msg-topic" class="form-control">
-                <option value="question">❓ Hỏi về chương trình học cho bé 2–5 tuổi</option>
-                <option value="payment">💳 Hỏi về gói học / Mã giảm giá / Thanh toán</option>
-                <option value="support">🛠️ Hỗ trợ âm thanh, camera hoặc tài khoản</option>
-                <option value="suggest">💡 Góp ý thêm trò chơi cho bé</option>
-                <option value="other">💬 Yêu cầu khác</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="guest-msg-text">Nội dung tin nhắn *</label>
-              <textarea id="guest-msg-text" class="form-control" rows="3" required minlength="5" maxlength="1500" placeholder="Nhập câu hỏi hoặc yêu cầu của phụ huynh tại đây..."></textarea>
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-              <button type="submit" class="btn btn-coral" id="guest-msg-submit">📩 Gửi Tin Nhắn Cho Cô Trang</button>
-              ${bank.zalo_phone ? `<a href="${escapeHtml(bank.zalo_url || `https://zalo.me/${bank.zalo_phone}`)}" target="_blank" rel="noopener" class="btn btn-sky btn-sm" style="text-decoration:none;">💬 Hoặc nhắn Zalo ${escapeHtml(bank.zalo_phone)}</a>` : ''}
-            </div>
-          </form>
-        </div>
-      </section>
-
-      <footer class="landing-footer">
-        🌸 <strong>${escapeHtml(br.site_title || 'Vuihoccungcon')}</strong>
-        ${bank.support_facebook ? ` • <a href="${escapeHtml(bank.support_facebook)}" target="_blank" rel="noopener" style="color:var(--sky-600);font-weight:900;">Facebook Lớp Học</a>` : ''}
-      </footer>
+  return `
+    <div class="auth-tabs" role="tablist">
+      <button type="button" class="auth-tab ${!isRegister ? 'active' : ''}" data-auth-tab="login">🔑 Đăng nhập</button>
+      <button type="button" class="auth-tab ${isRegister ? 'active' : ''}" data-auth-tab="register">${trialEnabled ? `🎁 Dùng thử ${trialDays} ngày` : '✨ Đăng ký'}</button>
     </div>
+
+    <div id="auth-error-box"></div>
+
+    ${
+      state.pendingRegisterMsg
+        ? `<div class="pending-success-box">
+            <div style="font-size:1.9rem;margin-bottom:4px;">🎉</div>
+            <h3 style="color:#0E6B3E;margin-bottom:4px;font-size:1.05rem;">Đăng ký thành công!</h3>
+            <p style="font-size:0.84rem;color:#1F2A44;margin-bottom:10px;">${escapeHtml(state.pendingRegisterMsg)}</p>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${
+                state.pendingCheckout
+                  ? `<button type="button" class="btn btn-coral btn-sm" id="open-pending-qr-btn">💳 Mở Mã VietQR Ngay</button>`
+                  : ''
+              }
+              <button type="button" class="btn btn-primary btn-sm" id="back-to-login-after-reg">Quay lại Đăng nhập</button>
+            </div>
+          </div>`
+        : !isRegister
+          ? `<form id="login-form" autocomplete="on">
+              <div class="form-group">
+                <label for="login-email">Email tài khoản</label>
+                <input id="login-email" class="form-control" type="email" required placeholder="Nhập email của bạn..." autocomplete="username" />
+              </div>
+              <div class="form-group">
+                <label for="login-password">Mật khẩu</label>
+                <input id="login-password" class="form-control" type="password" required placeholder="Nhập mật khẩu..." autocomplete="current-password" />
+              </div>
+              <button type="submit" class="btn btn-primary btn-lg" style="width:100%;margin-top:4px;">▶ Vào học ngay</button>
+            </form>
+            <div class="auth-security-note">
+              ${
+                trialEnabled
+                  ? `🎁 Chưa có tài khoản? Bấm <strong>“Dùng thử ${trialDays} ngày”</strong> miễn phí!`
+                  : `📞 Hỗ trợ Zalo: <strong>${escapeHtml(bank.zalo_phone)}</strong>`
+              }
+            </div>`
+          : `<form id="register-form" class="compact-reg-form">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="reg-name">Tên phụ huynh *</label>
+                  <input id="reg-name" class="form-control" type="text" required placeholder="Mẹ Lan..." />
+                </div>
+                <div class="form-group">
+                  <label for="reg-role">Vai trò</label>
+                  <select id="reg-role" class="form-control">
+                    <option value="parent">Phụ huynh</option>
+                    <option value="teacher">Giáo viên</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="reg-email">Email *</label>
+                  <input id="reg-email" class="form-control" type="email" required placeholder="ten@email.com" />
+                </div>
+                <div class="form-group">
+                  <label for="reg-phone">SĐT / Zalo</label>
+                  <input id="reg-phone" class="form-control" type="tel" placeholder="09xx..." />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="reg-password">Mật khẩu *</label>
+                  <input id="reg-password" class="form-control" type="password" required minlength="6" placeholder="Ít nhất 6 ký tự" />
+                </div>
+                <div class="form-group">
+                  <label for="reg-child-name">Tên bé yêu *</label>
+                  <input id="reg-child-name" class="form-control" type="text" required placeholder="Bé Bông..." />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="reg-child-age">Tuổi bé</label>
+                  <select id="reg-child-age" class="form-control">
+                    <option value="2">2 tuổi</option>
+                    <option value="3">3 tuổi</option>
+                    <option value="4" selected>4 tuổi</option>
+                    <option value="5">5 tuổi</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="reg-promo">🎟️ Mã tặng (nếu có)</label>
+                  <input id="reg-promo" class="form-control" type="text" maxlength="24" placeholder="Mã miễn phí..." style="text-transform:uppercase;font-weight:800;" />
+                </div>
+              </div>
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="reg-plan">Gói bắt đầu</label>
+                <select id="reg-plan" class="form-control">
+                  ${trialEnabled ? `<option value="" ${!state.selectedRegPlan ? 'selected' : ''}>🎁 Dùng thử miễn phí ${trialDays} ngày</option>` : `<option value="" ${!state.selectedRegPlan ? 'selected' : ''}>⏳ Chờ Cô Trang duyệt</option>`}
+                  ${livePlans
+                    .map(
+                      (p) =>
+                        `<option value="${escapeHtml(p.id)}" ${state.selectedRegPlan === p.id ? 'selected' : ''}>💳 ${escapeHtml(p.name)} — ${escapeHtml(p.price_label)} ${escapeHtml(p.period_label)}</option>`
+                    )
+                    .join('')}
+                </select>
+              </div>
+              <button type="submit" class="btn btn-success btn-lg" style="width:100%;">
+                ${trialEnabled && !state.selectedRegPlan ? `🎁 Học thử miễn phí ${trialDays} ngày` : '✨ Đăng ký & Mở VietQR'}
+              </button>
+            </form>`
+    }
   `;
+}
 
-  root.querySelector('#hero-start-trial-btn')?.addEventListener('click', () => {
-    sound.playTap();
-    state.selectedRegPlan = '';
-    state.authTab = 'register';
-    state.pendingRegisterMsg = '';
-    renderApp();
-    document.getElementById('auth-card-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  });
-
-  const goLogin = () => {
-    sound.playTap();
-    state.authTab = 'login';
-    state.pendingRegisterMsg = '';
-    renderApp();
-    const panel = document.getElementById('auth-card-panel');
-    panel?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    setTimeout(() => document.getElementById('login-email')?.focus(), 450);
-  };
-  root.querySelector('#hero-login-btn')?.addEventListener('click', goLogin);
-  root.querySelector('#landing-top-login-btn')?.addEventListener('click', goLogin);
-
-  root.querySelector('#hero-scroll-pricing-btn')?.addEventListener('click', () => {
-    sound.playTap();
-    document.getElementById('pricing-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-  root.querySelector('#hero-scroll-contact-btn')?.addEventListener('click', () => {
-    sound.playTap();
-    document.getElementById('contact-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-  root.querySelector('#hero-open-voice-preview-btn')?.addEventListener('click', () => {
-    sound.unlockFromGesture();
-    sound.playTap();
-    openVoiceSettingsModal();
-  });
-  root.querySelector('#landing-install-app-btn')?.addEventListener('click', () => {
-    sound.playTap();
-    openInstallAppModal();
-  });
-  root.querySelector('#hero-install-app-btn')?.addEventListener('click', () => {
-    sound.playTap();
-    openInstallAppModal();
-  });
-
-  const guestForm = root.querySelector('#guest-contact-form');
-  if (guestForm) {
-    guestForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const btn = root.querySelector('#guest-msg-submit');
-      const fb = root.querySelector('#guest-msg-feedback');
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = '⏳ Đang gửi...';
-      }
-      try {
-        await api.sendMessage({
-          name: root.querySelector('#guest-msg-name').value.trim(),
-          contact: root.querySelector('#guest-msg-contact').value.trim(),
-          topic: root.querySelector('#guest-msg-topic').value,
-          message: root.querySelector('#guest-msg-text').value.trim(),
-          website: guestForm.querySelector('[name="website"]')?.value || '',
-        });
-        sound.playCorrect();
-        guestForm.reset();
-        if (fb) {
-          fb.innerHTML = `<div class="pending-success-box" style="margin-bottom:12px;padding:12px;">
-            <strong style="color:#047857;">✅ Đã gửi tin nhắn thành công! Cô Trang đã nhận được thông báo và sẽ phản hồi sớm nhất cho bạn nhé!</strong>
-          </div>`;
-        }
-        showToast('📩 Đã gửi tin nhắn tới Cô Trang!', 'success');
-      } catch (err) {
-        sound.playRetry();
-        if (fb) fb.innerHTML = `<div class="form-error" style="margin-bottom:10px;">⚠️ ${escapeHtml(err.message)}</div>`;
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = '📩 Gửi Tin Nhắn Cho Cô Trang';
-        }
-      }
-    });
-  }
-
-  root.querySelectorAll('[data-auth-tab]').forEach((btn) => {
+function bindLandingAuthEvents(scope, { onAfterAuthTabSwitch = null, closeModal = null } = {}) {
+  scope.querySelectorAll('[data-auth-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.authTab = btn.dataset.authTab;
       state.pendingRegisterMsg = '';
-      renderApp();
+      if (onAfterAuthTabSwitch) onAfterAuthTabSwitch();
+      else renderApp();
     });
   });
 
-  root.querySelectorAll('[data-cov-dev]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      sound.playTap();
-      state.coverDevice = btn.dataset.covDev;
-      renderApp();
-    });
-  });
-
-  root.querySelectorAll('[data-cov-goal]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      sound.playTap();
-      state.coverGoal = btn.dataset.covGoal;
-      renderApp();
-    });
-  });
-
-  root.querySelectorAll('[data-cov-budget]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      sound.playTap();
-      state.coverBudget = btn.dataset.covBudget;
-      renderApp();
-    });
-  });
-
-  root.querySelector('#cov-rec-go-btn')?.addEventListener('click', (e) => {
-    sound.playTap();
-    state.selectedRegPlan = e.currentTarget.dataset.recPlan || '';
-    state.authTab = 'register';
-    state.pendingRegisterMsg = '';
-    renderApp();
-    document.getElementById('auth-card-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  });
-
-  root.querySelectorAll('[data-select-plan]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      sound.playTap();
-      state.selectedRegPlan = btn.dataset.selectPlan;
-      state.authTab = 'register';
-      state.pendingRegisterMsg = '';
-      renderApp();
-      document.getElementById('auth-card-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
-  });
-
-  root.querySelector('#back-to-login-after-reg')?.addEventListener('click', () => {
+  scope.querySelector('#back-to-login-after-reg')?.addEventListener('click', () => {
     state.authTab = 'login';
     state.pendingRegisterMsg = '';
-    renderApp();
+    if (onAfterAuthTabSwitch) onAfterAuthTabSwitch();
+    else renderApp();
   });
 
   const openPendingCheckout = () => {
     if (!state.pendingCheckout) return;
+    if (closeModal) closeModal();
     openPaymentCheckoutModal({
       initialPlan: state.pendingCheckout.order?.plan || state.selectedRegPlan || 'yearly',
       initialOrder: state.pendingCheckout.order || null,
@@ -1386,15 +1074,16 @@ function renderLanding(root) {
     });
   };
 
-  root.querySelector('#open-pending-qr-btn')?.addEventListener('click', openPendingCheckout);
+  scope.querySelector('#open-pending-qr-btn')?.addEventListener('click', openPendingCheckout);
 
   const showAuthErr = (msg, extraHtml = '') => {
-    const box = root.querySelector('#auth-error-box');
+    const box = scope.querySelector('#auth-error-box');
     if (box) box.innerHTML = `<div class="form-error">⚠️ ${escapeHtml(msg)}${extraHtml}</div>`;
   };
 
   const handleAuthSuccess = async (res, welcomeMsg) => {
     sound.unlockFromGesture();
+    if (closeModal) closeModal();
     state.user = res.user;
     state.children = res.children || [];
     state.pendingCheckout = null;
@@ -1415,13 +1104,13 @@ function renderLanding(root) {
     }
   };
 
-  const loginForm = root.querySelector('#login-form');
+  const loginForm = scope.querySelector('#login-form');
   if (loginForm) {
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       sound.unlockFromGesture();
-      const email = root.querySelector('#login-email').value.trim();
-      const password = root.querySelector('#login-password').value;
+      const email = scope.querySelector('#login-email').value.trim();
+      const password = scope.querySelector('#login-password').value;
       try {
         const res = await api.login(email, password);
         await handleAuthSuccess(res, `Chào mừng ${res.user.full_name} đến với ${siteConfig.brand.site_title || 'Vuihoccungcon'}!`);
@@ -1438,7 +1127,7 @@ function renderLanding(root) {
             err.message,
             `<div style="margin-top:10px;"><button type="button" class="btn btn-coral btn-sm" id="login-pay-now-btn" style="width:100%;">💳 Quét Mã VietQR Kích Hoạt / Gia Hạn Ngay</button></div>`
           );
-          root.querySelector('#login-pay-now-btn')?.addEventListener('click', openPendingCheckout);
+          scope.querySelector('#login-pay-now-btn')?.addEventListener('click', openPendingCheckout);
         } else {
           showAuthErr(err.message);
         }
@@ -1446,22 +1135,22 @@ function renderLanding(root) {
     });
   }
 
-  const regForm = root.querySelector('#register-form');
+  const regForm = scope.querySelector('#register-form');
   if (regForm) {
     regForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       sound.unlockFromGesture();
-      const chosenPlan = root.querySelector('#reg-plan')?.value || '';
-      const regPromo = (root.querySelector('#reg-promo')?.value || '').trim().toUpperCase();
+      const chosenPlan = scope.querySelector('#reg-plan')?.value || '';
+      const regPromo = (scope.querySelector('#reg-promo')?.value || '').trim().toUpperCase();
       try {
         const res = await api.register({
-          full_name: root.querySelector('#reg-name').value.trim(),
-          role: root.querySelector('#reg-role').value,
-          email: root.querySelector('#reg-email').value.trim(),
-          phone: root.querySelector('#reg-phone')?.value.trim() || '',
-          password: root.querySelector('#reg-password').value,
-          child_name: root.querySelector('#reg-child-name').value.trim(),
-          child_age: Number(root.querySelector('#reg-child-age').value),
+          full_name: scope.querySelector('#reg-name').value.trim(),
+          role: scope.querySelector('#reg-role').value,
+          email: scope.querySelector('#reg-email').value.trim(),
+          phone: scope.querySelector('#reg-phone')?.value.trim() || '',
+          password: scope.querySelector('#reg-password').value,
+          child_name: scope.querySelector('#reg-child-name').value.trim(),
+          child_age: Number(scope.querySelector('#reg-child-age').value),
           child_avatar: AVATARS[Math.floor(Math.random() * 8)].id,
           plan: chosenPlan || undefined,
         });
@@ -1470,6 +1159,7 @@ function renderLanding(root) {
             const val = await api.validatePromo(regPromo, res.checkout_token || '');
             if (val?.promo?.code_type === 'free_access') {
               const red = await api.redeemPromo(val.promo.code, res.checkout_token || '');
+              if (closeModal) closeModal();
               confetti.burst(90);
               showToast(`🎟️ Đã áp dụng mã ${val.promo.code}: ${red.result.description}!`, 'success');
               await boot();
@@ -1503,7 +1193,8 @@ function renderLanding(root) {
                 userName: res.user?.full_name || '',
               }
             : null;
-          renderApp();
+          if (onAfterAuthTabSwitch) onAfterAuthTabSwitch();
+          else renderApp();
           if (chosenPlan && state.pendingCheckout) {
             openPendingCheckout();
           }
@@ -1515,6 +1206,290 @@ function renderLanding(root) {
         showAuthErr(err.message);
       }
     });
+  }
+}
+
+function openLandingAuthModal(initialTab = 'login') {
+  state.authTab = initialTab;
+  state.pendingRegisterMsg = '';
+  const modalRoot = document.getElementById('modal-root');
+  if (!modalRoot) return;
+  const close = () => {
+    modalRoot.innerHTML = '';
+  };
+  const paint = () => {
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" id="landing-auth-backdrop">
+        <div class="modal-box landing-auth-modal" role="dialog" aria-modal="true" aria-label="Đăng nhập / Dùng thử">
+          <button type="button" class="modal-close" id="landing-auth-close" aria-label="Đóng">×</button>
+          <div class="landing-auth-modal-inner">${renderLandingAuthCardInner()}</div>
+        </div>
+      </div>
+    `;
+    modalRoot.querySelector('#landing-auth-close')?.addEventListener('click', close);
+    modalRoot.querySelector('#landing-auth-backdrop')?.addEventListener('click', (e) => {
+      if (e.target.id === 'landing-auth-backdrop') close();
+    });
+    bindLandingAuthEvents(modalRoot, { onAfterAuthTabSwitch: paint, closeModal: close });
+  };
+  paint();
+}
+
+function openLandingPricingModal() {
+  const modalRoot = document.getElementById('modal-root');
+  if (!modalRoot) return;
+  const close = () => {
+    modalRoot.innerHTML = '';
+  };
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" id="landing-pricing-backdrop">
+      <div class="modal-box landing-pricing-modal" role="dialog" aria-modal="true" aria-label="Bảng giá gói học">
+        <button type="button" class="modal-close" id="landing-pricing-close" aria-label="Đóng">×</button>
+        <div class="landing-pricing-wrap">${renderPricingSectionHtml(siteConfig.data, { compact: true })}</div>
+      </div>
+    </div>
+  `;
+  modalRoot.querySelector('#landing-pricing-close')?.addEventListener('click', close);
+  modalRoot.querySelector('#landing-pricing-backdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'landing-pricing-backdrop') close();
+  });
+  modalRoot.querySelectorAll('[data-select-plan]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.playTap();
+      state.selectedRegPlan = btn.dataset.selectPlan;
+      state.authTab = 'register';
+      state.pendingRegisterMsg = '';
+      close();
+      if (window.innerWidth < 900) {
+        openLandingAuthModal('register');
+      } else {
+        renderApp();
+      }
+    });
+  });
+}
+
+function openLandingContactModal() {
+  const modalRoot = document.getElementById('modal-root');
+  if (!modalRoot) return;
+  const bank = siteConfig.bank;
+  const close = () => {
+    modalRoot.innerHTML = '';
+  };
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" id="landing-contact-backdrop">
+      <div class="modal-box" style="max-width:560px;" role="dialog" aria-modal="true" aria-label="Nhắn tin cho Cô Trang">
+        <button type="button" class="modal-close" id="landing-contact-close" aria-label="Đóng">×</button>
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+          <div style="width:46px;height:46px;border-radius:50%;overflow:hidden;border:2.5px solid #FBCFE8;flex-shrink:0;">
+            <img src="${escapeHtml(siteMedia.getTeacherAvatar())}" alt="Cô Trang" style="width:100%;height:100%;object-fit:cover;object-position:center top;" />
+          </div>
+          <div>
+            <h2 style="font-size:1.2rem;margin:0;">💬 Nhắn Tin Cho Cô Trang</h2>
+            <p style="font-size:0.82rem;color:var(--ink-500);margin:2px 0 0;">Cô nhận thông báo và phản hồi sớm nhất!</p>
+          </div>
+        </div>
+        <div id="guest-msg-feedback"></div>
+        <form id="guest-contact-form">
+          <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;" aria-hidden="true" />
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="guest-msg-name">Tên phụ huynh *</label>
+              <input id="guest-msg-name" class="form-control" type="text" required minlength="2" maxlength="80" placeholder="Mẹ Bé Bông..." />
+            </div>
+            <div class="form-group">
+              <label for="guest-msg-contact">SĐT / Zalo hoặc Email *</label>
+              <input id="guest-msg-contact" class="form-control" type="text" required minlength="6" maxlength="120" placeholder="09xx..." />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="guest-msg-topic">Chủ đề</label>
+            <select id="guest-msg-topic" class="form-control">
+              <option value="question">❓ Hỏi về chương trình học 2–5 tuổi</option>
+              <option value="payment">💳 Hỏi về gói học / Mã giảm giá</option>
+              <option value="support">🛠️ Hỗ trợ âm thanh, camera hoặc tài khoản</option>
+              <option value="suggest">💡 Góp ý thêm trò chơi</option>
+              <option value="other">💬 Yêu cầu khác</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="guest-msg-text">Nội dung tin nhắn *</label>
+            <textarea id="guest-msg-text" class="form-control" rows="3" required minlength="5" maxlength="1500" placeholder="Nhập lời nhắn cho Cô Trang..."></textarea>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <button type="submit" class="btn btn-coral" id="guest-msg-submit">📩 Gửi Cô Trang</button>
+            ${bank.zalo_phone ? `<a href="${escapeHtml(bank.zalo_url || `https://zalo.me/${bank.zalo_phone}`)}" target="_blank" rel="noopener" class="btn btn-sky btn-sm" style="text-decoration:none;">💬 Zalo ${escapeHtml(bank.zalo_phone)}</a>` : ''}
+          </div>
+        </form>
+      </div>
+    </div>
+  `;
+  modalRoot.querySelector('#landing-contact-close')?.addEventListener('click', close);
+  modalRoot.querySelector('#landing-contact-backdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'landing-contact-backdrop') close();
+  });
+  const guestForm = modalRoot.querySelector('#guest-contact-form');
+  guestForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = modalRoot.querySelector('#guest-msg-submit');
+    const fb = modalRoot.querySelector('#guest-msg-feedback');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Đang gửi...';
+    }
+    try {
+      await api.sendMessage({
+        name: modalRoot.querySelector('#guest-msg-name').value.trim(),
+        contact: modalRoot.querySelector('#guest-msg-contact').value.trim(),
+        topic: modalRoot.querySelector('#guest-msg-topic').value,
+        message: modalRoot.querySelector('#guest-msg-text').value.trim(),
+        website: guestForm.querySelector('[name="website"]')?.value || '',
+      });
+      sound.playCorrect();
+      guestForm.reset();
+      if (fb) {
+        fb.innerHTML = `<div class="pending-success-box" style="margin-bottom:10px;padding:10px;"><strong style="color:#047857;">✅ Đã gửi tới Cô Trang!</strong></div>`;
+      }
+      showToast('📩 Đã gửi tin nhắn tới Cô Trang!', 'success');
+    } catch (err) {
+      sound.playRetry();
+      if (fb) fb.innerHTML = `<div class="form-error" style="margin-bottom:8px;">⚠️ ${escapeHtml(err.message)}</div>`;
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '📩 Gửi Cô Trang';
+      }
+    }
+  });
+}
+
+function renderLanding(root) {
+  const br = siteConfig.brand;
+  const trial = siteConfig.trial;
+  const coverBg = siteMedia.getCoverBg();
+  const portraitSrc = siteMedia.getCoverHero1();
+  const classroomSrc = siteMedia.getCoverHero2();
+  const trialEnabled = Boolean(trial.enabled && Number(trial.days) > 0);
+  const trialDays = Number(trial.days || 3);
+  const lowestPrice = getLowestPlanPriceLabel(siteConfig.plans);
+
+  root.innerHTML = `
+    <div class="landing-shell cover-onepage ${coverBg ? 'has-cover-bg' : ''}" ${coverBg ? `style="--cover-bg-url:url('${escapeHtml(coverBg)}');"` : ''}>
+      <header class="landing-header onepage-header">
+        <div class="brand">
+          <div class="brand-mark" style="overflow:hidden;padding:0;">
+            <img src="${escapeHtml(siteMedia.getTeacherAvatar())}" alt="${escapeHtml(br.site_title || 'Vuihoccungcon')}" style="width:100%;height:100%;object-fit:cover;object-position:center top;" />
+          </div>
+          <div class="brand-title">${escapeHtml(br.site_title || 'Vuihoccungcon')}</div>
+        </div>
+        <div class="onepage-head-actions">
+          <button type="button" class="btn btn-ghost btn-sm bgm-outside-pill ${sound.bgmEnabled ? 'is-on' : ''}" id="landing-bgm-btn" data-bgm-toggle="pill" title="${sound.bgmEnabled ? 'Tắt toàn bộ nhạc nền' : 'Bật nhạc nền'}" aria-label="Bật tắt nhạc nền">
+            <span class="bgm-ico">${sound.bgmEnabled ? '🎶' : '🔕'}</span><span class="bgm-lbl">${sound.bgmEnabled ? 'Nhạc: Bật' : 'Tắt nhạc'}</span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm onepage-price-pill" id="landing-top-price-btn" title="Xem bảng giá gói học">
+            💎 <span>Từ ${escapeHtml(lowestPrice)}</span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm onepage-app-btn" id="landing-install-app-btn" title="Cài App cho iPhone, iPad, Android, Mac, Windows">
+            📲 <span class="onepage-app-lbl">Tải App</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-sm onepage-login-btn" id="landing-top-login-btn">
+            🔑 <span>Đăng nhập</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="onepage-main">
+        <section class="onepage-hero anim-pop">
+          <div class="onepage-hero-copy">
+            <div class="hero-eyebrow onepage-badge">${escapeHtml(br.hero_badge || '🌸 Bé 2–5 Tuổi • Chuẩn Bộ GD&ĐT')}</div>
+            <h1 class="onepage-title">${escapeHtml(br.hero_title || 'Vui học mỗi ngày cùng Cô Trang')}</h1>
+            <div class="onepage-chips" aria-label="Điểm nổi bật">
+              <span>🎮 ${ALL_GAMES.length} trò chơi</span>
+              <span>🗣️ 6 giọng Cô Trang</span>
+              <span>🏅 Phiếu bé ngoan</span>
+            </div>
+
+            <div class="onepage-mobile-ctas">
+              <button type="button" class="btn btn-coral btn-lg" id="hero-start-trial-btn">
+                ${trialEnabled ? `🎁 Học thử miễn phí ${trialDays} ngày` : '🚀 Đăng ký cho bé'}
+              </button>
+              <button type="button" class="btn btn-ghost btn-lg onepage-ghost-cta" id="hero-login-btn">
+                🔑 Đăng nhập
+              </button>
+            </div>
+
+            <div class="onepage-quick-links">
+              <button type="button" class="onepage-qbtn" id="hero-open-pricing-btn">💳 Gói học (${escapeHtml(lowestPrice)})</button>
+              <button type="button" class="onepage-qbtn" id="hero-open-voice-preview-btn">🎙️ Nghe giọng</button>
+              <button type="button" class="onepage-qbtn" id="hero-open-contact-btn">💬 Nhắn Cô</button>
+            </div>
+          </div>
+
+          <div class="onepage-photo-wrap" aria-label="Hình ảnh Cô Trang và lớp học">
+            <div class="onepage-portrait">
+              <img src="${escapeHtml(portraitSrc)}" alt="${escapeHtml(br.teacher_name || 'Cô Trang')}" width="320" height="400" />
+            </div>
+            <div class="onepage-classroom">
+              <img src="${escapeHtml(classroomSrc)}" alt="Lớp học mầm non" width="160" height="120" />
+            </div>
+          </div>
+        </section>
+
+        <section class="auth-card onepage-auth-desktop anim-pop" id="auth-card-panel">
+          ${renderLandingAuthCardInner()}
+        </section>
+      </main>
+    </div>
+  `;
+
+  bindBgmToggleButtons(root);
+
+  const openAuth = (tab) => {
+    sound.playTap();
+    if (window.innerWidth < 900) {
+      openLandingAuthModal(tab);
+      return;
+    }
+    state.authTab = tab;
+    state.pendingRegisterMsg = '';
+    renderApp();
+    setTimeout(() => {
+      document.getElementById(tab === 'login' ? 'login-email' : 'reg-name')?.focus();
+    }, 60);
+  };
+
+  root.querySelector('#hero-start-trial-btn')?.addEventListener('click', () => {
+    state.selectedRegPlan = '';
+    openAuth('register');
+  });
+  root.querySelector('#hero-login-btn')?.addEventListener('click', () => openAuth('login'));
+  root.querySelector('#landing-top-login-btn')?.addEventListener('click', () => openAuth('login'));
+
+  root.querySelector('#hero-open-pricing-btn')?.addEventListener('click', () => {
+    sound.playTap();
+    openLandingPricingModal();
+  });
+  root.querySelector('#landing-top-price-btn')?.addEventListener('click', () => {
+    sound.playTap();
+    openLandingPricingModal();
+  });
+  root.querySelector('#hero-open-contact-btn')?.addEventListener('click', () => {
+    sound.playTap();
+    openLandingContactModal();
+  });
+  root.querySelector('#hero-open-voice-preview-btn')?.addEventListener('click', () => {
+    sound.unlockFromGesture();
+    sound.playTap();
+    openVoiceSettingsModal();
+  });
+  root.querySelector('#landing-install-app-btn')?.addEventListener('click', () => {
+    sound.playTap();
+    openInstallAppModal();
+  });
+
+  const desktopAuthPanel = root.querySelector('#auth-card-panel');
+  if (desktopAuthPanel) {
+    bindLandingAuthEvents(desktopAuthPanel);
   }
 }
 
@@ -1571,6 +1546,7 @@ function renderProfilesView(root) {
 
 const SIMPLE_WORLD_NAMES = {
   superheroes: 'Siêu Nhân',
+  pok_playroom: 'Phòng Chơi Diệu Kỳ',
   touch_arcade: 'Vẽ & Lái Xe',
   touch_puzzle_memory: 'Ghép Hình',
   mouse_typing: 'Chuột & Phím',
@@ -2003,7 +1979,7 @@ function renderHubView(root) {
               <div class="section-head">
                 <div>
                   <h2>🌍 ${visibleTopics.length} Thế Giới Học Tập Chuẩn Bộ GD&amp;ĐT (${ALL_GAMES.length} Trò Chơi)</h2>
-                  <p style="color:var(--ink-500);">Gồm <strong>Ghép Hình &amp; Lật Thẻ (Bimi Boo/Vkids)</strong>, <strong>Luyện Chuột &amp; Gõ Phím (PC/Mac)</strong>, <strong>Kể Chuyện EQ (Khan Kids)</strong>, <strong>Xưởng Vẽ Crayola</strong> &amp; <strong>Song Ngữ Monkey/Duolingo</strong>!</p>
+                  <p style="color:var(--ink-500);">Gồm <strong>Phòng Chơi Diệu Kỳ</strong>, <strong>Ghép Hình &amp; Lật Thẻ</strong>, <strong>Tập Rê Chuột &amp; Gõ Phím (PC/Mac)</strong>, <strong>Kể Chuyện EQ</strong>, <strong>Xưởng Vẽ Sáng Tạo</strong> &amp; <strong>Song Ngữ Anh–Việt</strong>!</p>
                 </div>
               </div>
 
@@ -2423,7 +2399,7 @@ function renderPlayView(root) {
   };
 
   if (game.input === 'touch' && POK_KINDS.has(game.kind)) {
-    mount.innerHTML = `<div class="container" style="text-align:center;padding:48px 16px;font-weight:800;color:var(--ink-500);">🧸 Đang mở Phòng Chơi Montessori...</div>`;
+    mount.innerHTML = `<div class="container" style="text-align:center;padding:48px 16px;font-weight:800;color:var(--ink-500);">🧸 Đang mở Phòng Chơi Diệu Kỳ...</div>`;
     import('./games/pokpok_playroom.js')
       .then(({ PokPokPlayroomRunner }) => {
         startLoadedRunner(
@@ -2437,7 +2413,7 @@ function renderPlayView(root) {
         );
       })
       .catch(() => {
-        showToast('Không tải được trò chơi Montessori. Vui lòng thử lại!', 'error');
+        showToast('Không tải được trò chơi. Vui lòng thử lại!', 'error');
         navigate('topic', { topicId: topic.id });
       });
   } else if (game.input === 'touch' && FUN_KINDS.has(game.kind)) {
@@ -2805,7 +2781,7 @@ function openVoiceSettingsModal() {
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
             <strong style="font-size:0.95rem;color:var(--ink-900);">🎶 Chọn 1 Trong 5 Nhạc Nền Trẻ Em &amp; Mức Âm Lượng</strong>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="audio-toggle ${sound.bgmEnabled ? 'is-on' : ''}" id="modal-toggle-bgm">
+              <button type="button" class="audio-toggle ${sound.bgmEnabled ? 'is-on' : ''}" id="modal-toggle-bgm" data-bgm-toggle="modal">
                 ${sound.bgmEnabled ? '🎶 Nhạc nền: BẬT' : '🔕 Nhạc nền: TẮT'}
               </button>
               <button type="button" class="audio-toggle ${sound.sfxEnabled ? 'is-on' : ''}" id="modal-toggle-sfx">
@@ -3039,14 +3015,10 @@ function openVoiceSettingsModal() {
   modalRoot.querySelectorAll('[data-bgm-track]').forEach((btn) => {
     btn.addEventListener('click', () => {
       sound.unlockFromGesture();
-      if (!sound.bgmEnabled) sound.toggleBgm();
+      if (!sound.bgmEnabled) sound.setBgm(true);
       const tr = sound.setBgmTrack(btn.dataset.bgmTrack);
       modalRoot.querySelectorAll('[data-bgm-track]').forEach((b) => b.classList.toggle('selected', b.dataset.bgmTrack === tr.id));
-      const bgmToggle = modalRoot.querySelector('#modal-toggle-bgm');
-      if (bgmToggle) {
-        bgmToggle.classList.add('is-on');
-        bgmToggle.textContent = '🎶 Nhạc nền: BẬT';
-      }
+      syncAllBgmButtons();
       showToast(`🎶 Đang phát nhạc nền: ${tr.name}`, 'info');
     });
   });
@@ -3057,16 +3029,11 @@ function openVoiceSettingsModal() {
     if (bgmVolVal) bgmVolVal.textContent = `${pct}%`;
     sound.setBgmVolume(pct / 100);
     if (pct > 0 && !sound.bgmEnabled) {
-      sound.toggleBgm();
+      sound.setBgm(true);
     }
   });
 
-  modalRoot.querySelector('#modal-toggle-bgm')?.addEventListener('click', (e) => {
-    sound.unlockFromGesture();
-    const on = sound.toggleBgm();
-    e.currentTarget.classList.toggle('is-on', on);
-    e.currentTarget.textContent = on ? '🎶 Nhạc nền: BẬT' : '🔕 Nhạc nền: TẮT';
-  });
+  bindBgmToggleButtons(modalRoot);
 
   modalRoot.querySelector('#modal-toggle-sfx')?.addEventListener('click', (e) => {
     sound.unlockFromGesture();
@@ -3331,6 +3298,10 @@ async function openCustomerMessageModal() {
 function renderApp() {
   const root = document.getElementById('app');
   if (!root) return;
+
+  const isLanding = !state.user;
+  document.documentElement.classList.toggle('is-landing', isLanding);
+  document.body.classList.toggle('is-landing', isLanding);
 
   if (!state.user) {
     renderLanding(root);

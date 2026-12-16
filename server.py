@@ -143,7 +143,7 @@ class AppHTTPServer(http.server.ThreadingHTTPServer):
 
 
 class RequestHandler(http.server.BaseHTTPRequestHandler):
-    server_version = "Vuihoccungcon/11.0"
+    server_version = "Vuihoccungcon/11.2"
 
     def setup(self) -> None:
         self.request.settimeout(SOCKET_TIMEOUT_SEC)
@@ -461,7 +461,7 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
         path = parsed.path
 
         if path in ("/api/health", "/healthz"):
-            self._send_json({"ok": True, "app": "Vuihoccungcon", "domain": "vuihoccungcon.ap.vn", "version": "11.0"})
+            self._send_json({"ok": True, "app": "Vuihoccungcon", "domain": "vuihoccungcon.ap.vn", "version": "11.2"})
             return
 
         if path == "/api/site-config":

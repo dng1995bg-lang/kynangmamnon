@@ -76,7 +76,7 @@ export const CERT_THEMES = {
   },
   melon: {
     id: 'melon',
-    name: 'Dưa Hấu Giai Điệu (Top 1 YT Kids)',
+    name: 'Dưa Hấu Giai Điệu',
     tag: 'Giai Điệu Vui',
     border: '#22C55E',
     accent: '#DC2626',
@@ -87,7 +87,7 @@ export const CERT_THEMES = {
   },
   twins: {
     id: 'twins',
-    name: 'Siêu Anh Em Vui Nhộn (Top 2 YT Kids)',
+    name: 'Siêu Anh Em Vui Nhộn',
     tag: 'Phiêu Lưu',
     border: '#2563EB',
     accent: '#EA580C',
@@ -98,7 +98,7 @@ export const CERT_THEMES = {
   },
   shark: {
     id: 'shark',
-    name: 'Cá Mập Đại Dương (Top 3 YT Kids)',
+    name: 'Cá Mập Đại Dương',
     tag: 'Đại Dương',
     border: '#0284C7',
     accent: '#0369A1',
@@ -109,7 +109,7 @@ export const CERT_THEMES = {
   },
   panda: {
     id: 'panda',
-    name: 'Gấu Trúc Thông Thái (BabyBus)',
+    name: 'Gấu Trúc Thông Thái',
     tag: 'Thông Thái',
     border: '#10B981',
     accent: '#1E293B',
@@ -120,8 +120,8 @@ export const CERT_THEMES = {
   },
   sprout: {
     id: 'sprout',
-    name: 'Mầm Chồi Lá Hát Ca (Top Việt Nam)',
-    tag: 'Thiếu Nhi VN',
+    name: 'Mầm Chồi Lá Hát Ca',
+    tag: 'Thiếu Nhi',
     border: '#EC4899',
     accent: '#15803D',
     bg1: '#FDF2F8',
@@ -166,6 +166,7 @@ export const STICKERS = [
 
 const WORLD_VISUAL_META = {
   superheroes: { svgIcon: 'hero-flash', mascot: 'capybara', border: '#FFB3C2', shortTitle: 'Siêu Nhân 2026' },
+  pok_playroom: { svgIcon: 'star_gold', mascot: 'cloud-bunny', border: '#6EE7B7', shortTitle: 'Phòng Chơi Diệu Kỳ' },
   touch_arcade: { svgIcon: 'car', mascot: 'cloud-bunny', border: '#FFC19E', shortTitle: 'Vẽ, Lái Xe & iPad' },
   touch_puzzle_memory: { svgIcon: 'diamond', mascot: 'capybara', border: '#7DD3FC', shortTitle: 'Ghép Hình & Trí Nhớ' },
   mouse_typing: { svgIcon: 'rocket', mascot: 'robot', border: '#C4B5FD', shortTitle: 'Chuột & Bàn Phím' },
@@ -173,7 +174,7 @@ const WORLD_VISUAL_META = {
   numbers: { svgIcon: 'apple', mascot: 'bear', border: '#FFC4C4', shortTitle: 'Số & Lượng 1–10' },
   split_merge: { svgIcon: 'cupcake', mascot: 'bunny', border: '#FFD89B', shortTitle: 'Tách Gộp & Cộng Trừ' },
   english_babilala: { svgIcon: 'unicorn', mascot: 'astro-cat', border: '#99DDFF', shortTitle: 'Tiếng Anh Song Ngữ' },
-  colors_world: { svgIcon: 'rainbow', mascot: 'cloud-bunny', border: '#FCD98A', shortTitle: 'Vẽ Crayola & Âm Nhạc' },
+  colors_world: { svgIcon: 'rainbow', mascot: 'cloud-bunny', border: '#FCD98A', shortTitle: 'Xưởng Vẽ & Âm Nhạc' },
   animals_nature: { svgIcon: 'dino', mascot: 'duck', border: '#9BE5C4', shortTitle: 'Động Vật & Thiên Nhiên' },
   vietnamese_abc: { svgIcon: 'book', mascot: 'owl', border: '#F9B4D4', shortTitle: 'Chữ Cái Tiếng Việt' },
   thinking: { svgIcon: 'owl', mascot: 'robot', border: '#D5C6FF', shortTitle: 'Toán Tư Duy & Logic' },
@@ -193,7 +194,7 @@ export const MOET_DOMAINS = [
     label: '1. Phát triển Nhận thức (Toán, Ghép hình, Tư duy)',
     color: '#0284C7',
     bg: '#E0F2FE',
-    desc: 'Số lượng 1–10, tách gộp, ghép hình Bimi Boo/Vkids, quy luật ma trận KidsUP.',
+    desc: 'Số lượng 1–10, tách gộp, ghép hình nam châm & quy luật ma trận tư duy.',
   },
   {
     id: 'moet_language',
@@ -204,7 +205,7 @@ export const MOET_DOMAINS = [
     label: '2. Phát triển Ngôn ngữ (Tiếng Việt & Song ngữ Anh–Việt)',
     color: '#DB2777',
     bg: '#FCE7F3',
-    desc: 'Chữ cái Tiếng Việt, đánh vần, ABC Phonics kiểu Monkey Junior, Duolingo ABC & Lingokids.',
+    desc: 'Chữ cái Tiếng Việt, đánh vần, phát âm chuẩn & từ vựng song ngữ Anh–Việt.',
   },
   {
     id: 'moet_aesthetic',
@@ -212,10 +213,10 @@ export const MOET_DOMAINS = [
     short: 'Thẩm Mỹ & Vẽ',
     shortLabel: 'Thẩm Mỹ & Vẽ',
     moetCode: 'Lĩnh vực 3 • Bộ GD&ĐT',
-    label: '3. Phát triển Thẩm mỹ (Vẽ Crayola & Âm nhạc)',
+    label: '3. Phát triển Thẩm mỹ (Xưởng Vẽ & Âm nhạc)',
     color: '#D97706',
     bg: '#FEF3C7',
-    desc: 'Xưởng vẽ cọ kim tuyến & con dấu Crayola, màu sắc & đàn cầu vồng sáng tạo.',
+    desc: 'Phòng Chơi Diệu Kỳ, xưởng vẽ cọ kim tuyến, màu sắc & đàn cầu vồng sáng tạo.',
   },
   {
     id: 'moet_physical',
@@ -226,7 +227,7 @@ export const MOET_DOMAINS = [
     label: '4. Phát triển Thể chất & Thao tác (iPad, Chuột PC/Mac, Phím)',
     color: '#7C3AED',
     bg: '#EDE9FE',
-    desc: 'Vận động tinh iPad, Lái xe, Basic Mouse Skills, Typing Fingers & Siêu Nhân Camera.',
+    desc: 'Vận động tinh iPad, Lái xe, Tập Rê Chuột, Ngón Tay Gõ Phím & Siêu Nhân Camera.',
   },
   {
     id: 'moet_social',
@@ -237,7 +238,7 @@ export const MOET_DOMAINS = [
     label: '5. Phát triển Tình cảm & Kỹ năng xã hội (EQ & Thói quen tốt)',
     color: '#059669',
     bg: '#D1FAE5',
-    desc: 'Truyện tương tác Khan Kids/ICANKid, lễ phép, tự lập, cảm xúc & an toàn cho bé.',
+    desc: 'Truyện tương tác thói quen tốt, lễ phép, tự lập, cảm xúc & an toàn cho bé.',
   },
 ];
 

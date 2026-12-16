@@ -1,14 +1,14 @@
 /**
- * Pok Pok-Inspired Montessori Tactile Interactive Playroom (Vuihoccungcon v11.0)
+ * Phòng Chơi Diệu Kỳ — Tactile Interactive Playroom (Vuihoccungcon)
  * 6 Distinct Tactile Engines × 5 Themed Packs = 30 Calm Open-Ended Interactive Toys:
- *   1. pok_cooking      — Nhà bếp Montessori (rửa, cho nguyên liệu, nấu/xay, khuấy, dọn cho bạn thú)
+ *   1. pok_cooking      — Nhà bếp vui vẻ (rửa, cho nguyên liệu, nấu/xay, khuấy, dọn cho bạn thú)
  *   2. pok_busyboard    — Bảng bận rộn STEM (công tắc bật đèn, bánh răng quay, pop-it, chuông cửa, nam châm)
  *   3. pok_town         — Thị trấn xanh & phương tiện (ngày/đêm, đèn giao thông, tàu hỏa, cứu hỏa, rửa xe)
  *   4. pok_musicbox     — Hộp nhạc Pentatonic êm dịu (6 phím cầu vồng / thú hát / chuông pha lê / biển xanh)
  *   5. pok_winter_space — Xứ tuyết mùa đông & Vũ trụ (đắp người tuyết, cây thông, phóng tên lửa, nối chòm sao)
  *   6. pok_dino_nature  — Thế giới khủng long & thiên nhiên (ấp trứng nở, vườn bướm, ao ếch, đảo rùa, nông trại)
  *
- * Core Montessori invariants:
+ * Core gentle playroom invariants:
  *   - ZERO harsh error states (every tap creates joyful sensory feedback + WebAudio foley)
  *   - 5-step tactile cause-and-effect chain per pack -> stars + Phiếu Bé Ngoan
  *   - Soft 6-second idle shimmer hint (never scolds)
@@ -20,7 +20,7 @@ import { stripLangTags } from '../coach-lines.js';
 import { confetti } from '../confetti.js';
 import { escapeHtml } from '../curriculum.js';
 import { renderTeacherSvg } from '../svg-art.js';
-import { makePlayId } from './touch_common.js';
+import { bindSafeTap, makePlayId } from './touch_common.js';
 
 const PENTATONIC_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
@@ -204,7 +204,7 @@ class PokFoley {
   }
 }
 
-/* -------------------- All 30 Montessori Playroom Packs (6 Engines × 5 Packs) -------------------- */
+/* -------------------- All 30 Wonder Playroom Packs (6 Engines × 5 Packs) -------------------- */
 export const POK_PACKS = {
   pok_cooking: {
     rainbow_soup: {
@@ -668,6 +668,11 @@ export class PokPokPlayroomRunner {
     this.cleanups.push(() => el.removeEventListener(ev, fn, opts));
   }
 
+  _tap(el, fn, opts) {
+    if (!el) return;
+    this.cleanups.push(bindSafeTap(el, fn, opts));
+  }
+
   _clearIdleHint() {
     if (this._idleTimer) {
       clearTimeout(this._idleTimer);
@@ -890,8 +895,7 @@ export class PokPokPlayroomRunner {
     const btns = Array.from(this.container.querySelectorAll('[data-step]'));
 
     // Open-ended tactile delight on vessel & guest anytime!
-    this._on(vesselBtn, 'pointerdown', (e) => {
-      e.preventDefault();
+    this._tap(vesselBtn, () => {
       sound.unlockFromGesture();
       this.foley.play('splash', this._stepIdx);
       vesselBtn.classList.remove('pok-bounce');
@@ -899,8 +903,7 @@ export class PokPokPlayroomRunner {
       vesselBtn.classList.add('pok-bounce');
       this._spawnBurst(vesselBtn, '🫧');
     });
-    this._on(guestBtn, 'pointerdown', (e) => {
-      e.preventDefault();
+    this._tap(guestBtn, () => {
       sound.unlockFromGesture();
       this.foley.play('pop', 4);
       guestBtn.classList.remove('pok-bounce');
@@ -926,8 +929,7 @@ export class PokPokPlayroomRunner {
     };
 
     btns.forEach((btn, idx) => {
-      this._on(btn, 'pointerdown', (e) => {
-        e.preventDefault();
+      this._tap(btn, () => {
         sound.unlockFromGesture();
         this.foley.unlock();
         if (this._finishing) return;
@@ -956,7 +958,7 @@ export class PokPokPlayroomRunner {
           this._stepIdx += 1;
           this._later(() => announceStep(), idx === steps.length - 1 ? 600 : 850);
         } else {
-          // Montessori gentle discovery — never punish!
+          // Gentle discovery — never punish!
           const cur = steps[this._stepIdx];
           this._setReaction(`💡 Mình chạm "${cur.label}" (${cur.icon}) trước để món ăn thật ngon nha!`);
           btns[this._stepIdx]?.classList.add('pok-hint-pulse');
@@ -1001,8 +1003,7 @@ export class PokPokPlayroomRunner {
     const centerEl = this.container.querySelector('#pok-busy-center');
     const heroBox = this.container.querySelector('#pok-busy-hero');
 
-    this._on(heroBox, 'pointerdown', (e) => {
-      e.preventDefault();
+    this._tap(heroBox, () => {
       sound.unlockFromGesture();
       this.foley.play('gearTick', this._stepIdx);
       centerEl?.classList.remove('pok-spin-once');
@@ -1029,8 +1030,7 @@ export class PokPokPlayroomRunner {
     };
 
     cards.forEach((card, idx) => {
-      this._on(card, 'pointerdown', (e) => {
-        e.preventDefault();
+      this._tap(card, () => {
         sound.unlockFromGesture();
         this.foley.unlock();
         if (this._finishing) return;
@@ -1105,8 +1105,7 @@ export class PokPokPlayroomRunner {
       skyBtn.textContent = isNight ? '🌙 Ban đêm' : '☀️ Ban ngày';
     };
 
-    this._on(skyBtn, 'pointerdown', (e) => {
-      e.preventDefault();
+    this._tap(skyBtn, () => {
       sound.unlockFromGesture();
       isNight = !isNight;
       applySky();
@@ -1114,8 +1113,7 @@ export class PokPokPlayroomRunner {
       this._spawnBurst(skyBtn, isNight ? '🌙' : '☀️');
     });
 
-    this._on(vehBtn, 'pointerdown', (e) => {
-      e.preventDefault();
+    this._tap(vehBtn, () => {
       sound.unlockFromGesture();
       this.foley.play('horn', 0);
       vehBtn.classList.remove('pok-bounce');
@@ -1142,8 +1140,7 @@ export class PokPokPlayroomRunner {
     };
 
     btns.forEach((btn, idx) => {
-      this._on(btn, 'pointerdown', (e) => {
-        e.preventDefault();
+      this._tap(btn, () => {
         sound.unlockFromGesture();
         this.foley.unlock();
         if (this._finishing) return;
@@ -1219,8 +1216,7 @@ export class PokPokPlayroomRunner {
     };
 
     pads.forEach((pad, idx) => {
-      this._on(pad, 'pointerdown', (e) => {
-        e.preventDefault();
+      this._tap(pad, () => {
         sound.unlockFromGesture();
         this.foley.unlock();
         if (this._finishing) return;
@@ -1334,8 +1330,7 @@ export class PokPokPlayroomRunner {
     };
 
     btns.forEach((btn, idx) => {
-      this._on(btn, 'pointerdown', (e) => {
-        e.preventDefault();
+      this._tap(btn, () => {
         sound.unlockFromGesture();
         this.foley.unlock();
         if (this._finishing) return;
@@ -1414,8 +1409,7 @@ export class PokPokPlayroomRunner {
     };
 
     spots.forEach((spot, idx) => {
-      this._on(spot, 'pointerdown', (e) => {
-        e.preventDefault();
+      this._tap(spot, () => {
         sound.unlockFromGesture();
         this.foley.unlock();
         if (this._finishing) return;

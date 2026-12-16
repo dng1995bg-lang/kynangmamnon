@@ -16,6 +16,7 @@ import { cameraTilt } from '../camera-tilt.js';
 import { confetti, showAnswerFx } from '../confetti.js';
 import { renderTeacherSvg } from '../svg-art.js';
 import { escapeHtml } from '../curriculum.js';
+import { bindSafeTap } from './touch_common.js';
 
 export function shuffle(arr) {
   const copy = [...arr];
@@ -139,11 +140,18 @@ export class GameSessionRunner {
     this.unsubLean = null;
     this.unsubStatus = null;
     this.keyHandler = null;
+    this._tapDisposers = [];
   }
 
   destroy() {
     this.destroyed = true;
     this._clearAllTimers();
+    if (this._tapDisposers) {
+      this._tapDisposers.forEach((fn) => {
+        try { fn(); } catch {}
+      });
+      this._tapDisposers = [];
+    }
     if (this.unsubLean) this.unsubLean();
     if (this.unsubStatus) this.unsubStatus();
     if (this.keyHandler) window.removeEventListener('keydown', this.keyHandler);
@@ -369,16 +377,16 @@ export class GameSessionRunner {
       e.currentTarget.setAttribute('aria-expanded', String(!row.hidden));
     });
 
-    this.container.querySelector('#tilt-card-left').addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      sound.unlockFromGesture();
-      if (this.phase === 'listening') this._submitSide('left');
-    });
-    this.container.querySelector('#tilt-card-right').addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      sound.unlockFromGesture();
-      if (this.phase === 'listening') this._submitSide('right');
-    });
+    this._tapDisposers.push(
+      bindSafeTap(this.container.querySelector('#tilt-card-left'), () => {
+        sound.unlockFromGesture();
+        if (this.phase === 'listening') this._submitSide('left');
+      }),
+      bindSafeTap(this.container.querySelector('#tilt-card-right'), () => {
+        sound.unlockFromGesture();
+        if (this.phase === 'listening') this._submitSide('right');
+      })
+    );
 
     this.container.querySelector('#btn-speak-prompt').addEventListener('click', () => {
       sound.unlockFromGesture();

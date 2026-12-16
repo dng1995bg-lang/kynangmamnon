@@ -23,7 +23,7 @@ Mở `src/data/gamesConfig.js` và thêm 1 mục vào cuối mảng `GAMES_CONFI
   icon: '🦒',
   color: 'from-lime-400 to-emerald-500',
   badgeBg: 'bg-lime-100 text-lime-800',
-  skillGroup: 'logic', // math | logic | language | montessori
+  skillGroup: 'logic', // math | logic | language | Diệu Kỳ
   skillLabel: 'Ghép hình',
   ageRange: '2–5 tuổi',
   desc: 'Bé tìm mảnh ghép đúng cho các bạn động vật đáng yêu.',

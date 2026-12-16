@@ -24,7 +24,7 @@ const PLAN_PERKS = {
   ],
   yearly: [
     'Tiết kiệm siêu lớn — học xuyên suốt cả năm học 5 lĩnh vực',
-    'Đầy đủ Xưởng Vẽ Crayola, Ghép Hình, Song Ngữ & Typing Fingers',
+    'Đầy đủ Phòng Chơi Diệu Kỳ, Xưởng Vẽ Sáng Tạo, Ghép Hình, Song Ngữ & Gõ Phím',
     'Nhiều hồ sơ bé + đổi ảnh nền riêng & nhắc nghỉ mắt 20 phút an toàn',
   ],
   lifetime: [

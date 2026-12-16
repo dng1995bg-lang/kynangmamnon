@@ -44,7 +44,7 @@ RETRY_LINES = [
 ]
 
 WORLD_NAMES = [
-    "Siêu Nhân", "Phòng Chơi Montessori", "Vẽ & Lái Xe", "Ghép Hình", "Chuột & Phím",
+    "Siêu Nhân", "Phòng Chơi Diệu Kỳ", "Vẽ & Lái Xe", "Ghép Hình", "Chuột & Phím",
     "Truyện Hay", "Đếm Số", "Cộng Trừ", "Tiếng Anh",
     "Màu & Nhạc", "Con Vật", "Chữ Cái", "Tư Duy",
     "To – Nhỏ", "Giờ & Mùa", "Quy Luật", "Cảm Xúc",

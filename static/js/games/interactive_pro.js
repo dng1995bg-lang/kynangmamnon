@@ -1,14 +1,12 @@
 /**
- * Vuihoccungcon v7 — Interactive Pro Game Engine (iPad, iPhone, Windows & MacBook)
- * Inspired by Bimi Boo, Vkids, Timpy, KidsUP, Monkey Junior, Duolingo ABC,
- * Lingokids, ICANKid, Khan Academy Kids, Basic Mouse Skills & Typing Fingers.
+ * Vuihoccungcon — Interactive Pro Game Engine (iPad, iPhone, Windows & MacBook)
  *
- * 6 New Interactive Mechanics (`kind`):
+ * 6 Interactive Mechanics (`kind`):
  *  - puzzle  : 2×2 (4-tile) & 3×2 (6-tile) magnetic drag-drop + 1-tap jigsaw puzzles
  *  - match   : 4-pair & 6-pair memory flip cards (identical & conceptual pairs)
  *  - phonics : 14 EN & VN phonics/vocabulary/spelling/syllable packs
- *  - mouse   : Basic Mouse Skills (click targets, hover-magic reveal, drag-drop, rainbow path, double-click)
- *  - typing  : Typing Fingers (physical PC/Mac keyboard + glowing touch QWERTY/0–9 keyboard)
+ *  - mouse   : Tập Rê Chuột (click targets, hover-magic reveal, drag-drop, rainbow path, double-click)
+ *  - typing  : Ngón Tay Gõ Phím (physical PC/Mac keyboard + glowing touch QWERTY/0–9 keyboard)
  *  - story   : 10 3-step interactive MOET social & good-habit stories
  *
  * Lifecycle contract matches TouchArcadeRunner & GameSessionRunner: { start(), destroy() }
@@ -20,7 +18,7 @@ import { confetti, showAnswerFx } from '../confetti.js';
 import { escapeHtml } from '../curriculum.js';
 import { renderIconSvg, renderTeacherSvg } from '../svg-art.js';
 import { shuffle } from './engine.js';
-import { formatChildLabel, makePlayId, setupHiDpiCanvas } from './touch_common.js';
+import { bindSafeTap, formatChildLabel, makePlayId, setupHiDpiCanvas } from './touch_common.js';
 
 const PUZZLE_THEMES = {
   animals: { title: 'Bạn Capybara & Thỏ Mây', bg1: '#FEF3C7', bg2: '#A7F3D0', icons: ['🍊', '🦫', '🐰', '🌻'], accent: '#10B981' },
@@ -877,7 +875,7 @@ export class InteractiveProRunner {
   }
 
   /* =====================================================================
-     1. PUZZLE (2×2 & 3×2 Drag-Drop + 1-Tap Magnetic Jigsaw — Bimi Boo / Vkids)
+     1. PUZZLE (2×2 & 3×2 Drag-Drop + 1-Tap Magnetic Jigsaw)
      ===================================================================== */
   _renderPuzzleMasterCanvas(theme, cols, rows, scene = 'meadow') {
     const W = cols === 3 ? 480 : 360;
@@ -1072,7 +1070,7 @@ export class InteractiveProRunner {
         </div>
       </div>
       `,
-      '🧩 Ghép tranh nam châm (Bimi Boo / Vkids): Kéo thả hoặc chạm để ghép!'
+      '🧩 Ghép tranh nam châm: Kéo thả hoặc chạm để ghép đúng vị trí nhé!'
     );
 
     const childLabel = formatChildLabel(this.child.name);
@@ -1193,7 +1191,7 @@ export class InteractiveProRunner {
   }
 
   /* =====================================================================
-     2. MEMORY MATCH (4-pair & 6-pair Flip Cards — Bimi Boo / KidsUP / Lingokids)
+     2. MEMORY MATCH (4-pair & 6-pair Flip Cards)
      ===================================================================== */
   _mountMatch() {
     const params = this.game.params || {};
@@ -1295,7 +1293,7 @@ export class InteractiveProRunner {
   }
 
   /* =====================================================================
-     3. PHONICS (14 EN & VN packs — Monkey Junior / Duolingo ABC / Bé Học Chữ)
+     3. PHONICS (14 EN & VN packs — Vuihoccungcon Song Ngữ)
      ===================================================================== */
   _mountPhonics() {
     const params = this.game.params || {};
@@ -1316,7 +1314,7 @@ export class InteractiveProRunner {
 
     this._renderShell(
       `<div id="phonics-stage" class="pro-phonics-stage"></div>`,
-      lang === 'en' ? '🇬🇧 Song ngữ Monkey Junior / Duolingo ABC: Nghe phát âm & chạm đáp án!' : '🇻🇳 Tiếng Việt chuẩn mầm non: Nghe Cô Trang đọc & chọn thẻ đúng!'
+      lang === 'en' ? '🇬🇧 Tiếng Anh cho bé: Nghe phát âm chuẩn & chạm đáp án đúng!' : '🇻🇳 Tiếng Việt chuẩn mầm non: Nghe Cô Trang đọc & chọn thẻ đúng!'
     );
 
     const stage = this.container.querySelector('#phonics-stage');
@@ -1416,7 +1414,7 @@ export class InteractiveProRunner {
 
     this._renderShell(
       `<div id="spell-stage" class="pro-phonics-stage"></div>`,
-      lang === 'en' ? '🔤 Ghép chữ tạo từ tiếng Anh kiểu Monkey Junior!' : '🔤 Ghép vần & điền chữ Tiếng Việt chuẩn lớp Lá!'
+      lang === 'en' ? '🔤 Ghép chữ tạo từ tiếng Anh vui nhộn cùng Cô Trang!' : '🔤 Ghép vần & điền chữ Tiếng Việt chuẩn lớp Lá!'
     );
 
     const stage = this.container.querySelector('#spell-stage');
@@ -1543,7 +1541,7 @@ export class InteractiveProRunner {
   }
 
   /* =====================================================================
-     4. BASIC MOUSE SKILLS (Click, Hover Reveal, Drag-Drop, Follow Path, Double-Click)
+     4. TẬP RÊ CHUỘT (Click, Hover Reveal, Drag-Drop, Follow Path, Double-Click)
      ===================================================================== */
   _mountMouse() {
     const params = this.game.params || {};
@@ -1569,7 +1567,7 @@ export class InteractiveProRunner {
         <button type="button" class="pro-mouse-target anim-pop" id="mouse-target-btn">${sprite}</button>
       </div>
       `,
-      '🖱️ Basic Mouse Skills: Di chuột & click (hoặc chạm tay trên iPad) thật chính xác!'
+      '🖱️ Tập Rê Chuột: Di chuột & click (hoặc chạm tay trên iPad) thật chính xác!'
     );
 
     const childLabel = formatChildLabel(this.child.name);
@@ -1647,7 +1645,7 @@ export class InteractiveProRunner {
       </div>
       <div style="text-align:center;margin-top:10px;font-weight:800;color:var(--ink-600);" id="hover-pct">☁️ Đã xóa mây: 0% (Mục tiêu: 65%)</div>
       `,
-      '🪄 Basic Mouse Skills: Rê chuột nhẹ (hoặc lướt ngón tay trên iPad) xóa sạch đám mây!'
+      '🪄 Tập Rê Chuột: Rê chuột nhẹ (hoặc lướt ngón tay trên iPad) xóa sạch đám mây!'
     );
 
     const childLabel = formatChildLabel(this.child.name);
@@ -1919,7 +1917,7 @@ export class InteractiveProRunner {
         <canvas id="path-canvas" class="touch-canvas"></canvas>
       </div>
       `,
-      '🐝 Basic Mouse Skills: Kéo bạn Ong Vàng bay dọc theo đường cầu vồng tới hũ mật!'
+      '🐝 Tập Rê Chuột: Kéo bạn Ong Vàng bay dọc theo đường cầu vồng tới hũ mật!'
     );
 
     const childLabel = formatChildLabel(this.child.name);
@@ -2136,7 +2134,7 @@ export class InteractiveProRunner {
           .join('')}
       </div>
       `,
-      '🖱️ Basic Mouse Skills: Nhấn đúp 2 lần liên tiếp (Double-Click / Chạm đúp) để mở kho báu!'
+      '🖱️ Tập Rê Chuột: Nhấn đúp 2 lần liên tiếp (Double-Click / Chạm đúp) để mở kho báu!'
     );
 
     const childLabel = formatChildLabel(this.child.name);
@@ -2183,7 +2181,7 @@ export class InteractiveProRunner {
   }
 
   /* =====================================================================
-     5. TYPING FINGERS (PC/Mac Physical Keyboard + Glowing iPad Touch Keyboard)
+     5. NGÓN TAY GÕ PHÍM (PC/Mac Physical Keyboard + Glowing iPad Touch Keyboard)
      ===================================================================== */
   _mountTyping() {
     const params = this.game.params || {};
@@ -2227,7 +2225,7 @@ export class InteractiveProRunner {
         </div>
       </div>
       `,
-      '⌨️ Typing Fingers: Gõ phím thật trên máy tính Windows/MacBook HOẶC chạm phím phát sáng trên iPad!'
+      '⌨️ Ngón Tay Gõ Phím: Gõ phím thật trên máy tính Windows/MacBook HOẶC chạm phím phát sáng trên iPad!'
     );
 
     const displayEl = this.container.querySelector('#typing-display');
@@ -2328,12 +2326,11 @@ export class InteractiveProRunner {
     };
 
     kbEl.querySelectorAll('[data-key]').forEach((btn) => {
-      btn.style.touchAction = 'manipulation';
-      this._on(btn, 'pointerdown', (e) => {
-        if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-        e.preventDefault();
-        handleKeyInput(btn.dataset.key);
-      });
+      this._cleanups.push(
+        bindSafeTap(btn, () => {
+          handleKeyInput(btn.dataset.key);
+        })
+      );
     });
 
     this._on(window, 'keydown', (e) => {
@@ -2364,7 +2361,7 @@ export class InteractiveProRunner {
 
     this._renderShell(
       `<div id="story-stage" class="pro-story-stage"></div>`,
-      '📖 Kể chuyện tương tác chuẩn Bộ GD&ĐT (Khan Kids / ICANKid): Bé chọn hành động ngoan!'
+      '📖 Kể chuyện tương tác chuẩn Bộ GD&ĐT: Bé chọn hành động ngoan nhé!'
     );
 
     const stage = this.container.querySelector('#story-stage');

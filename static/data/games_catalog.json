@@ -61,7 +61,7 @@
     },
     {
       "id": "pok_playroom",
-      "title": "Phòng Chơi Montessori Diệu Kỳ (Kiểu Pok Pok)",
+      "title": "Phòng Chơi Diệu Kỳ",
       "subtitle": "30 đồ chơi tương tác cảm ứng: Nấu ăn, Bảng bận rộn, Thị trấn, Hộp nhạc, Xứ tuyết & Vũ trụ, Khủng long",
       "ageTag": "2–5 tuổi",
       "color": "#10B981",
@@ -70,7 +70,7 @@
       "theme": "star",
       "featured": true,
       "touchWorld": true,
-      "desc": "30 hộp đồ chơi mở tương tác nhẹ nhàng lấy cảm hứng Pok Pok Montessori: không áp lực sai, phản hồi âm thanh & chuyển động xúc giác tức thì cho iPad, iPhone, Mac & Windows!",
+      "desc": "30 hộp đồ chơi mở tương tác nhẹ nhàng cho bé 2–5 tuổi: không áp lực sai, phản hồi âm thanh & chuyển động xúc giác tức thì cho iPad, iPhone, Android, Mac & Windows!",
       "domain": "moet_aesthetic"
     },
     {
@@ -84,12 +84,12 @@
       "theme": "melon",
       "featured": true,
       "touchWorld": true,
-      "desc": "16 trò chơi cảm ứng mượt mà cho iPad & điện thoại (cảm hứng Khan Kids, Monkey Junior, Bé Học Chữ): Vẽ tự do, Tập tô nét, Chọn xe & Lái xe, Đập bong bóng, Kéo thả phân loại và Đàn cầu vồng!",
+      "desc": "16 trò chơi cảm ứng mượt mà cho iPad & điện thoại: Vẽ tự do, Tập tô nét, Chọn xe & Lái xe, Đập bong bóng, Kéo thả phân loại và Đàn cầu vồng!",
       "domain": "moet_physical"
     },
     {
       "id": "touch_puzzle_memory",
-      "title": "Ghép Hình, Lật Thẻ & Trí Nhớ (Bimi Boo / Vkids)",
+      "title": "Ghép Hình, Lật Thẻ & Trí Nhớ",
       "subtitle": "18 trò ghép hình 4–6 mảnh kéo thả & lật thẻ trí nhớ song ngữ mượt trên iPad/PC",
       "ageTag": "2–5 tuổi",
       "color": "#0EA5E9",
@@ -99,12 +99,12 @@
       "featured": true,
       "touchWorld": true,
       "domain": "moet_cognitive",
-      "desc": "18 trò chơi cảm ứng & kéo thả kiểu Bimi Boo, Vkids, Timpy & KidsUP: Ghép tranh nam châm 4–6 mảnh và Lật thẻ ghép cặp song ngữ Anh–Việt, số lượng, hình học & động vật!"
+      "desc": "18 trò chơi cảm ứng & kéo thả sinh động: Ghép tranh nam châm 4–6 mảnh và Lật thẻ ghép cặp song ngữ Anh–Việt!"
     },
     {
       "id": "mouse_typing",
-      "title": "Luyện Chuột, Bàn Phím & Lái Xe (PC / Mac / iPad)",
-      "subtitle": "19 trò Basic Mouse Skills, Typing Fingers & Đua xe bàn phím cho bé 3–5 tuổi",
+      "title": "Tập Rê Chuột & Gõ Phím (PC / Mac)",
+      "subtitle": "19 trò Tập Rê Chuột, Ngón Tay Gõ Phím & Đua xe bàn phím cho bé 3–5 tuổi",
       "ageTag": "3–5 tuổi",
       "color": "#7C3AED",
       "bg": "#F3EEFF",
@@ -113,11 +113,11 @@
       "featured": true,
       "touchWorld": true,
       "domain": "moet_physical",
-      "desc": "19 trò luyện thao tác tinh chuẩn trên Windows, MacBook & iPad (kiểu Basic Mouse Skills & Typing Fingers): Di chuột bắt sao, kéo thả chính xác, gõ phím A–Z / 0–9 phát sáng và lái siêu xe!"
+      "desc": "19 trò chơi luyện thao tác chuột & bàn phím máy tính (và cảm ứng trên iPad): Di chuột, nhấn đúp, vẽ đường cầu vồng và gõ phím phát sáng!"
     },
     {
       "id": "story_habits",
-      "title": "Kể Chuyện Tương Tác & Thói Quen Tốt (Khan / ICANKid)",
+      "title": "Kể Chuyện Tương Tác & Thói Quen Tốt",
       "subtitle": "10 câu chuyện 3 bước tương tác rèn EQ, lễ phép, tự lập & an toàn cho bé",
       "ageTag": "2–5 tuổi",
       "color": "#EC4899",
@@ -127,7 +127,7 @@
       "featured": true,
       "touchWorld": true,
       "domain": "moet_social",
-      "desc": "10 câu chuyện tương tác cảm ứng chuẩn lĩnh vực Tình cảm – Kỹ năng xã hội Bộ GD&ĐT (cảm hứng Khan Academy Kids & ICANKid): Bé tự sắp xếp trình tự, chọn hành vi ngoan và giúp bạn bè!"
+      "desc": "10 câu chuyện tương tác cảm ứng chuẩn lĩnh vực Tình cảm – Kỹ năng xã hội Bộ GD&ĐT: Bé tự sắp xếp hành động ngoan mỗi ngày!"
     },
     {
       "id": "numbers",
@@ -966,7 +966,7 @@
       "id": "meas-blocks",
       "topicId": "measurement",
       "title": "Đo Độ Dài Bằng Khối Vuông",
-      "shortDesc": "Đếm số khối thước chuẩn Montessori để biết vật dài bao nhiêu",
+      "shortDesc": "Đếm số khối thước chuẩn diệu kỳ để biết vật dài bao nhiêu",
       "skillTag": "Đo đơn vị",
       "stage": 3,
       "minAge": 4,
@@ -2875,7 +2875,7 @@
     {
       "id": "touch-trace-abc",
       "topicId": "touch_arcade",
-      "title": "Bé Học Chữ: Tập Tô Chữ Cái Việt",
+      "title": "Tập Đọc Chữ: Tập Tô Chữ Cái Việt",
       "shortDesc": "Lấy ngón tay tô theo nét đứt to rõ các chữ A, Ă, Â, B, C, O, Ô, M cùng ngôi sao dẫn đường!",
       "skillTag": "Tập tô chữ Việt",
       "stage": 2,
@@ -3050,7 +3050,7 @@
     {
       "id": "touch-bubble-monkey-en",
       "topicId": "touch_arcade",
-      "title": "Monkey Junior: Đập Bong Bóng Tiếng Anh",
+      "title": "Song Ngữ Nhí: Đập Bong Bóng Tiếng Anh",
       "shortDesc": "Chạm nổ quả bóng chứa đúng từ Tiếng Anh (Apple, Cat, Sun, Star, Dog...) nghe phát âm siêu vui!",
       "skillTag": "Monkey English",
       "stage": 1,
@@ -3075,7 +3075,7 @@
     {
       "id": "touch-bubble-viet-abc",
       "topicId": "touch_arcade",
-      "title": "Bé Học Chữ: Đập Bong Bóng Chữ Việt",
+      "title": "Tập Đọc Chữ: Đập Bong Bóng Chữ Việt",
       "shortDesc": "Bong bóng chữ cái bay bồng bềnh — chạm thật nhanh vào đúng chữ Cô Trang vừa đọc!",
       "skillTag": "Nhận mặt chữ",
       "stage": 2,
@@ -3125,7 +3125,7 @@
     {
       "id": "touch-sort-vehicles",
       "topicId": "touch_arcade",
-      "title": "Khan Kids: Chọn Xe Về Đúng Bến",
+      "title": "Bé Học Vui: Chọn Xe Về Đúng Bến",
       "shortDesc": "Kéo thả hoặc chạm đưa Máy Bay lên Bầu Trời, Thuyền xuống Biển, Ô Tô ra Đường Bộ!",
       "skillTag": "Phân loại xe cộ",
       "stage": 2,
@@ -3150,7 +3150,7 @@
     {
       "id": "touch-sort-animals",
       "topicId": "touch_arcade",
-      "title": "Khan Kids: Đưa Thú Về Đúng Nhà",
+      "title": "Bé Học Vui: Đưa Thú Về Đúng Nhà",
       "shortDesc": "Kéo thả các bạn Cá, Voi, Chim, Cua, Mèo về đúng nhà Trên Cạn hay Dưới Nước!",
       "skillTag": "Phân loại động vật",
       "stage": 1,
@@ -3200,7 +3200,7 @@
     {
       "id": "touch-xylo-studio",
       "topicId": "touch_arcade",
-      "title": "Khan Kids: Đàn Cầu Vồng & Giai Điệu Nhí",
+      "title": "Bé Học Vui: Đàn Cầu Vồng & Giai Điệu Nhí",
       "shortDesc": "Chạm 8 phím đàn cầu vồng theo đèn sáng để chơi bài Một Con Vịt, Kìa Con Bướm Vàng hoặc tự sáng tác!",
       "skillTag": "Âm nhạc & Nhịp điệu",
       "stage": 1,
@@ -3230,7 +3230,7 @@
       "id": "pro-puz-animals-4",
       "topicId": "touch_puzzle_memory",
       "title": "Ghép Hình Bạn Động Vật (4 mảnh)",
-      "shortDesc": "Kéo thả 4 mảnh ghép tạo bức tranh Capybara, Thỏ, Cún & Sư Tử kiểu Bimi Boo!",
+      "shortDesc": "Kéo thả 4 mảnh ghép tạo bức tranh Capybara, Thỏ, Cún & Sư Tử tư duy!",
       "skillTag": "Ghép hình 2×2",
       "stage": 1,
       "minAge": 2,
@@ -3251,7 +3251,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Bimi Boo"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-puz-fruits-4",
@@ -3278,7 +3278,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Vkids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-puz-vehicles-4",
@@ -3305,7 +3305,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Timpy"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-puz-heroes-4",
@@ -3332,7 +3332,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Vkids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-puz-shapes-4",
@@ -3359,7 +3359,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Bimi Boo"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-puz-nature-6",
@@ -3386,7 +3386,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "KidsUP"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-puz-ocean-6",
@@ -3413,7 +3413,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Bimi Boo"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-puz-dino-6",
@@ -3440,7 +3440,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Vkids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-puz-space-6",
@@ -3467,7 +3467,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "KidsUP"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-puz-castle-6",
@@ -3494,7 +3494,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Khan Kids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-match-animals",
@@ -3521,7 +3521,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Bimi Boo"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-match-colors",
@@ -3548,13 +3548,13 @@
         "phone",
         "pc"
       ],
-      "appRef": "Timpy"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-match-numbers",
       "topicId": "touch_puzzle_memory",
       "title": "Ghép Cặp Số & Số Lượng 1–6",
-      "shortDesc": "Ghép thẻ chữ số 1–6 với thẻ hình đúng số quả táo/ngôi sao kiểu KidsUP!",
+      "shortDesc": "Ghép thẻ chữ số 1–6 với thẻ hình đúng số quả táo/ngôi sao tư duy!",
       "skillTag": "Số & Lượng",
       "stage": 2,
       "minAge": 3,
@@ -3575,7 +3575,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "KidsUP"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-match-shapes",
@@ -3602,13 +3602,13 @@
         "phone",
         "pc"
       ],
-      "appRef": "Bimi Boo"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-match-bilingual",
       "topicId": "touch_puzzle_memory",
       "title": "Lật Thẻ Song Ngữ Anh – Việt",
-      "shortDesc": "Ghép thẻ hình động vật với từ tiếng Anh (Cat, Dog, Sun, Star) kiểu Lingokids!",
+      "shortDesc": "Ghép thẻ hình động vật với từ tiếng Anh (Cat, Dog, Sun, Star) song ngữ!",
       "skillTag": "Từ vựng song ngữ",
       "stage": 3,
       "minAge": 3,
@@ -3629,7 +3629,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Lingokids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-match-heroes",
@@ -3656,7 +3656,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Vkids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-match-opposites",
@@ -3683,7 +3683,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "KidsUP"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-match-math5",
@@ -3710,13 +3710,13 @@
         "phone",
         "pc"
       ],
-      "appRef": "KidsUP"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-ph-en-abc1",
       "topicId": "english_babilala",
       "title": "Nghe & Chọn Chữ ABC (A–M)",
-      "shortDesc": "Chạm nghe phát âm chuẩn và chọn đúng chữ cái A–M kiểu Duolingo ABC!",
+      "shortDesc": "Chạm nghe phát âm chuẩn và chọn đúng chữ cái A–M vui nhộn!",
       "skillTag": "ABC Phonics A–M",
       "stage": 1,
       "minAge": 2,
@@ -3737,7 +3737,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Duolingo ABC"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-ph-en-abc2",
@@ -3764,13 +3764,13 @@
         "phone",
         "pc"
       ],
-      "appRef": "ABC Kids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-ph-en-animals",
       "topicId": "english_babilala",
       "title": "Từ Vựng Tiếng Anh: Động Vật",
-      "shortDesc": "Nghe Monkey Junior & chọn đúng bạn Cat, Dog, Duck, Frog, Lion, Bear!",
+      "shortDesc": "Nghe Song Ngữ Nhí & chọn đúng bạn Cat, Dog, Duck, Frog, Lion, Bear!",
       "skillTag": "English Animals",
       "stage": 2,
       "minAge": 3,
@@ -3791,7 +3791,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Monkey Junior"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-ph-en-colors",
@@ -3818,13 +3818,13 @@
         "phone",
         "pc"
       ],
-      "appRef": "Lingokids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-ph-en-family",
       "topicId": "english_babilala",
       "title": "Song Ngữ Gia Đình & Cảm Xúc",
-      "shortDesc": "Làm quen từ Mom, Dad, Happy, Love, Friend chuẩn giáo trình ICANKid!",
+      "shortDesc": "Làm quen từ Mom, Dad, Happy, Love, Friend gần gũi cho bé!",
       "skillTag": "English Family",
       "stage": 3,
       "minAge": 3,
@@ -3845,7 +3845,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "ICANKid"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-ph-en-firstletter",
@@ -3872,13 +3872,13 @@
         "phone",
         "pc"
       ],
-      "appRef": "Duolingo ABC"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-ph-en-spell3",
       "topicId": "english_babilala",
       "title": "Ghép Từ Tiếng Anh 3 Chữ (CAT / DOG)",
-      "shortDesc": "Chạm xếp 3 chữ cái để tạo từ tiếng Anh đơn giản kiểu Monkey Junior!",
+      "shortDesc": "Chạm xếp 3 chữ cái để tạo từ tiếng Anh đơn giản vui nhộn!",
       "skillTag": "Early Spelling EN",
       "stage": 4,
       "minAge": 4,
@@ -3899,7 +3899,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Monkey Junior"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-ph-vi-vowels",
@@ -3926,7 +3926,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Bé Học Chữ"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-ph-vi-consonants",
@@ -3953,7 +3953,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Vkids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-ph-vi-tones",
@@ -3980,7 +3980,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Monkey Junior"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-ph-vi-firstsound",
@@ -4007,7 +4007,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "KidsUP"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-ph-vi-rhymes",
@@ -4034,13 +4034,13 @@
         "phone",
         "pc"
       ],
-      "appRef": "Bé Học Chữ"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-ph-vi-wordmatch",
       "topicId": "vietnamese_abc",
       "title": "Đọc Từ & Chọn Tranh Đúng",
-      "shortDesc": "Tập đọc nhanh từ ngắn (con mèo, bông hoa, mặt trời, quả táo) kiểu Duolingo ABC!",
+      "shortDesc": "Tập đọc nhanh từ ngắn (con mèo, bông hoa, mặt trời, quả táo) vui nhộn!",
       "skillTag": "Đọc hiểu sớm",
       "stage": 4,
       "minAge": 4,
@@ -4061,7 +4061,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Monkey Junior"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-ph-vi-missing",
@@ -4088,7 +4088,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "KidsUP"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-trace-vn-full",
@@ -4114,7 +4114,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Bé Học Chữ"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-trace-abc-full",
@@ -4140,7 +4140,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "ABC Kids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-trace-num-09",
@@ -4166,7 +4166,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Duolingo ABC"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-mouse-catch-stars",
@@ -4193,7 +4193,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Basic Mouse Skills"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-mouse-pop-butterflies",
@@ -4220,7 +4220,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Basic Mouse Skills"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-mouse-hover-magic",
@@ -4247,7 +4247,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Basic Mouse Skills"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-mouse-drag-apples",
@@ -4274,7 +4274,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Basic Mouse Skills"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-mouse-drag-garage",
@@ -4301,7 +4301,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Timpy"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-mouse-path-rainbow",
@@ -4328,7 +4328,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Basic Mouse Skills"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-mouse-double-chest",
@@ -4355,7 +4355,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Basic Mouse Skills"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-mouse-precision-rocket",
@@ -4382,13 +4382,13 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Basic Mouse Skills"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-type-home-keys",
       "topicId": "mouse_typing",
       "title": "Làm Quen Phím Chữ A S D F",
-      "shortDesc": "Gõ phím thật trên PC/Mac hoặc chạm phím phát sáng trên iPad kiểu Typing Fingers!",
+      "shortDesc": "Gõ phím thật trên PC/Mac hoặc chạm phím phát sáng trên iPad kiểu Ngón Tay Gõ Phím!",
       "skillTag": "Gõ phím cơ bản",
       "stage": 2,
       "minAge": 3,
@@ -4417,7 +4417,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Typing Fingers"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-type-abc-part1",
@@ -4458,7 +4458,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Typing Fingers"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-type-abc-part2",
@@ -4499,7 +4499,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Typing Fingers"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-type-numbers",
@@ -4537,7 +4537,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Typing Fingers"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-type-vowels",
@@ -4570,7 +4570,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Typing Fingers"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-type-animals-en",
@@ -4603,7 +4603,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Typing Fingers"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-type-colors-en",
@@ -4636,7 +4636,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Typing Fingers"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-type-vi-words",
@@ -4669,7 +4669,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Typing Fingers"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-type-hero-codes",
@@ -4702,7 +4702,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Typing Fingers"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-type-speed-rain",
@@ -4755,7 +4755,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Typing Fingers"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-drive-keyboard-abc",
@@ -4782,7 +4782,7 @@
         "tablet",
         "phone"
       ],
-      "appRef": "Timpy"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-story-morning",
@@ -4808,7 +4808,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Khan Kids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-story-handwash",
@@ -4834,7 +4834,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "ICANKid"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-story-sharing",
@@ -4860,7 +4860,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Khan Kids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-story-polite",
@@ -4886,7 +4886,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "ICANKid"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-story-emotions",
@@ -4912,7 +4912,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Khan Kids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-story-tidyroom",
@@ -4938,7 +4938,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "KidsUP"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-story-traffic",
@@ -4964,7 +4964,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "ICANKid"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-story-healthyfood",
@@ -4990,7 +4990,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Khan Kids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-story-eco",
@@ -5016,7 +5016,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "ICANKid"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-story-safety",
@@ -5042,14 +5042,14 @@
         "phone",
         "pc"
       ],
-      "appRef": "KidsUP"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-paint-crayola-glitter",
       "topicId": "colors_world",
-      "title": "Xưởng Vẽ Kim Tuyến & Con Dấu Crayola",
+      "title": "Xưởng Vẽ Kim Tuyến & Con Dấu Sáng Tạo",
       "shortDesc": "Tô màu cọ kim tuyến lấp lánh, đóng dấu ngôi sao/hoa/bướm & đổi màu nền thần kỳ!",
-      "skillTag": "Vẽ sáng tạo Crayola",
+      "skillTag": "Vẽ sáng tạo Sáng Tạo",
       "stage": 1,
       "minAge": 2,
       "maxAge": 5,
@@ -5070,7 +5070,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Crayola Art Studio"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-paint-animals-zoo",
@@ -5098,7 +5098,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Crayola Art Studio"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-paint-princess-castle",
@@ -5126,7 +5126,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Crayola Art Studio"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-paint-vehicles-city",
@@ -5154,7 +5154,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Crayola Art Studio"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-paint-seasons",
@@ -5182,7 +5182,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Khan Kids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-paint-festival",
@@ -5210,7 +5210,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Crayola Art Studio"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-xylo-melody-stars",
@@ -5237,7 +5237,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Khan Kids"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "pro-xylo-free-concert",
@@ -5264,7 +5264,7 @@
         "phone",
         "pc"
       ],
-      "appRef": "Bimi Boo"
+      "appRef": "Vuihoccungcon"
     },
     {
       "id": "fun-feed-bunny-count",
@@ -6021,7 +6021,7 @@
       "topicId": "pok_playroom",
       "title": "Bếp Nấu Súp Cầu Vồng Thơm Lừng",
       "shortDesc": "Rửa rau củ, cho vào nồi sôi sùng sục, khuấy đều và dọn súp mời bạn Thỏ Trắng!",
-      "skillTag": "Nấu ăn Montessori",
+      "skillTag": "Nấu ăn Diệu Kỳ",
       "stage": 1,
       "minAge": 2,
       "maxAge": 5,

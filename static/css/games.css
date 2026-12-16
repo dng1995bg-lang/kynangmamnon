@@ -1768,7 +1768,7 @@
   color: #15803D;
 }
 
-/* 4. Basic Mouse Skills */
+/* 4. Tập Rê Chuột */
 .pro-mouse-arena {
   position: relative;
   width: 100%;
@@ -1942,7 +1942,7 @@
   color: #B45309;
 }
 
-/* 5. Typing Fingers */
+/* 5. Ngón Tay Gõ Phím */
 .pro-typing-wrap {
   max-width: 720px;
   margin: 0 auto;
@@ -2682,7 +2682,7 @@
 .fun-drum-sub { font-weight: 900; font-size: 0.96rem; color: #0F172A; }
 
 
-/* ==================== POK POK MONTESSORI PLAYROOM (v11.0) ==================== */
+/* ==================== PHÒNG CHƠI DIỆU KỲ (v11.2) ==================== */
 .pok-arena {
   width: 100%;
   margin-top: 8px;
@@ -3342,7 +3342,73 @@
 }
 
 @media (max-width: 600px) {
-  .pok-stage { padding: 14px 10px 16px; min-height: 320px; }
+  .pok-stage { padding: 12px 10px 14px; min-height: 290px; }
   .pok-music-grid { grid-template-columns: repeat(2, minmax(90px, 1fr)); }
   .pok-tray { grid-template-columns: repeat(2, minmax(105px, 1fr)); }
+}
+
+/* ==================== v11.2 • iPhone / Android Anti-Scroll-Mistap & Compact Mobile Play ==================== */
+.tilt-card,
+.quad-card,
+.quad-card-say,
+.fun-food-btn,
+.fun-part-btn,
+.fun-tool-btn,
+.fun-drum-pad,
+.pop-bubble-btn,
+.pok-item-btn,
+.pok-gadget-card,
+.pok-music-pad,
+.pok-spot-btn,
+.pok-vessel-btn,
+.pok-guest-btn,
+.pok-sky-btn,
+.pok-vehicle-btn,
+.pok-busy-hero {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (max-width: 640px) {
+  .tilt-shell,
+  .quad-shell,
+  .pok-shell {
+    padding-top: 6px;
+    padding-bottom: 12px;
+  }
+  .tilt-shell .game-board,
+  .quad-board {
+    padding: 10px 10px 12px;
+    gap: 8px;
+  }
+  .teacher-bubble {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .teacher-bubble .prompt-text {
+    font-size: 1.02rem !important;
+    line-height: 1.28;
+  }
+  .tilt-question-stage {
+    padding: 8px !important;
+    min-height: auto !important;
+  }
+  .quad-choices-grid {
+    gap: 8px !important;
+  }
+  .quad-card {
+    padding: 10px 8px !important;
+    min-height: 108px !important;
+  }
+  .game-icon-bar {
+    margin-top: 8px;
+    gap: 10px;
+  }
+  .game-icon-bar .icon-btn-big {
+    width: 48px;
+    height: 48px;
+    font-size: 1.35rem;
+  }
 }

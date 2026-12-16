@@ -39,7 +39,7 @@ export default function PokKitchenGame({ onComplete, onBack }) {
         setStep(idx + 1);
       }
     } else {
-      // Montessori zero-penalty sensory response
+      // Diệu Kỳ zero-penalty sensory response
       setNote(`💡 Vui quá! Mình chạm "${STEPS[step].label}" (${STEPS[step].icon}) tiếp theo nha!`);
     }
   };
@@ -51,7 +51,7 @@ export default function PokKitchenGame({ onComplete, onBack }) {
           ← Quay lại
         </button>
         <span className="px-4 py-1.5 rounded-full bg-amber-200 text-amber-900 font-black text-sm">
-          🍲 Bếp Montessori {Math.min(step + 1, 5)}/5
+          🍲 Bếp Diệu Kỳ {Math.min(step + 1, 5)}/5
         </span>
       </div>
 

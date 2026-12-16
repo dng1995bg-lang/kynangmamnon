@@ -40,7 +40,7 @@ export const DEFAULT_PUBLIC_CONFIG = {
       enabled: true,
       perks: [
         'Tiết kiệm siêu lớn — học xuyên suốt cả năm học 5 lĩnh vực',
-        'Đầy đủ Xưởng Vẽ Crayola, Ghép Hình, Song Ngữ & Typing Fingers',
+        'Đầy đủ Phòng Chơi Diệu Kỳ, Xưởng Vẽ Sáng Tạo, Ghép Hình, Song Ngữ & Gõ Phím',
         'Nhiều hồ sơ bé + đổi ảnh nền riêng & nhắc nghỉ mắt 20 phút an toàn',
       ],
     },
@@ -145,7 +145,7 @@ export const DEFAULT_PUBLIC_CONFIG = {
 export const THEME_PRESETS = [
   { id: 'sky_pastel', name: 'Bầu Trời Cổ Tích', swatch: 'linear-gradient(135deg, #38BDF8, #8CE9A9)' },
   { id: 'co_trang_rose', name: 'Hồng Đào Cô Trang', swatch: 'linear-gradient(135deg, #FF7EB6, #FFD1DC)' },
-  { id: 'montessori_mint', name: 'Xanh Lá Montessori', swatch: 'linear-gradient(135deg, #25C27A, #A7F3D0)' },
+  { id: 'montessori_mint', name: 'Xanh Lá Tự Nhiên', swatch: 'linear-gradient(135deg, #25C27A, #A7F3D0)' },
   { id: 'sunshine_honey', name: 'Vàng Nắng Mật Ong', swatch: 'linear-gradient(135deg, #FFB800, #FFE082)' },
   { id: 'lavender_dream', name: 'Tím Mơ Mộng', swatch: 'linear-gradient(135deg, #8B68F6, #D8B4FE)' },
 ];

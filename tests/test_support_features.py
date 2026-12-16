@@ -396,7 +396,7 @@ class SupportFeaturesTests(unittest.TestCase):
         st_hz, hz = anon.req("GET", "/healthz")
         self.assertEqual(st_hz, 200)
         self.assertTrue(hz["ok"])
-        self.assertEqual(hz["version"], "11.0")
+        self.assertEqual(hz["version"], "11.2")
 
         # 3. Admin creates a customer directly with custom plan & formula-injection test name
         admin = self._admin()

@@ -13,7 +13,7 @@ import { confetti, showAnswerFx } from '../confetti.js';
 import { escapeHtml } from '../curriculum.js';
 import { renderTeacherSvg } from '../svg-art.js';
 import { shuffle } from './engine.js';
-import { makePlayId } from './touch_common.js';
+import { makePlayId, bindSafeTap } from './touch_common.js';
 
 const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
@@ -349,6 +349,11 @@ export class InteractiveFunRunner {
     this._cleanups.push(() => el.removeEventListener(evt, fn, opts));
   }
 
+  _tap(el, fn, opts) {
+    if (!el) return;
+    this._cleanups.push(bindSafeTap(el, fn, opts));
+  }
+
   destroy() {
     this.destroyed = true;
     if (this._rafId) {
@@ -559,8 +564,7 @@ export class InteractiveFunRunner {
           </button>
         `).join('');
         tray.querySelectorAll('.fun-food-btn').forEach((btn) => {
-          btn.addEventListener('pointerdown', (e) => {
-            e.preventDefault();
+          this._tap(btn, () => {
             if (locked || btn.disabled) return;
             sound.unlockFromGesture();
             btn.disabled = true;
@@ -600,8 +604,7 @@ export class InteractiveFunRunner {
           </button>
         `).join('');
         tray.querySelectorAll('.fun-food-btn').forEach((btn) => {
-          btn.addEventListener('pointerdown', (e) => {
-            e.preventDefault();
+          this._tap(btn, () => {
             if (locked) return;
             sound.unlockFromGesture();
             if (btn.dataset.id === target.id) {
@@ -847,8 +850,7 @@ export class InteractiveFunRunner {
       `).join('');
 
       partsBox.querySelectorAll('.fun-part-btn').forEach((btn) => {
-        btn.addEventListener('pointerdown', (e) => {
-          e.preventDefault();
+        this._tap(btn, () => {
           if (locked) return;
           sound.unlockFromGesture();
           if (btn.dataset.part === cur.id) {
@@ -932,8 +934,7 @@ export class InteractiveFunRunner {
       `).join('');
 
       toolsEl.querySelectorAll('.fun-tool-btn').forEach((btn) => {
-        btn.addEventListener('pointerdown', (e) => {
-          e.preventDefault();
+        this._tap(btn, () => {
           if (locked) return;
           sound.unlockFromGesture();
           if (btn.dataset.right === '1') {
@@ -1026,8 +1027,7 @@ export class InteractiveFunRunner {
     });
 
     padBtns.forEach((btn, idx) => {
-      btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
+      this._tap(btn, () => {
         if (playingDemo) return;
         sound.unlockFromGesture();
         flashPad(idx, 260);

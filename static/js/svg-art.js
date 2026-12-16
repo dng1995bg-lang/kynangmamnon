@@ -991,58 +991,38 @@ export function renderCertificateSvg(cert, childName, customBgUrl = null, option
   const dateStr = formatDateVN(cert.awarded_at) || formatDateVN(new Date().toISOString());
   const opts = options && typeof options === 'object' ? options : {};
 
-  const rawOrg = String(opts.certOrg || '🌸 VUIHOCCUNGCON 🌸').trim();
-  const orgSize = rawOrg.length > 28 ? 16 : rawOrg.length > 22 ? 19 : 22;
-
-  const rawTitle = String(cert.title || opts.certTitle || 'PHIẾU BÉ NGOAN').trim();
-  const titleSize = rawTitle.length > 34 ? 28 : rawTitle.length > 26 ? 33 : 39;
+  const rawOrg = String(opts.certOrg || 'VUIHOCCUNGCON').replace(/🌸/g, '').trim() || 'VUIHOCCUNGCON';
+  const rawTitle = String(opts.certTitle || 'PHIẾU BÉ NGOAN').trim();
+  const titleSize = rawTitle.length > 22 ? 25 : 31;
 
   const rawChild = String(childName || 'Bé Ngoan').trim();
-  const childSize = rawChild.length > 24 ? 24 : rawChild.length > 18 ? 29 : 34;
+  const childSize = rawChild.length > 22 ? 22 : rawChild.length > 15 ? 27 : 33;
 
-  const rawReason = String(cert.reason || '').trim();
-  const reasonSize = rawReason.length > 62 ? 15 : rawReason.length > 48 ? 17 : 19;
+  const signerShort = String(cert.issuer_name || opts.signerName || 'Cô Trang').trim();
+  const signerClean = signerShort.length > 26 ? `${signerShort.slice(0, 25)}…` : signerShort;
 
-  const defaultSigner = opts.signerName
-    ? opts.signerRole
-      ? `${opts.signerName} • ${opts.signerRole}`
-      : opts.signerName
-    : 'Vuihoccungcon';
-  const rawIssuer = String(cert.issuer_name || defaultSigner).trim();
-  const issuerSize = rawIssuer.length > 32 ? 14 : rawIssuer.length > 24 ? 16 : 19;
+  // Keep text super minimal so illustrations & flowers take center stage
+  const customNote = String(cert.praise_note || '').trim();
+  const shortLine = customNote.length > 46 ? `${customNote.slice(0, 45).trim()}…` : customNote;
 
-  // Wrap praise note cleanly across up to 3 lines without cutting off user text silently
-  const wrappedLines = wrapSvgLines(cert.praise_note || opts.defaultNote || '', 58, 3);
-  const noteSize = wrappedLines.length >= 3 ? 14.5 : 16.5;
-  const noteYPositions =
-    wrappedLines.length === 1
-      ? [386]
-      : wrappedLines.length === 2
-        ? [372, 398]
-        : [364, 384, 404];
-  const noteTexts = wrappedLines
-    .map((ln, idx) => {
-      const prefix = idx === 0 ? '“' : '';
-      const suffix = idx === wrappedLines.length - 1 ? '”' : '';
-      return `<text x="400" y="${noteYPositions[idx]}" text-anchor="middle" font-family="'Nunito', sans-serif" font-size="${noteSize}" font-weight="700" fill="#3E4C6A">${prefix}${esc(ln)}${suffix}</text>`;
-    })
-    .join('\n    ');
-
+  // 3 BIG glossy flowers in the right hero zone
   let flowerRow = '';
-  const startX = 338;
+  const startX = 376;
   for (let i = 0; i < 3; i++) {
-    const cx = startX + i * 62;
+    const cx = startX + i * 76;
+    const cy = i === 1 ? 104 : 114;
+    const sc = i === 1 ? 1.48 : 1.3;
     const filled = i < flowers;
     const pf = filled ? '#FF4D79' : '#E2E8F0';
     const ps = filled ? '#BE185D' : '#CBD5E1';
     flowerRow += `
-      <g transform="translate(${cx}, 122)">
-        <circle cx="0" cy="-11" r="7.5" fill="${pf}" stroke="${ps}" stroke-width="1.5"/>
-        <circle cx="10.5" cy="-3.5" r="7.5" fill="${pf}" stroke="${ps}" stroke-width="1.5"/>
-        <circle cx="6.5" cy="9" r="7.5" fill="${pf}" stroke="${ps}" stroke-width="1.5"/>
-        <circle cx="-6.5" cy="9" r="7.5" fill="${pf}" stroke="${ps}" stroke-width="1.5"/>
-        <circle cx="-10.5" cy="-3.5" r="7.5" fill="${pf}" stroke="${ps}" stroke-width="1.5"/>
-        <circle cx="0" cy="0" r="6.8" fill="${filled ? '#FFD43B' : '#F8FAFC'}" stroke="${ps}" stroke-width="1.5"/>
+      <g transform="translate(${cx}, ${cy}) scale(${sc})">
+        <circle cx="0" cy="-11" r="7.5" fill="${pf}" stroke="${ps}" stroke-width="1.4"/>
+        <circle cx="10.5" cy="-3.5" r="7.5" fill="${pf}" stroke="${ps}" stroke-width="1.4"/>
+        <circle cx="6.5" cy="9" r="7.5" fill="${pf}" stroke="${ps}" stroke-width="1.4"/>
+        <circle cx="-6.5" cy="9" r="7.5" fill="${pf}" stroke="${ps}" stroke-width="1.4"/>
+        <circle cx="-10.5" cy="-3.5" r="7.5" fill="${pf}" stroke="${ps}" stroke-width="1.4"/>
+        <circle cx="0" cy="0" r="6.8" fill="${filled ? '#FFD43B' : '#F8FAFC'}" stroke="${ps}" stroke-width="1.4"/>
       </g>`;
   }
 
@@ -1051,78 +1031,81 @@ export function renderCertificateSvg(cert, childName, customBgUrl = null, option
   const animate = resolveAnimate(opts.animate);
   if (animate) ensureMascotStyles();
   const customBgLayer = customBgUrl
-    ? `<clipPath id="certClip_${u}"><rect x="12" y="12" width="776" height="516" rx="30"/></clipPath>
-       <image href="${esc(customBgUrl)}" x="12" y="12" width="776" height="516" preserveAspectRatio="xMidYMid slice" clip-path="url(#certClip_${u})" opacity="0.34"/>`
+    ? `<clipPath id="certClip_${u}"><rect x="12" y="12" width="656" height="416" rx="28"/></clipPath>
+       <image href="${esc(customBgUrl)}" x="12" y="12" width="656" height="416" preserveAspectRatio="xMidYMid slice" clip-path="url(#certClip_${u})" opacity="0.56"/>
+       <rect x="268" y="34" width="380" height="332" rx="24" fill="rgba(255,255,255,0.68)"/>`
     : '';
 
-  const childPhotoLayer = opts.childPhotoUrl
-    ? `<clipPath id="childPhotoClip_${u}"><circle cx="104" cy="136" r="44"/></clipPath>
-       <circle cx="104" cy="136" r="49" fill="#FFFFFF" stroke="#FFD43B" stroke-width="4.5"/>
-       <image href="${esc(opts.childPhotoUrl)}" x="60" y="92" width="88" height="88" preserveAspectRatio="xMidYMid slice" clip-path="url(#childPhotoClip_${u})"/>`
-    : '';
-
+  // HUGE centerpiece character art on the left (2.35x scale = 225px hero!)
   const mascotThemes = ['melon', 'twins', 'shark', 'panda', 'sprout'];
   const deco = mascotThemes.includes(theme.id) ? mascotMarkup(theme.id, animate) : classicOrnament(theme.id, animate);
-  const decoLayer = `<g${animate ? ' class="ctk-mascot"' : ''} transform="translate(30 198) scale(1.05)">${deco}</g>
-    <g${animate ? ' class="ctk-mascot"' : ''} transform="translate(770 198) scale(-1.05 1.05)">${deco}</g>`;
+  const heroArtLayer = `
+    <circle cx="144" cy="206" r="108" fill="#FFFFFF" opacity="0.88" stroke="${theme.border}" stroke-width="4"/>
+    <circle cx="144" cy="206" r="96" fill="url(#certBg_${u})" opacity="0.65"/>
+    <g${animate ? ' class="ctk-mascot"' : ''} transform="translate(31 93) scale(2.35)">${deco}</g>`;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 540" width="800" height="540">
+  // Optional child photo medallion overlaid neatly at top-left of hero circle
+  const childPhotoLayer = opts.childPhotoUrl
+    ? `<clipPath id="childPhotoClip_${u}"><circle cx="82" cy="94" r="36"/></clipPath>
+       <circle cx="82" cy="94" r="40" fill="#FFFFFF" stroke="#FFD43B" stroke-width="4"/>
+       <image href="${esc(opts.childPhotoUrl)}" x="46" y="58" width="72" height="72" preserveAspectRatio="xMidYMid slice" clip-path="url(#childPhotoClip_${u})"/>`
+    : '';
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 440" width="680" height="440">
     <defs>
       <linearGradient id="certBg_${u}" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stop-color="${theme.bg1}"/>
         <stop offset="100%" stop-color="${theme.bg2}"/>
       </linearGradient>
     </defs>
-    <!-- Outer Card -->
-    <rect x="8" y="8" width="784" height="524" rx="34" fill="url(#certBg_${u})" stroke="${theme.border}" stroke-width="8"/>
+
+    <!-- Card Frame -->
+    <rect x="8" y="8" width="664" height="424" rx="32" fill="url(#certBg_${u})" stroke="${theme.border}" stroke-width="7"/>
     ${customBgLayer}
-    ${decoLayer}
-    <rect x="24" y="24" width="752" height="492" rx="24" fill="none" stroke="${theme.border}" stroke-width="2.5" stroke-dasharray="10 7"/>
+    <rect x="22" y="22" width="636" height="396" rx="22" fill="none" stroke="${theme.border}" stroke-width="2.2" stroke-dasharray="10 7"/>
 
-    <!-- Corner sparkles -->
-    <circle cx="64" cy="64" r="14" fill="#FFD43B" opacity="0.55"/>
-    <circle cx="736" cy="64" r="14" fill="#FFD43B" opacity="0.55"/>
-    <circle cx="64" cy="476" r="14" fill="#FFD43B" opacity="0.55"/>
-    <circle cx="736" cy="476" r="14" fill="#FFD43B" opacity="0.55"/>
+    <!-- Joyful Sparkles & Stars -->
+    <polygon points="${starPoints(54, 52, 13, 6)}" fill="#FFD43B" opacity="0.9"/>
+    <polygon points="${starPoints(626, 52, 13, 6)}" fill="#FFD43B" opacity="0.9"/>
+    <polygon points="${starPoints(252, 74, 9, 4)}" fill="#FF7EB3" opacity="0.8"/>
+    <polygon points="${starPoints(620, 324, 11, 5)}" fill="#38BDF8" opacity="0.8"/>
+    <circle cx="52" cy="340" r="9" fill="#FFD43B" opacity="0.65"/>
 
-    <!-- Top Ribbon -->
-    <rect x="180" y="42" width="440" height="42" rx="21" fill="${theme.border}"/>
-    <text x="400" y="69" text-anchor="middle" font-family="'Baloo 2', 'Arial Rounded MT Bold', sans-serif" font-size="${orgSize}" font-weight="800" fill="#FFFFFF">${esc(rawOrg)}</text>
-
+    <!-- Big Visual Hero Illustration -->
+    ${heroArtLayer}
     ${childPhotoLayer}
 
-    <!-- 3 Hoa Bé Ngoan -->
+    <!-- Right Content Zone (Minimal Text, Big Impact) -->
+    <rect x="336" y="38" width="232" height="30" rx="15" fill="${theme.border}"/>
+    <text x="452" y="58" text-anchor="middle" font-family="'Baloo 2', 'Arial Rounded MT Bold', sans-serif" font-size="15" font-weight="800" fill="#FFFFFF">${esc(rawOrg)}</text>
+
+    <!-- 3 Big Glowing Flowers -->
     ${flowerRow}
 
-    <!-- Main Title -->
-    <text x="400" y="182" text-anchor="middle" font-family="'Baloo 2', 'Arial Rounded MT Bold', sans-serif" font-size="${titleSize}" font-weight="800" fill="${theme.accent}">${esc(rawTitle)}</text>
+    <!-- Crisp Title -->
+    <text x="452" y="180" text-anchor="middle" font-family="'Baloo 2', 'Arial Rounded MT Bold', sans-serif" font-size="${titleSize}" font-weight="800" fill="${theme.accent}">${esc(rawTitle)}</text>
 
-    <!-- Awarded To -->
-    <text x="400" y="218" text-anchor="middle" font-family="'Nunito', sans-serif" font-size="19" font-weight="700" fill="#52607D">Thân tặng bạn nhỏ chăm ngoan:</text>
-    <rect x="150" y="232" width="500" height="58" rx="29" fill="#FFFFFF" stroke="${theme.border}" stroke-width="3"/>
-    <text x="400" y="271" text-anchor="middle" font-family="'Baloo 2', 'Arial Rounded MT Bold', sans-serif" font-size="${childSize}" font-weight="800" fill="#1F2A44">${esc(rawChild)}</text>
+    <!-- Child Name Pill -->
+    <rect x="282" y="198" width="340" height="58" rx="29" fill="#FFFFFF" stroke="${theme.border}" stroke-width="3.2"/>
+    <text x="452" y="238" text-anchor="middle" font-family="'Baloo 2', 'Arial Rounded MT Bold', sans-serif" font-size="${childSize}" font-weight="800" fill="#1F2A44">${esc(rawChild)}</text>
 
-    <!-- Reason -->
-    <text x="400" y="324" text-anchor="middle" font-family="'Nunito', sans-serif" font-size="${reasonSize}" font-weight="800" fill="#1F2A44">${esc(rawReason)}</text>
+    ${
+      shortLine
+        ? `<text x="452" y="286" text-anchor="middle" font-family="'Nunito', sans-serif" font-size="14.5" font-weight="800" fill="#475569">✨ ${esc(shortLine)}</text>`
+        : ''
+    }
 
-    <!-- Praise note box -->
-    <rect x="76" y="340" width="648" height="80" rx="18" fill="rgba(255,255,255,0.84)" stroke="#E2E8F0" stroke-width="2"/>
-    ${noteTexts}
-
-    <!-- Footer Signatures & Official Seal -->
-    <text x="95" y="458" font-family="'Nunito', sans-serif" font-size="15" font-weight="700" fill="#64748B">Ngày khen thưởng</text>
-    <text x="95" y="484" font-family="'Baloo 2', sans-serif" font-size="20" font-weight="800" fill="#1F2A44">${esc(dateStr)}</text>
-
-    <!-- Golden Seal Stamp -->
-    <g transform="translate(400, 466)">
-      <circle cx="0" cy="0" r="38" fill="${theme.seal}" stroke="#FFD43B" stroke-width="4"/>
-      <circle cx="0" cy="0" r="30" fill="none" stroke="#FFF" stroke-width="1.8" stroke-dasharray="4 3"/>
-      <text x="0" y="-4" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-size="13" font-weight="800" fill="#FFF">BÉ NGOAN</text>
-      <text x="0" y="14" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-size="14" font-weight="800" fill="#FFE866">★ 100% ★</text>
+    <!-- Golden Seal Badge (Big & Prominent) -->
+    <g transform="translate(452, 344)">
+      <circle cx="0" cy="0" r="36" fill="${theme.seal}" stroke="#FFD43B" stroke-width="4"/>
+      <circle cx="0" cy="0" r="28" fill="none" stroke="#FFF" stroke-width="1.6" stroke-dasharray="4 3"/>
+      <text x="0" y="-3" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-size="12" font-weight="800" fill="#FFF">BÉ NGOAN</text>
+      <text x="0" y="14" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-size="13.5" font-weight="800" fill="#FFE866">★ 100% ★</text>
     </g>
 
-    <text x="705" y="458" text-anchor="end" font-family="'Nunito', sans-serif" font-size="15" font-weight="700" fill="#64748B">Người trao phiếu</text>
-    <text x="705" y="484" text-anchor="end" font-family="'Baloo 2', sans-serif" font-size="${issuerSize}" font-weight="800" fill="#1F2A44">${esc(rawIssuer)}</text>
+    <!-- Compact Date & Teacher -->
+    <text x="54" y="394" font-family="'Baloo 2', sans-serif" font-size="17" font-weight="800" fill="#475569">📅 ${esc(dateStr)}</text>
+    <text x="626" y="394" text-anchor="end" font-family="'Baloo 2', sans-serif" font-size="17" font-weight="800" fill="#1F2A44">🌸 ${esc(signerClean)}</text>
   </svg>`;
 }
 

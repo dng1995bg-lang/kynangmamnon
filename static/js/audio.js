@@ -531,8 +531,10 @@ class SoundManager {
     if (this.bgmEnabled) {
       this.stopBgm();
       this._ensureCtx(true);
+      this._applyBgmGain();
       this.startBgm();
     }
+    this._emitBgmChange();
     return tr;
   }
 
@@ -541,6 +543,7 @@ class SoundManager {
     this.bgmVolume = Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0.72;
     localStorage.setItem(STORAGE_BGM_VOL, this.bgmVolume.toFixed(2));
     this._applyBgmGain();
+    this._emitBgmChange();
     return this.bgmVolume;
   }
 
@@ -551,6 +554,10 @@ class SoundManager {
   _applyBgmGain() {
     if (!this.ctx || !this.bgmBus) return;
     try {
+      if (!this.bgmEnabled) {
+        this.bgmBus.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.025);
+        return;
+      }
       const base = this._baseBgmGain();
       const target = this._bgmDucked ? base * 0.25 : base;
       this.bgmBus.gain.setTargetAtTime(Math.max(0.0001, target), this.ctx.currentTime, 0.12);
@@ -824,24 +831,54 @@ class SoundManager {
     this._bgmTimer = setInterval(tick, track.stepMs || 280);
   }
 
+  _emitBgmChange() {
+    if (typeof window === 'undefined') return;
+    try {
+      window.dispatchEvent(
+        new CustomEvent('vtbn-bgm-change', {
+          detail: {
+            enabled: this.bgmEnabled,
+            volume: this.bgmVolume,
+            trackId: this.bgmTrackId,
+            trackName: this.getBgmTrack()?.name || '',
+          },
+        })
+      );
+    } catch {}
+  }
+
   stopBgm() {
     this._bgmRunning = false;
     if (this._bgmTimer) {
       clearInterval(this._bgmTimer);
       this._bgmTimer = null;
     }
+    if (this.bgmBus && this.ctx) {
+      try {
+        const now = this.ctx.currentTime;
+        this.bgmBus.gain.cancelScheduledValues(now);
+        this.bgmBus.gain.setTargetAtTime(0.0001, now, 0.025);
+      } catch {}
+    }
   }
 
-  toggleBgm() {
-    this.bgmEnabled = !this.bgmEnabled;
+  setBgm(enabled) {
+    const next = Boolean(enabled);
+    this.bgmEnabled = next;
     localStorage.setItem(STORAGE_BGM, this.bgmEnabled ? '1' : '0');
     if (this.bgmEnabled) {
       this._ensureCtx(true);
+      this._applyBgmGain();
       this.startBgm();
     } else {
       this.stopBgm();
     }
+    this._emitBgmChange();
     return this.bgmEnabled;
+  }
+
+  toggleBgm() {
+    return this.setBgm(!this.bgmEnabled);
   }
 
   toggleSfx() {
