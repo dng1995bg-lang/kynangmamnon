@@ -62,6 +62,7 @@ import {
 } from './events.js';
 import { appUpdater, openUpdateCenterModal } from './updater.js';
 import { openReminderSettingsModal, studyReminder } from './reminders.js';
+import { syncContactDock } from './contact-dock.js';
 import { siteConfig, siteMedia } from './media.js';
 import { openPaymentCheckoutModal, renderPricingSectionHtml } from './payments.js';
 import { screenTime } from './screentime.js';
@@ -622,13 +623,14 @@ function renderTopbar() {
   return `
     <header class="topbar">
       <div class="topbar-inner">
-        <button type="button" class="brand" id="nav-brand-home">
-          <div class="brand-mark" style="overflow:hidden;padding:0;">
+        <button type="button" class="brand brand-topbar-lockup" id="nav-brand-home">
+          <span class="brand-mark brand-emblem-sm" style="overflow:hidden;padding:0;">
             <img src="${escapeHtml(siteMedia.getTeacherAvatar())}" alt="${escapeHtml(brandTitle)}" style="width:100%;height:100%;object-fit:cover;object-position:center top;" />
-          </div>
-          <div>
-            <div class="brand-title">${escapeHtml(brandTitle)}</div>
-          </div>
+          </span>
+          <span class="brand-text-col">
+            <span class="brand-title brand-title-rainbow">${escapeHtml(brandTitle)}</span>
+            <span class="brand-sub-mini">Cô Trang • Bé 2–5 Tuổi</span>
+          </span>
         </button>
 
         ${
@@ -1492,15 +1494,22 @@ function renderLanding(root) {
   const trialEnabled = Boolean(trial.enabled && Number(trial.days) > 0);
   const trialDays = Number(trial.days || 3);
   const lowestPrice = getLowestPlanPriceLabel(siteConfig.plans);
+  const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const brandTitle = br.site_title || 'Vuihoccungcon';
+  const safeHeroBadge = String(br.hero_badge || '🌸 Bé 2–5 Tuổi • Chuẩn 5 Lĩnh Vực Bộ GD&ĐT').replace(/Montessori/gi, '5 Lĩnh Vực Bộ GD&ĐT');
 
   root.innerHTML = `
     <div class="landing-shell cover-onepage ${coverBg ? 'has-cover-bg' : ''}" ${coverBg ? `style="--cover-bg-url:url('${escapeHtml(coverBg)}');"` : ''}>
       <header class="landing-header onepage-header">
-        <div class="brand">
-          <div class="brand-mark" style="overflow:hidden;padding:0;">
-            <img src="${escapeHtml(siteMedia.getTeacherAvatar())}" alt="${escapeHtml(br.site_title || 'Vuihoccungcon')}" style="width:100%;height:100%;object-fit:cover;object-position:center top;" />
+        <div class="brand brand-lockup" title="${escapeHtml(brandTitle)}">
+          <div class="brand-emblem">
+            <img src="${escapeHtml(siteMedia.getTeacherAvatar())}" alt="${escapeHtml(brandTitle)}" />
+            <span class="brand-emblem-spark" aria-hidden="true">✨</span>
           </div>
-          <div class="brand-title">${escapeHtml(br.site_title || 'Vuihoccungcon')}</div>
+          <div class="brand-text-col">
+            <div class="brand-title brand-title-rainbow">${escapeHtml(brandTitle)}</div>
+            <div class="brand-pill">🌸 ${escapeHtml(br.teacher_name || 'Cô Trang')} • Bé 2–5 Tuổi</div>
+          </div>
         </div>
         <div class="onepage-head-actions">
           <button type="button" class="btn btn-ghost btn-sm bgm-outside-pill ${sound.bgmEnabled ? 'is-on' : ''}" id="landing-bgm-btn" data-bgm-toggle="pill" title="${sound.bgmEnabled ? 'Tắt toàn bộ nhạc nền' : 'Bật nhạc nền'}" aria-label="Bật tắt nhạc nền">
@@ -1521,8 +1530,8 @@ function renderLanding(root) {
       <main class="onepage-main">
         <section class="onepage-hero anim-pop">
           <div class="onepage-hero-copy">
-            <div class="hero-eyebrow onepage-badge">${escapeHtml(br.hero_badge || '🌸 Bé 2–5 Tuổi • Chuẩn Bộ GD&ĐT')}</div>
-            <h1 class="onepage-title">${escapeHtml(br.hero_title || 'Vui học mỗi ngày cùng Cô Trang')}</h1>
+            <div class="hero-eyebrow onepage-badge">${escapeHtml(safeHeroBadge)}</div>
+            <h1 class="onepage-title">${escapeHtml(br.hero_title || 'Hãy để bé phát triển toàn diện nhất cùng Vuihoccungcon')}</h1>
             <div class="onepage-chips" aria-label="Điểm nổi bật">
               <span>🎮 ${ALL_GAMES.length} trò chơi</span>
               <span>🗣️ 6 giọng Cô Trang</span>
@@ -1546,12 +1555,28 @@ function renderLanding(root) {
             </div>
           </div>
 
-          <div class="onepage-photo-wrap" aria-label="Hình ảnh Cô Trang và lớp học">
-            <div class="onepage-portrait">
-              <img src="${escapeHtml(portraitSrc)}" alt="${escapeHtml(br.teacher_name || 'Cô Trang')}" width="320" height="400" />
+          <div class="onepage-stage" aria-label="Hình ảnh Cô Trang và các bạn hoạt hình dễ thương">
+            <div class="stage-sky" aria-hidden="true">
+              <span class="stage-sun"></span>
+              <span class="stage-cloud c1"></span>
+              <span class="stage-cloud c2"></span>
+              <i class="stage-spark s1">✦</i>
+              <i class="stage-spark s2">✧</i>
+              <i class="stage-spark s3">★</i>
             </div>
-            <div class="onepage-classroom">
-              <img src="${escapeHtml(classroomSrc)}" alt="Lớp học mầm non" width="160" height="120" />
+            <div class="onepage-photo-wrap">
+              <div class="onepage-portrait">
+                <img src="${escapeHtml(portraitSrc)}" alt="${escapeHtml(br.teacher_name || 'Cô Trang')}" width="320" height="400" />
+              </div>
+              <div class="onepage-classroom">
+                <img src="${escapeHtml(classroomSrc)}" alt="Lớp học mầm non" width="160" height="120" />
+              </div>
+            </div>
+            <div class="stage-mascots" aria-hidden="true">
+              <span class="stage-mascot m-left">${renderAnimatedMascot('cloud-bunny', 84, { animate: !reduceMotion })}</span>
+              <span class="stage-mascot m-right">${renderAnimatedMascot('capybara', 82, { animate: !reduceMotion })}</span>
+              <span class="stage-mascot m-peek">${renderAnimatedMascot('dino', 70, { animate: !reduceMotion })}</span>
+              <span class="stage-mascot m-top">${renderAnimatedMascot('panda', 64, { animate: !reduceMotion })}</span>
             </div>
           </div>
         </section>
@@ -3443,6 +3468,16 @@ async function openCustomerMessageModal() {
 
 /* ==================== Main Render & Boot ==================== */
 
+function refreshFloatingDock() {
+  syncContactDock({
+    user: state.user,
+    view: state.user ? state.view : 'landing',
+    kidLockActive: screenTime.kidLockActive,
+    bank: siteConfig.bank,
+    onFallbackContact: openLandingContactModal,
+  });
+}
+
 function renderApp() {
   const root = document.getElementById('app');
   if (!root) return;
@@ -3453,14 +3488,17 @@ function renderApp() {
 
   if (!state.user) {
     renderLanding(root);
+    refreshFloatingDock();
     return;
   }
   if (state.view === 'admin' && state.user.role === 'admin') {
     renderAdminView(root);
+    refreshFloatingDock();
     return;
   }
   if (!getActiveChild() || state.view === 'profiles') {
     renderProfilesView(root);
+    refreshFloatingDock();
     return;
   }
   switch (state.view) {
@@ -3485,6 +3523,7 @@ function renderApp() {
     default:
       renderHubView(root);
   }
+  refreshFloatingDock();
 }
 
 let _globalSubscriptionsBound = false;
@@ -3554,6 +3593,7 @@ async function boot() {
           renderApp();
         }
       }
+      refreshFloatingDock();
     });
     screenTime.subscribe((snap) => {
       const btn = document.getElementById('open-safety-btn');
@@ -3561,6 +3601,7 @@ async function boot() {
         btn.classList.toggle('is-on', snap.kidLockActive);
         btn.textContent = snap.kidLockActive ? '🔒 Đang khóa' : `⏱️ ${snap.sessionMin}/${snap.sessionLimitMin}p`;
       }
+      refreshFloatingDock();
     });
     appUpdater.startAutoCheck();
     appUpdater.subscribe((snap) => {

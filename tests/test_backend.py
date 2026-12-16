@@ -85,7 +85,7 @@ class CoTrangKidsV4Tests(unittest.TestCase):
         status, data = c.req("GET", "/api/health")
         self.assertEqual(status, 200)
         self.assertTrue(data["ok"])
-        self.assertEqual(data["version"], "11.3")
+        self.assertEqual(data["version"], "11.4")
 
         st_sc, sc = c.req("GET", "/api/site-config")
         self.assertEqual(st_sc, 200)

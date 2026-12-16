@@ -396,7 +396,7 @@ class SupportFeaturesTests(unittest.TestCase):
         st_hz, hz = anon.req("GET", "/healthz")
         self.assertEqual(st_hz, 200)
         self.assertTrue(hz["ok"])
-        self.assertEqual(hz["version"], "11.3")
+        self.assertEqual(hz["version"], "11.4")
 
         # 3. Admin creates a customer directly with custom plan & formula-injection test name
         admin = self._admin()
@@ -523,9 +523,9 @@ class SupportFeaturesTests(unittest.TestCase):
         anon = HttpClient(self.port)
         st_r, rels = anon.req("GET", "/api/app/releases")
         self.assertEqual(st_r, 200)
-        self.assertEqual(rels["current"], "v11.3")
+        self.assertEqual(rels["current"], "v11.4")
         vers = [r["version"] for r in rels["releases"]]
-        self.assertEqual(vers[:3], ["v11.3", "v11.2", "v11.0"])
+        self.assertEqual(vers[:4], ["v11.4", "v11.3", "v11.2", "v11.0"])
 
         # 2. Create parent customer + child
         admin = self._admin()
@@ -544,12 +544,12 @@ class SupportFeaturesTests(unittest.TestCase):
         self.assertEqual(st_ch, 200)
         cid = ch_data["children"][0]["id"]
 
-        # 3. Non-admin cannot publish release (403); admin next-version suggests v11.4
-        st_forb, _ = parent.req("POST", "/api/admin/releases", {"version": "v11.4", "title": "Hack"})
+        # 3. Non-admin cannot publish release (403); admin next-version suggests v11.5
+        st_forb, _ = parent.req("POST", "/api/admin/releases", {"version": "v11.5", "title": "Hack"})
         self.assertEqual(st_forb, 403)
         st_nxt, nxt = admin.req("GET", "/api/admin/releases/next")
         self.assertEqual(st_nxt, 200)
-        self.assertEqual(nxt["next_version"], "v11.4")
+        self.assertEqual(nxt["next_version"], "v11.5")
 
         # Duplicate version -> 409 (including canonical variants v11.03 & v11.3.0); bad/huge/unicode -> 400
         st_dup, _ = admin.req("POST", "/api/admin/releases", {"version": "v11.3", "title": "Trùng bản cũ"})
@@ -588,20 +588,20 @@ class SupportFeaturesTests(unittest.TestCase):
         c_ori.close()
         self.assertEqual(r_ori.status, 403)
 
-        # Admin publishes v11.4 -> parent sees unread release inside /api/events!
+        # Admin publishes v11.5 -> parent sees unread release inside /api/events!
         st_pub, pub = admin.req("POST", "/api/admin/releases", {
-            "version": "v11.4",
+            "version": "v11.5",
             "title": "Thêm 5 trò chơi mới cho bé 2–5 tuổi",
             "notes": ["Thêm Đếm Sao Vũ Trụ", "Nhanh hơn trên iPhone"],
             "new_games": [{"id": "new-1", "name": "Đếm Sao Vũ Trụ", "emoji": "🚀"}],
             "total_games": 265,
         })
         self.assertEqual(st_pub, 201, pub)
-        self.assertEqual(pub["current"], "v11.4")
+        self.assertEqual(pub["current"], "v11.5")
 
         st_ev, ev_data = parent.req("GET", "/api/events")
         self.assertEqual(st_ev, 200)
-        self.assertEqual(ev_data["current_version"], "v11.4")
+        self.assertEqual(ev_data["current_version"], "v11.5")
         self.assertGreaterEqual(ev_data["unread_releases"], 1)
         self.assertGreaterEqual(ev_data["unread_count"], 1)
 
@@ -668,6 +668,28 @@ class SupportFeaturesTests(unittest.TestCase):
         st_dst, rem_dst = parent.req("GET", f"/api/reminders?date={vn_today}&child_id={cid}&start_utc={s_utc}&end_utc={e_utc}")
         self.assertEqual(st_dst, 200)
         self.assertTrue(rem_dst["studied_today"])
+
+        # 5. v11.4 Contact Dock config validation (Facebook & Messenger HTTPS-only) + Montessori cleanup migration
+        st_fb_bad, _ = admin.req("PUT", "/api/admin/site-config", {"bank": {"support_facebook": "http://insecure.example"}})
+        self.assertEqual(st_fb_bad, 400)
+        st_ms_bad, _ = admin.req("PUT", "/api/admin/site-config", {"bank": {"support_messenger": "javascript:alert(1)"}})
+        self.assertEqual(st_ms_bad, 400)
+        st_ms_ok, ms_ok = admin.req("PUT", "/api/admin/site-config", {
+            "bank": {
+                "support_facebook": "https://facebook.com/vuihoccungcon",
+                "support_messenger": "https://m.me/vuihoccungcon",
+            }
+        })
+        self.assertEqual(st_ms_ok, 200, ms_ok)
+        self.assertEqual(ms_ok["config"]["bank"]["support_messenger"], "https://m.me/vuihoccungcon")
+
+        # Verify _migrate_trademarks_v114 cleans leftover "Chuẩn Montessori" in stored brand config
+        self.server.db.save_site_config({"brand": {"hero_badge": "🌸 Vuihoccungcon • 2–5 Tuổi • Chuẩn Montessori"}})
+        self.server.db.set_setting("trademark_cleanup_v114", "0")
+        self.server.db._migrate_trademarks_v114()
+        cleaned_cfg = self.server.db.get_site_config()
+        self.assertNotIn("Montessori", cleaned_cfg["brand"]["hero_badge"])
+        self.assertIn("Bộ GD&ĐT", cleaned_cfg["brand"]["hero_badge"])
 
 
 class SixVoicesTests(unittest.TestCase):

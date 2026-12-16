@@ -79,6 +79,7 @@ export const DEFAULT_PUBLIC_CONFIG = {
     zalo_url: 'https://zalo.me/0355346135',
     support_hotline: '0355346135',
     support_facebook: '',
+    support_messenger: '',
     static_qr_url: '/images/vietqr-bidv.jpg',
   },
   brand: {

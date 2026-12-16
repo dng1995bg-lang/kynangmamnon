@@ -1421,9 +1421,15 @@ export async function renderAdminPortal(container, callbacks) {
                 <input id="cfg-hotline" type="text" class="form-control" value="${escapeHtml(bank.support_hotline || '')}" />
               </div>
             </div>
-            <div class="form-group" style="margin-bottom:0;">
-              <label for="cfg-facebook">Link trang Facebook / Nhóm Zalo lớp học (tùy chọn)</label>
-              <input id="cfg-facebook" type="url" class="form-control" value="${escapeHtml(bank.support_facebook || '')}" placeholder="https://facebook.com/..." />
+            <div class="admin-config-grid" style="margin-bottom:0;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="cfg-facebook">Link trang Facebook (nút nổi góc phải)</label>
+                <input id="cfg-facebook" type="url" class="form-control" value="${escapeHtml(bank.support_facebook || '')}" placeholder="https://facebook.com/..." />
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="cfg-messenger">Link Messenger (nút nổi góc phải)</label>
+                <input id="cfg-messenger" type="url" class="form-control" value="${escapeHtml(bank.support_messenger || '')}" placeholder="https://m.me/..." />
+              </div>
             </div>
           </div>
 
@@ -1487,9 +1493,10 @@ export async function renderAdminPortal(container, callbacks) {
             zalo_phone: body.querySelector('#cfg-zalo-phone').value.trim(),
             support_hotline: body.querySelector('#cfg-hotline').value.trim(),
             support_facebook: body.querySelector('#cfg-facebook').value.trim(),
+            support_messenger: body.querySelector('#cfg-messenger').value.trim(),
           },
         },
-        '🏦 Đã lưu thông tin ngân hàng VietQR & Zalo mới!'
+        '🏦 Đã lưu thông tin ngân hàng VietQR & Liên hệ (Facebook, Messenger, Zalo, Hotline)!'
       );
     });
 

@@ -1,5 +1,5 @@
 // Vuihoccungcon v11.3 Service Worker — Instant Stale-While-Revalidate Shell + 1-Click Update + Study Reminders
-const STATIC_CACHE = 'vuihoccungcon-static-v11.3';
+const STATIC_CACHE = 'vuihoccungcon-static-v11.4';
 const KEEP_CACHES = new Set([STATIC_CACHE, 'vuihoccungcon-tts-v10']);
 const CORE_SHELL = [
   '/',

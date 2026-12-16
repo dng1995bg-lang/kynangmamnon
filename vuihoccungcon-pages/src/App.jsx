@@ -40,8 +40,25 @@ class GameErrorBoundary extends Component {
   }
 }
 
-const PAGES_VERSION = 'v1.2';
+const PAGES_VERSION = 'v1.3';
+const PAGES_CONTACT = {
+  facebook: 'https://vuihoccungcon.ap.vn/',
+  messenger: 'https://vuihoccungcon.ap.vn/',
+  zalo: 'https://zalo.me/0355346135',
+  phone: '0355346135',
+  phoneDisplay: '0355.346.135',
+};
 const PAGES_RELEASES = [
+  {
+    version: 'v1.3',
+    date: '16/12/2026',
+    title: 'Nâng cấp Logo rực rỡ lớn nổi bật, Nhân vật hoạt hình động & Nút Facebook/Messenger/Zalo/Hotline',
+    notes: [
+      'Logo & chữ Vuihoccungcon to, rực rỡ cầu vồng nổi bật ngay đầu trang',
+      'Thêm dàn nhân vật hoạt hình động sinh động (Thỏ Mây, Capybara, Khủng Long Nhí)',
+      'Thêm cụm nút liên hệ nhanh góc phải: Facebook, Messenger, Zalo & Gọi Hotline 0355.346.135',
+    ],
+  },
   {
     version: 'v1.2',
     date: '16/12/2026',
@@ -150,6 +167,7 @@ export default function App() {
   const [showCertsModal, setShowCertsModal] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
   const [showReminderModal, setShowReminderModal] = useState(false);
+  const [dockCollapsed, setDockCollapsed] = useState(false);
   const [pleadLevel, setPleadLevel] = useState(null);
   const [remEnabled, setRemEnabled] = useState(() => {
     try { return localStorage.getItem('vp_rem_enabled') !== '0'; } catch { return true; }
@@ -243,19 +261,26 @@ export default function App() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky-100 via-rose-50 to-amber-50 pb-14">
       {/* Header */}
-      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b-2 border-sky-100">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b-2 border-pink-100 shadow-sm">
+        <div className="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2.5 flex-wrap">
           <button
             type="button"
             onClick={handleBack}
-            className="flex items-center gap-2.5 text-left"
+            className="flex items-center gap-3 text-left min-w-0"
           >
-            <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-pink-400 to-amber-400 grid place-items-center text-2xl shadow-sm">
-              🌸
+            <span className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl p-[3px] bg-gradient-to-tr from-rose-400 via-amber-300 to-sky-400 shadow-md flex-shrink-0">
+              <span className="w-full h-full rounded-[13px] bg-gradient-to-br from-pink-400 via-amber-300 to-sky-400 border-2 border-white grid place-items-center text-3xl sm:text-4xl">
+                🌸
+              </span>
+              <span className="absolute -top-1.5 -right-1.5 text-sm" aria-hidden="true">✨</span>
             </span>
-            <div>
-              <div className="text-lg font-black text-slate-900 leading-tight">Vuihoccungcon</div>
-              <div className="text-xs font-bold text-slate-500">Bản Thuần Tĩnh Siêu Nhanh • 2–5 Tuổi</div>
+            <div className="min-w-0">
+              <div className="text-2xl sm:text-3xl font-black leading-none tracking-tight bg-gradient-to-r from-rose-500 via-amber-500 to-sky-500 bg-clip-text text-transparent truncate max-w-[54vw] sm:max-w-none drop-shadow-sm">
+                Vuihoccungcon
+              </div>
+              <div className="mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-[11px] font-black text-amber-800">
+                🌸 Cô Trang • Bé 2–5 Tuổi
+              </div>
             </div>
           </button>
 
@@ -333,27 +358,40 @@ export default function App() {
           </GameErrorBoundary>
         ) : (
           <>
-            {/* Hero Banner */}
-            <section className="rounded-3xl bg-white border-4 border-pink-100 shadow-sm p-5 sm:p-7 mb-6 flex items-center justify-between gap-4 flex-wrap">
-              <div>
+            {/* Hero Banner with Animated Cartoon Characters */}
+            <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white via-rose-50/60 to-sky-50/70 border-4 border-pink-200/80 shadow-md p-5 sm:p-7 mb-6 flex items-center justify-between gap-4 flex-wrap">
+              <div className="relative z-10 max-w-xl">
                 <span className="inline-block px-3 py-1 rounded-full bg-pink-100 text-pink-700 font-black text-xs mb-2">
                   🧸 Học qua chơi • Lưu tiến trình tự động ngay trên máy
                 </span>
                 <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
                   Chào {progress.profile.name}! Hôm nay mình chơi gì nào?
                 </h1>
-                <p className="text-sm sm:text-base font-bold text-slate-500 mt-1">
-                  Toàn bộ {GAMES_CONFIG.length} trò chơi mở tức thì, thân thiện cho iPad, iPhone, Android và máy tính.
+                <p className="text-sm sm:text-base font-bold text-slate-600 mt-1">
+                  Toàn bộ {GAMES_CONFIG.length} trò chơi mở tức thì cùng dàn nhân vật hoạt hình dễ thương, thân thiện cho iPad, iPhone, Android và máy tính.
                 </p>
               </div>
-              <div className="flex gap-3 text-center">
-                <div className="px-4 py-3 rounded-2xl bg-amber-50 border-2 border-amber-200 min-w-[92px]">
-                  <div className="text-2xl font-black text-amber-600">{progress.totalStars}</div>
-                  <div className="text-xs font-extrabold text-amber-800">Ngôi sao</div>
+              <div className="relative z-10 flex items-center gap-3 flex-wrap">
+                <div className="flex items-end gap-2 mr-1" aria-hidden="true">
+                  <div className="anim-mascot w-14 h-14 rounded-2xl bg-white/95 border-2 border-sky-200 shadow-sm grid place-items-center">
+                    <svg viewBox="0 0 64 64" width="46" height="46"><ellipse cx="23" cy="14" rx="6" ry="12" fill="#FFF" stroke="#93C5FD" strokeWidth="2.5"/><ellipse cx="41" cy="14" rx="6" ry="12" fill="#FFF" stroke="#93C5FD" strokeWidth="2.5"/><circle cx="32" cy="36" r="19" fill="#FFF" stroke="#93C5FD" strokeWidth="2.5"/><circle cx="25" cy="34" r="3" fill="#1E293B"/><circle cx="39" cy="34" r="3" fill="#1E293B"/><circle cx="20" cy="40" r="3.5" fill="#FDA4AF" opacity="0.7"/><circle cx="44" cy="40" r="3.5" fill="#FDA4AF" opacity="0.7"/><path d="M27 42 Q32 47 37 42" fill="none" stroke="#1E293B" strokeWidth="2.4" strokeLinecap="round"/></svg>
+                  </div>
+                  <div className="anim-mascot-delay w-16 h-16 rounded-2xl bg-white/95 border-2 border-amber-200 shadow-sm grid place-items-center">
+                    <svg viewBox="0 0 64 64" width="52" height="52"><circle cx="19" cy="21" r="6" fill="#C68642"/><circle cx="45" cy="21" r="6" fill="#C68642"/><ellipse cx="32" cy="38" rx="22" ry="18" fill="#D99B58" stroke="#9A5B25" strokeWidth="2.4"/><ellipse cx="32" cy="42" rx="11" ry="7" fill="#F3C998"/><circle cx="23" cy="34" r="2.8" fill="#1E293B"/><circle cx="41" cy="34" r="2.8" fill="#1E293B"/><circle cx="32" cy="18" r="7" fill="#FB923C" stroke="#EA580C" strokeWidth="1.8"/><path d="M32 10 L35 6" stroke="#16A34A" strokeWidth="2.5" strokeLinecap="round"/></svg>
+                  </div>
+                  <div className="anim-mascot-slow w-14 h-14 rounded-2xl bg-white/95 border-2 border-emerald-200 shadow-sm grid place-items-center">
+                    <svg viewBox="0 0 64 64" width="46" height="46"><circle cx="32" cy="36" r="19" fill="#4ADE80" stroke="#16A34A" strokeWidth="2.5"/><path d="M24 17 L28 11 L32 17 L36 11 L40 17" fill="#FACC15" stroke="#CA8A04" strokeWidth="1.8"/><circle cx="25" cy="34" r="3" fill="#1E293B"/><circle cx="39" cy="34" r="3" fill="#1E293B"/><path d="M26 43 Q32 48 38 43" fill="none" stroke="#14532D" strokeWidth="2.5" strokeLinecap="round"/></svg>
+                  </div>
                 </div>
-                <div className="px-4 py-3 rounded-2xl bg-emerald-50 border-2 border-emerald-200 min-w-[92px]">
-                  <div className="text-2xl font-black text-emerald-600">{progress.playsCount}</div>
-                  <div className="text-xs font-extrabold text-emerald-800">Lượt chơi</div>
+                <div className="flex gap-2.5 text-center">
+                  <div className="px-4 py-2.5 rounded-2xl bg-amber-50 border-2 border-amber-200 min-w-[86px]">
+                    <div className="text-2xl font-black text-amber-600">{progress.totalStars}</div>
+                    <div className="text-xs font-extrabold text-amber-800">Ngôi sao</div>
+                  </div>
+                  <div className="px-4 py-2.5 rounded-2xl bg-emerald-50 border-2 border-emerald-200 min-w-[86px]">
+                    <div className="text-2xl font-black text-emerald-600">{progress.playsCount}</div>
+                    <div className="text-xs font-extrabold text-emerald-800">Lượt chơi</div>
+                  </div>
                 </div>
               </div>
             </section>
@@ -634,6 +672,86 @@ export default function App() {
             </button>
           </div>
         </div>
+      )}
+      {/* Floating Quick-Contact Dock (Facebook, Messenger, Zalo, Hotline — hidden while playing games) */}
+      {!activeGame && !showProfileModal && !showCertsModal && !showUpdateModal && !showReminderModal && !pleadLevel && (
+        <nav
+          aria-label="Liên hệ nhanh Facebook, Messenger, Zalo, Hotline"
+          className="fixed right-3 bottom-4 z-40 flex flex-col items-end gap-2.5"
+        >
+          {!dockCollapsed && (
+            <div className="flex flex-col items-end gap-2.5">
+              <a
+                href={PAGES_CONTACT.facebook}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Facebook Vuihoccungcon"
+                aria-label="Mở Facebook Vuihoccungcon"
+                className="w-12 h-12 rounded-full bg-white shadow-lg ring-2 ring-white grid place-items-center hover:scale-105 transition-transform"
+              >
+                <svg viewBox="0 0 36 36" width="38" height="38" aria-hidden="true">
+                  <circle cx="18" cy="18" r="17" fill="#1877F2" />
+                  <path d="M23.5 19.3l.7-4.5h-4.3v-2.9c0-1.2.6-2.4 2.5-2.4h2V5.7s-1.8-.3-3.5-.3c-3.6 0-5.9 2.2-5.9 6.1v3.3h-4v4.5h4v10.9c.8.1 1.6.2 2.5.2s1.7-.1 2.5-.2V19.3h3.5z" fill="#FFF" />
+                </svg>
+              </a>
+              <a
+                href={PAGES_CONTACT.messenger}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Messenger Cô Trang"
+                aria-label="Nhắn Messenger cho Cô Trang"
+                className="w-12 h-12 rounded-full bg-white shadow-lg ring-2 ring-white grid place-items-center hover:scale-105 transition-transform"
+              >
+                <svg viewBox="0 0 36 36" width="38" height="38" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="pg-ms-grad" x1="15%" y1="95%" x2="85%" y2="5%">
+                      <stop offset="0%" stopColor="#0099FF" />
+                      <stop offset="58%" stopColor="#006AFF" />
+                      <stop offset="100%" stopColor="#A033FF" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M18 3C9.6 3 3 9.2 3 17.2c0 4.4 2.1 8.4 5.5 11v5.1l4.9-2.7c1.4.4 3 .6 4.6.6 8.4 0 15-6.2 15-14S26.4 3 18 3z" fill="url(#pg-ms-grad)" />
+                  <path d="M19.5 21.6l-3.8-4.1-7.4 4.1 8.1-8.6 3.9 4.1 7.3-4.1-8.1 8.6z" fill="#FFF" />
+                </svg>
+              </a>
+              <a
+                href={PAGES_CONTACT.zalo}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`Zalo ${PAGES_CONTACT.phoneDisplay}`}
+                aria-label={`Nhắn Zalo Cô Trang ${PAGES_CONTACT.phoneDisplay}`}
+                className="w-12 h-12 rounded-full bg-white shadow-lg ring-2 ring-white grid place-items-center hover:scale-105 transition-transform"
+              >
+                <svg viewBox="0 0 36 36" width="38" height="38" aria-hidden="true">
+                  <rect x="2" y="2" width="32" height="32" rx="11" fill="#0068FF" />
+                  <path d="M18 6.5c-6.8 0-12.2 4.7-12.2 10.6 0 3.2 1.6 6.1 4.2 8.1l-.9 3.6 3.9-1.8c1.5.5 3.2.7 5 .7 6.8 0 12.2-4.7 12.2-10.6S24.8 6.5 18 6.5z" fill="#FFF" />
+                  <text x="18" y="20.4" textAnchor="middle" fontFamily="Nunito,Arial,sans-serif" fontWeight="900" fontSize="9.4" fill="#0068FF">Zalo</text>
+                </svg>
+              </a>
+              <a
+                href={`tel:${PAGES_CONTACT.phone}`}
+                title={`Gọi ${PAGES_CONTACT.phoneDisplay}`}
+                aria-label={`Gọi Hotline ${PAGES_CONTACT.phoneDisplay}`}
+                className="relative w-12 h-12 rounded-full bg-white shadow-lg ring-2 ring-white grid place-items-center hover:scale-105 transition-transform"
+              >
+                <span className="anim-ring-pulse absolute inset-0 rounded-full border-2 border-emerald-500 pointer-events-none" aria-hidden="true" />
+                <svg viewBox="0 0 36 36" width="38" height="38" aria-hidden="true">
+                  <circle cx="18" cy="18" r="17" fill="#10B981" />
+                  <path d="M13.2 9.8c-.5-.8-1.4-1.2-2.3-.9l-2.3.7c-1 .3-1.6 1.3-1.5 2.4.7 5.7 5.2 12.1 11.4 15.1 2.2 1.1 4.3 1.4 5.9 1.2 1.1-.1 1.9-.9 2.2-1.9l.5-2.3c.2-.9-.2-1.9-1.1-2.3l-3.4-1.6c-.8-.4-1.7-.2-2.3.4l-1.2 1.2c-.3.3-.7.4-1.1.2-2.1-1-4.1-3-5.1-5.1-.2-.4-.1-.8.2-1.1l1.2-1.2c.6-.6.8-1.5.4-2.3l-1.5-2.5z" fill="#FFF" />
+                </svg>
+              </a>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => { playTap(); setDockCollapsed((v) => !v); }}
+            aria-expanded={!dockCollapsed}
+            aria-label={dockCollapsed ? 'Mở nút liên hệ' : 'Thu gọn nút liên hệ'}
+            className="sm:hidden w-9 h-9 rounded-full bg-sky-500 text-white font-black shadow-md border-2 border-white grid place-items-center"
+          >
+            {dockCollapsed ? '💬' : '×'}
+          </button>
+        </nav>
       )}
     </div>
   );

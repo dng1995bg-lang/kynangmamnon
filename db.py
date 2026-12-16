@@ -224,6 +224,7 @@ def get_bank_config() -> Dict[str, str]:
         "zalo_phone": zalo,
         "zalo_url": f"https://zalo.me/{zalo}",
         "support_facebook": "",
+        "support_messenger": "",
         "support_hotline": zalo,
         "static_qr_url": "/images/vietqr-bidv.jpg",
     }
@@ -418,6 +419,7 @@ class Database:
         self._ensure_admin_account()
         self._migrate_brand_v10()
         self._migrate_trademarks_v112()
+        self._migrate_trademarks_v114()
         self._seed_app_releases()
         if self.seed_demo:
             self._seed_demo_data()
@@ -901,6 +903,34 @@ class Database:
             except Exception:
                 return
         self.set_setting("trademark_cleanup_v112_b", "1")
+
+    def _migrate_trademarks_v114(self) -> None:
+        """One-shot idempotent cleanup removing any leftover Montessori / Pok Pok wording from stored brand config."""
+        if self.get_setting("trademark_cleanup_v114", "") == "1":
+            return
+        raw_cfg = self.get_setting("site_config", "")
+        if raw_cfg:
+            try:
+                cur = self._merge_site_config_raw(raw_cfg)
+                br = cur.get("brand")
+                if isinstance(br, dict):
+                    br_patch: Dict[str, Any] = {}
+                    for k in ("hero_badge", "hero_title", "hero_subtitle", "announcement_bar"):
+                        v = br.get(k)
+                        if isinstance(v, str) and re.search(r"Montessori|Pok\s*Pok", v, re.I):
+                            nv = re.sub(r"Chuẩn\s+Montessori", "Chuẩn 5 Lĩnh Vực Bộ GD&ĐT", v, flags=re.I)
+                            nv = re.sub(r"\(?\s*Kiểu\s+Pok\s*Pok\s*\)?", "", nv, flags=re.I)
+                            nv = re.sub(r"Montessori|Pok\s*Pok", "Mầm Non", nv, flags=re.I)
+                            nv = re.sub(r"\s{2,}", " ", nv).strip()
+                            if nv != v:
+                                br_patch[k] = nv
+                    if br_patch:
+                        saved, serr = self.save_site_config({"brand": br_patch}, save_backup=False)
+                        if serr or not saved:
+                            return
+            except Exception:
+                return
+        self.set_setting("trademark_cleanup_v114", "1")
 
     def _migrate_brand_v10(self) -> None:
         """One-shot idempotent migration updating legacy stored site_config & seeded events to Vuihoccungcon
@@ -3387,10 +3417,16 @@ class Database:
                     current["bank"]["support_hotline"] = clean_str(b_in["support_hotline"], 30)
                 if "support_facebook" in b_in:
                     fb = clean_str(b_in["support_facebook"], 180)
-                    if fb and not (fb.startswith("https://") or fb.startswith("http://")):
+                    if fb and not fb.startswith("https://"):
                         conn.execute("ROLLBACK")
                         return None, "Link Facebook phải bắt đầu bằng https://"
                     current["bank"]["support_facebook"] = fb
+                if "support_messenger" in b_in:
+                    ms = clean_str(b_in["support_messenger"], 180)
+                    if ms and not ms.startswith("https://"):
+                        conn.execute("ROLLBACK")
+                        return None, "Link Messenger phải bắt đầu bằng https:// (VD: https://m.me/...)"
+                    current["bank"]["support_messenger"] = ms
 
             if isinstance(patch.get("brand"), dict):
                 br_in = patch["brand"]
@@ -4533,6 +4569,19 @@ class Database:
                     "Thông báo tự động theo số phiên bản mỗi khi Cô Trang thêm trò chơi hoặc tính năng mới",
                     "Tạo lịch nhắc học buổi tối 7h tối, 8h tối, 9h tối kèm lời năn nỉ siêu dễ thương khi bé chưa vào học",
                     "Hỗ trợ tải file lịch nhắc (.ics) tự reo trên iPhone, Android, Mac & Windows kể cả khi tắt app",
+                ],
+                [],
+                260,
+            ),
+            (
+                "v11.4",
+                "2026-12-16",
+                "Giao Diện Bìa Rực Rỡ, Logo Lớn, Nhân Vật Hoạt Hình Động & Nút Liên Hệ Nhanh",
+                [
+                    "Nâng cấp Logo & chữ Vuihoccungcon lớn nổi bật, màu sắc tươi vui bắt mắt cho bé & phụ huynh",
+                    "Thêm dàn nhân vật hoạt hình động sinh động cùng nền bầu trời cầu vồng giữ trọn 1 trang không cuộn",
+                    "Thêm cụm nút liên hệ nhanh nổi góc phải: Facebook, Messenger, Zalo & Gọi Hotline 1 chạm",
+                    "Cho phép Quản trị viên tự chỉnh link Facebook, Messenger, Zalo & Hotline ngay trong trang Quản Trị",
                 ],
                 [],
                 260,
