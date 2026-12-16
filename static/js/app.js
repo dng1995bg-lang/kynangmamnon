@@ -611,6 +611,22 @@ function bindBgmToggleButtons(container) {
   syncAllBgmButtons();
 }
 
+function renderDownloadAppIconSvg(size = 16) {
+  return `<svg class="app-dl-svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect x="5" y="2.2" width="14" height="19.6" rx="3.4" stroke="currentColor" stroke-width="2.1"/>
+    <path d="M12 7.2v6.6m0 0l-2.7-2.6m2.7 2.6l2.7-2.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M9.6 17.6h4.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function isMobileAppBarDismissed() {
+  try {
+    return sessionStorage.getItem('vhcc_hide_mapp_bar') === '1';
+  } catch {
+    return false;
+  }
+}
+
 function renderTopbar() {
   const child = getActiveChild();
   const isAdmin = state.user?.role === 'admin';
@@ -669,8 +685,8 @@ function renderTopbar() {
                 </button>`
               : ''
           }
-          <button type="button" class="btn btn-ghost btn-sm hide-in-kid-lock" id="topbar-install-app-btn" title="Cài App cho iPhone, iPad, MacBook, Windows, Android" style="font-weight:800;">
-            📲 Cài App
+          <button type="button" class="app-dl-pill app-dl-pill-topbar hide-in-kid-lock" id="topbar-install-app-btn" title="Tải & Cài App cho iPhone, iPad, Android, MacBook, Windows">
+            ${renderDownloadAppIconSvg(16)}<span>Tải App</span>
           </button>
           <button type="button" class="icon-btn-big ${sound.voiceEnabled ? 'is-on' : ''}" id="toggle-voice-btn" title="Bật/tắt giọng đọc Cô Trang" aria-label="Bật/tắt giọng đọc">
             ${sound.voiceEnabled ? '🔊' : '🔇'}
@@ -1582,6 +1598,25 @@ function renderLanding(root) {
     <div class="landing-shell mk-landing">
       <!-- LAYER 1: Crisp White Monkey-Style Flagship Navigation Header -->
       <header class="mk-header">
+        ${
+          !(window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator?.standalone === true || isMobileAppBarDismissed())
+            ? `<div class="mk-mobile-app-bar" id="mk-mobile-app-bar">
+                <div class="mk-mab-left">
+                  <img src="/icons/icon-192.png" alt="${escapeHtml(brandTitle)}" class="mk-mab-ico" />
+                  <div class="mk-mab-txt">
+                    <strong>App ${escapeHtml(brandTitle)}</strong>
+                    <span>iPhone · iPad · Android · Mở 0.3s</span>
+                  </div>
+                </div>
+                <div class="mk-mab-right">
+                  <button type="button" class="app-dl-pill app-dl-pill-sm" id="landing-mobile-install-btn">
+                    ${renderDownloadAppIconSvg(14)}<span>Tải App</span>
+                  </button>
+                  <button type="button" class="mk-mab-close" id="landing-mobile-app-bar-close" aria-label="Ẩn thanh tải app">×</button>
+                </div>
+              </div>`
+            : ''
+        }
         <div class="mk-header-inner">
           <button type="button" class="brand brand-lockup brand-lockup-btn mk-brand" id="replay-intro-logo-btn" title="Bấm xem lại Logo hoạt hình Mẹ dạy con">
             <div class="brand-emblem brand-emblem-anim mk-emblem">
@@ -1598,13 +1633,15 @@ function renderLanding(root) {
             <a href="#landing-worlds-section" class="mk-nav-link">Trò chơi</a>
             <a href="#landing-auth-section" class="mk-nav-link">Về ${escapeHtml(teacherName)}</a>
             <button type="button" class="mk-nav-link" id="mk-nav-voice-btn">6 Giọng AI</button>
-            <button type="button" class="mk-nav-link" id="landing-install-app-btn">📲 Tải App</button>
             <button type="button" class="mk-nav-link" id="hero-open-update-btn">🔄 ${escapeHtml(appUpdater.latestVersion)}</button>
           </nav>
 
           <div class="mk-head-actions">
             <button type="button" class="btn btn-ghost btn-sm bgm-outside-pill ${sound.bgmEnabled ? 'is-on' : ''}" id="landing-bgm-btn" data-bgm-toggle="pill" title="${sound.bgmEnabled ? 'Tắt toàn bộ nhạc nền' : 'Bật nhạc nền'}" aria-label="Bật tắt nhạc nền">
               <span class="bgm-ico">${sound.bgmEnabled ? '🎶' : '🔇'}</span><span class="bgm-lbl">${sound.bgmEnabled ? 'Nhạc' : 'Tắt'}</span>
+            </button>
+            <button type="button" class="app-dl-pill mk-install-cta" id="landing-install-app-btn" title="Tải App Vuihoccungcon cho iPhone, iPad, Android, MacBook & Windows">
+              ${renderDownloadAppIconSvg(16)}<span>Tải App</span>
             </button>
             <button type="button" class="mk-login-btn" id="landing-top-login-btn">🔑 <span>Đăng nhập</span></button>
             <button type="button" class="mk-price-cta" id="landing-top-price-btn">Bảng Giá</button>
@@ -1833,7 +1870,7 @@ function renderLanding(root) {
           </div>
           <div class="mk-footer-links">
             <button type="button" class="mk-foot-btn" id="mk-foot-update">🔄 Cập nhật (${escapeHtml(appUpdater.latestVersion)})</button>
-            <button type="button" class="mk-foot-btn" id="mk-foot-install">📲 Cài App</button>
+            <button type="button" class="app-dl-pill app-dl-pill-foot" id="mk-foot-install">${renderDownloadAppIconSvg(15)}<span>Tải App</span></button>
             <button type="button" class="mk-foot-btn" id="mk-foot-contact">💬 Liên hệ ${escapeHtml(teacherName)}</button>
           </div>
         </div>
@@ -1940,7 +1977,12 @@ function renderLanding(root) {
     openInstallAppModal();
   };
   root.querySelector('#landing-install-app-btn')?.addEventListener('click', handleInstall);
+  root.querySelector('#landing-mobile-install-btn')?.addEventListener('click', handleInstall);
   root.querySelector('#mk-foot-install')?.addEventListener('click', handleInstall);
+  root.querySelector('#landing-mobile-app-bar-close')?.addEventListener('click', () => {
+    try { sessionStorage.setItem('vhcc_hide_mapp_bar', '1'); } catch {}
+    root.querySelector('#mk-mobile-app-bar')?.remove();
+  });
 
   // Embedded Babilala-style Auth card events
   const embeddedAuthPanel = root.querySelector('#auth-card-panel');
@@ -4093,6 +4135,8 @@ function openInstallAppModal() {
   if (!modalRoot) return;
   const plat = detectInstallPlatform();
   const isStandalone = window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator?.standalone === true;
+  const brandTitle = siteConfig.brand?.site_title || 'Vuihoccungcon';
+  const teacherName = siteConfig.brand?.teacher_name || 'Cô Trang';
   const platLabel = {
     ios: 'iPhone / iPad',
     android: 'Điện thoại / Máy tính bảng Android',
@@ -4101,83 +4145,103 @@ function openInstallAppModal() {
     other: 'Thiết bị của bạn',
   }[plat];
 
-  const close = () => { modalRoot.innerHTML = ''; };
-  modalRoot.innerHTML = `
-    <div class="modal-backdrop" id="install-app-bg">
-      <div class="modal-box" style="max-width:740px;" role="dialog" aria-modal="true" aria-label="Tải và cài đặt ứng dụng Vuihoccungcon">
-        <button type="button" class="modal-close" id="install-app-close">×</button>
-        <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
-          <img src="/icons/icon-192.png" alt="Vuihoccungcon" style="width:60px;height:60px;border-radius:16px;box-shadow:0 6px 16px rgba(14,165,233,0.25);" />
-          <div>
-            <h2 style="font-size:1.35rem;margin:0;">📲 Cài Đặt Ứng Dụng Vuihoccungcon</h2>
-            <p style="font-size:0.86rem;color:var(--ink-500);margin:4px 0 0;">
-              Đang mở trên: <strong>${escapeHtml(platLabel)}</strong> ${isStandalone ? '• ✅ Đã cài sẵn App!' : '• Hỗ trợ đủ 5 nền tảng, mở toàn màn hình, tự cập nhật miễn phí!'}
-            </p>
-          </div>
-        </div>
+  const PLATFORMS = [
+    {
+      id: 'ios',
+      ico: '🍎',
+      short: 'iPhone / iPad',
+      title: 'iPhone & iPad (iOS / iPadOS)',
+      badge: 'File cài Apple • Safari',
+      accent: 'ih-accent-sky',
+      steps: [
+        { ico: '🧭', title: 'Mở bằng Safari', desc: 'Bấm nút tải hồ sơ Apple bên dưới (hoặc nút Chia sẻ ⬆️ trên Safari).' },
+        { ico: '✅', title: 'Chọn “Cho phép”', desc: 'Xác nhận tải hồ sơ chính chủ Vuihoccungcon về máy trong 2 giây.' },
+        { ico: '📱', title: 'Cài vào màn hình chính', desc: 'Mở Cài đặt → Đã tải về hồ sơ → Cài đặt để hiện biểu tượng App.' },
+      ],
+      ctaType: 'link',
+      href: '/downloads/Vuihoccungcon-iPhone-iPad.mobileconfig',
+      download: 'Vuihoccungcon-iPhone-iPad.mobileconfig',
+      ctaText: 'Tải File Cài iPhone / iPad (.mobileconfig)',
+      tip: '💡 Mẹo siêu nhanh 2 chạm trên Safari: bấm Chia sẻ (⬆️) → Thêm vào MH chính.',
+    },
+    {
+      id: 'android',
+      ico: '🤖',
+      short: 'Android',
+      title: 'Điện Thoại & Máy Tính Bảng Android',
+      badge: 'WebAPK chính chủ • Chrome',
+      accent: 'ih-accent-emerald',
+      steps: [
+        { ico: '🌐', title: 'Mở Google Chrome', desc: 'Truy cập vuihoccungcon.ap.vn trên trình duyệt Chrome.' },
+        { ico: '⚡', title: 'Bấm Cài App Ngay', desc: 'Nhấn nút xanh bên dưới (hoặc dấu ⋮ góc phải → Cài đặt ứng dụng).' },
+        { ico: '🚀', title: 'Học toàn màn hình', desc: 'Biểu tượng hiện ngay màn hình chính, chạy siêu mượt không thanh địa chỉ.' },
+      ],
+      ctaType: 'android',
+      ctaText: 'Cài App Android Ngay (1 Chạm)',
+      tip: '🛡️ Cài WebAPK chính chủ qua Chrome — không cần bật nguồn không xác định!',
+    },
+    {
+      id: 'mac',
+      ico: '💻',
+      short: 'MacBook',
+      title: 'Máy Tính MacBook / iMac (macOS)',
+      badge: 'Ứng dụng Mac gốc • ~1MB',
+      accent: 'ih-accent-indigo',
+      steps: [
+        { ico: '📦', title: 'Tải bộ cài Mac (.zip)', desc: 'Nhấn nút bên dưới để tải gói Vuihoccungcon-Mac.zip (~1MB).' },
+        { ico: '📂', title: 'Kéo vào Applications', desc: 'Mở file giải nén và kéo biểu tượng Vuihoccungcon.app vào Applications.' },
+        { ico: '🎥', title: 'Mở App độc lập', desc: 'Lần đầu chuột phải → Mở (Open), hỗ trợ sẵn Camera nghiêng đầu & 6 giọng AI.' },
+      ],
+      ctaType: 'link',
+      href: '/downloads/Vuihoccungcon-Mac.zip',
+      download: 'Vuihoccungcon-Mac.zip',
+      ctaText: 'Tải App MacBook (.zip • ~1MB)',
+      tip: '✨ Có icon riêng trên thanh Dock, mở cửa sổ học độc lập cực mượt.',
+    },
+    {
+      id: 'windows',
+      ico: '🪟',
+      short: 'Windows',
+      title: 'Máy Tính Windows 10 / 11',
+      badge: 'Bộ cài 1 chạm • 61KB',
+      accent: 'ih-accent-blue',
+      steps: [
+        { ico: '⬇️', title: 'Tải gói Windows (.zip)', desc: 'Tải file siêu nhẹ 61KB, sạch 100% không dính cảnh báo virus.' },
+        { ico: '🖱️', title: 'Nhấp đúp file cài đặt', desc: 'Giải nén rồi chạy file Cai-Dat-Vuihoccungcon.bat trong thư mục.' },
+        { ico: '🖥️', title: 'Xong trong 3 giây', desc: 'Tự động tạo biểu tượng Vuihoccungcon trên Desktop & Start Menu!' },
+      ],
+      ctaType: 'link',
+      href: '/downloads/Vuihoccungcon-Windows.zip',
+      download: 'Vuihoccungcon-Windows.zip',
+      ctaText: 'Tải Bộ Cài Windows (.zip • 61KB)',
+      tip: '🎯 Hỗ trợ sẵn chuột, bàn phím và Camera laptop nghiêng đầu cho bé.',
+    },
+  ];
 
-        ${
-          deferredInstallPrompt
-            ? `<div style="padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#DCFCE7,#E0F2FE);border:2.5px solid #22C55E;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-                <div>
-                  <strong style="color:#065F46;font-size:0.96rem;">⚡ Cài trực tiếp 1 chạm (Khuyên dùng cho ${escapeHtml(platLabel)})</strong>
-                  <div style="font-size:0.82rem;color:#047857;">Cài ngay biểu tượng Vuihoccungcon lên màn hình chính, chạy nhanh & mượt như app gốc!</div>
-                </div>
-                <button type="button" class="btn btn-success" id="btn-pwa-install-now">📲 Cài App Ngay</button>
-              </div>`
-            : ''
-        }
+  let activeTab = PLATFORMS.some((p) => p.id === plat) ? plat : 'ios';
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;">
-          <div style="padding:14px;border-radius:18px;background:${plat === 'ios' ? '#EFF6FF' : '#F8FAFC'};border:2.5px solid ${plat === 'ios' ? '#38BDF8' : '#E2E8F0'};">
-            <div style="font-weight:900;font-size:1rem;color:#0F172A;">📱 iPhone &amp; iPad (iOS / iPadOS)</div>
-            <p style="font-size:0.82rem;color:#475569;margin:6px 0 10px;">
-              <strong>Cách 1 (File cài đặt Apple):</strong> Tải hồ sơ bên dưới bằng Safari → bấm <em>Cho phép</em> → vào <strong>Cài đặt → Đã tải về hồ sơ → Cài đặt</strong>.<br/>
-              <strong>Cách 2 (Siêu nhanh 2 chạm):</strong> Ở Safari bấm nút <strong>Chia sẻ (⬆️) → Thêm vào MH chính</strong>.
-            </p>
-            <a class="btn btn-primary btn-sm" href="/downloads/Vuihoccungcon-iPhone-iPad.mobileconfig" download="Vuihoccungcon-iPhone-iPad.mobileconfig" style="width:100%;text-align:center;">
-              ⬇️ Tải file cài iPhone / iPad (.mobileconfig)
-            </a>
-          </div>
+  if (typeof window.__vhccInstallEscCleanup === 'function') {
+    window.__vhccInstallEscCleanup();
+  }
+  const onKeyDown = (e) => {
+    if (!document.getElementById('install-app-bg')) {
+      document.removeEventListener('keydown', onKeyDown);
+      window.__vhccInstallEscCleanup = null;
+      return;
+    }
+    if (e.key === 'Escape') close();
+  };
+  const close = () => {
+    document.removeEventListener('keydown', onKeyDown);
+    window.__vhccInstallEscCleanup = null;
+    modalRoot.innerHTML = '';
+  };
+  window.__vhccInstallEscCleanup = () => {
+    document.removeEventListener('keydown', onKeyDown);
+    window.__vhccInstallEscCleanup = null;
+  };
+  document.addEventListener('keydown', onKeyDown);
 
-          <div style="padding:14px;border-radius:18px;background:${plat === 'mac' ? '#EFF6FF' : '#F8FAFC'};border:2.5px solid ${plat === 'mac' ? '#38BDF8' : '#E2E8F0'};">
-            <div style="font-weight:900;font-size:1rem;color:#0F172A;">💻 Máy tính MacBook (macOS)</div>
-            <p style="font-size:0.82rem;color:#475569;margin:6px 0 10px;">
-              Ứng dụng Mac gốc (<strong>Vuihoccungcon.app</strong>) mở cửa sổ độc lập có icon riêng, hỗ trợ sẵn Camera nghiêng đầu &amp; 6 giọng AI. Giải nén → kéo vào thư mục <strong>Applications</strong> (lần đầu chuột phải chọn <em>Mở / Open</em>).
-            </p>
-            <a class="btn btn-primary btn-sm" href="/downloads/Vuihoccungcon-Mac.zip" download="Vuihoccungcon-Mac.zip" style="width:100%;text-align:center;">
-              ⬇️ Tải App MacBook (.zip • ~1MB)
-            </a>
-          </div>
-
-          <div style="padding:14px;border-radius:18px;background:${plat === 'windows' ? '#EFF6FF' : '#F8FAFC'};border:2.5px solid ${plat === 'windows' ? '#38BDF8' : '#E2E8F0'};">
-            <div style="font-weight:900;font-size:1rem;color:#0F172A;">🖥️ Máy tính Windows 10 / 11</div>
-            <p style="font-size:0.82rem;color:#475569;margin:6px 0 10px;">
-              Gói cài đặt 1 chạm không dính cảnh báo virus. Giải nén rồi nhấp đúp <strong>Cai-Dat-Vuihoccungcon.bat</strong> để tạo biểu tượng <strong>Vuihoccungcon</strong> trên Desktop &amp; Start Menu.
-            </p>
-            <a class="btn btn-primary btn-sm" href="/downloads/Vuihoccungcon-Windows.zip" download="Vuihoccungcon-Windows.zip" style="width:100%;text-align:center;">
-              ⬇️ Tải bộ cài Windows (.zip • 61KB)
-            </a>
-          </div>
-
-          <div style="padding:14px;border-radius:18px;background:${plat === 'android' ? '#ECFDF5' : '#F8FAFC'};border:2.5px solid ${plat === 'android' ? '#22C55E' : '#E2E8F0'};">
-            <div style="font-weight:900;font-size:1rem;color:#0F172A;">🤖 Điện thoại &amp; Máy tính bảng Android</div>
-            <p style="font-size:0.82rem;color:#475569;margin:6px 0 10px;">
-              Mở trang bằng <strong>Google Chrome</strong> → bấm nút <strong>Cài App Android</strong> bên dưới (hoặc bấm dấu <strong>⋮ góc phải → Cài đặt ứng dụng</strong>) để cài WebAPK chính chủ, không cần bật nguồn không xác định!
-            </p>
-            <button type="button" class="btn btn-success btn-sm" id="btn-android-install" style="width:100%;">
-              📲 Cài App Android ngay
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-
-  modalRoot.querySelector('#install-app-close')?.addEventListener('click', close);
-  modalRoot.querySelector('#install-app-bg')?.addEventListener('click', (e) => {
-    if (e.target.id === 'install-app-bg') close();
-  });
   const triggerPwaInstall = async () => {
     if (deferredInstallPrompt) {
       try {
@@ -4185,7 +4249,7 @@ function openInstallAppModal() {
         const choice = await deferredInstallPrompt.userChoice;
         deferredInstallPrompt = null;
         if (choice?.outcome === 'accepted') {
-          showToast('🎉 Đang cài đặt biểu tượng Vuihoccungcon lên thiết bị của bạn!', 'success');
+          showToast(`🎉 Đang cài đặt biểu tượng ${brandTitle} lên thiết bị của bạn!`, 'success');
           close();
           return;
         }
@@ -4193,8 +4257,157 @@ function openInstallAppModal() {
     }
     showToast('📱 Trên Chrome Android: bấm dấu ⋮ góc phải → chọn "Cài đặt ứng dụng" (hoặc "Thêm vào màn hình chính")!', 'info');
   };
-  modalRoot.querySelector('#btn-pwa-install-now')?.addEventListener('click', triggerPwaInstall);
-  modalRoot.querySelector('#btn-android-install')?.addEventListener('click', triggerPwaInstall);
+
+  const renderStage = (id) => {
+    const p = PLATFORMS.find((item) => item.id === id) || PLATFORMS[0];
+    return `
+      <div class="ih-stage ${p.accent}">
+        <div class="ih-stage-head">
+          <div class="ih-stage-title">
+            <span class="ih-stage-ico" aria-hidden="true">${p.ico}</span>
+            <div>
+              <h3>${escapeHtml(p.title)}</h3>
+              <span class="ih-stage-badge">${escapeHtml(p.badge)}</span>
+            </div>
+          </div>
+          ${p.id === plat ? '<span class="ih-yours-pill">✨ Phù hợp máy của bạn</span>' : ''}
+        </div>
+        <div class="ih-steps">
+          ${p.steps
+            .map(
+              (s, i) => `
+              <div class="ih-step-card">
+                <div class="ih-step-top">
+                  <span class="ih-step-num">${i + 1}</span>
+                  <span class="ih-step-ico" aria-hidden="true">${s.ico}</span>
+                </div>
+                <strong>${escapeHtml(s.title)}</strong>
+                <p>${escapeHtml(s.desc)}</p>
+              </div>`
+            )
+            .join('')}
+        </div>
+        <div class="ih-stage-foot">
+          ${
+            p.ctaType === 'link'
+              ? `<a class="app-dl-pill ih-primary-cta" href="${escapeHtml(p.href)}" download="${escapeHtml(p.download)}">
+                  ${renderDownloadAppIconSvg(19)}<span>${escapeHtml(p.ctaText)}</span>
+                 </a>`
+              : `<button type="button" class="app-dl-pill ih-primary-cta" id="btn-android-install">
+                  ${renderDownloadAppIconSvg(19)}<span>${escapeHtml(p.ctaText)}</span>
+                 </button>`
+          }
+          <p class="ih-tip">${escapeHtml(p.tip)}</p>
+        </div>
+      </div>
+    `;
+  };
+
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" id="install-app-bg">
+      <div class="modal-box ih-modal" role="dialog" aria-modal="true" aria-label="Tải và cài đặt ứng dụng ${escapeHtml(brandTitle)}">
+        <button type="button" class="modal-close" id="install-app-close" aria-label="Đóng">×</button>
+
+        <div class="ih-hero">
+          <div class="ih-app-icon-wrap">
+            <img src="/icons/icon-192.png" alt="${escapeHtml(brandTitle)}" class="ih-app-icon" />
+            <span class="ih-verified" title="Ứng dụng chính chủ" aria-hidden="true">✓</span>
+          </div>
+          <div class="ih-hero-info">
+            <span class="ih-kicker">✨ ỨNG DỤNG HỌC TẬP CHÍNH CHỦ</span>
+            <h2>Tải App ${escapeHtml(brandTitle)}</h2>
+            <p class="ih-hero-sub">Học cùng ${escapeHtml(teacherName)} • 260 Trò Chơi • 6 Giọng AI dịu dàng</p>
+            <div class="ih-trust-chips">
+              <span>⭐ 5.0</span>
+              <span>🆓 Miễn phí tải</span>
+              <span>🛡️ Không quảng cáo</span>
+              <span>⚡ Mở 0.3 giây</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ih-device-bar">
+          <span>📍 Đang mở trên: <strong>${escapeHtml(platLabel)}</strong></span>
+          <span class="ih-device-status ${isStandalone ? 'is-ok' : ''}">${isStandalone ? '✅ Đã cài sẵn App!' : '✅ Hỗ trợ đủ 5 nền tảng'}</span>
+        </div>
+
+        ${
+          deferredInstallPrompt
+            ? `<div class="ih-oneclick-banner">
+                <div>
+                  <strong>⚡ Cài trực tiếp 1 chạm cho ${escapeHtml(platLabel)}</strong>
+                  <span>Đặt biểu tượng ${escapeHtml(brandTitle)} ngay màn hình chính, chạy mượt như App gốc!</span>
+                </div>
+                <button type="button" class="app-dl-pill ih-oneclick-btn" id="btn-pwa-install-now">
+                  ${renderDownloadAppIconSvg(17)}<span>Cài App Ngay</span>
+                </button>
+              </div>`
+            : ''
+        }
+
+        <div class="ih-tabs" role="tablist" aria-label="Chọn nền tảng cài đặt">
+          ${PLATFORMS.map(
+            (p) => `
+            <button type="button" role="tab" class="ih-tab ${p.id === activeTab ? 'is-active' : ''}" data-ih-tab="${p.id}" aria-selected="${p.id === activeTab ? 'true' : 'false'}">
+              <span class="ih-tab-ico" aria-hidden="true">${p.ico}</span>
+              <span>${escapeHtml(p.short)}</span>
+              ${p.id === plat ? '<em class="ih-tab-dot" title="Thiết bị của bạn"></em>' : ''}
+            </button>`
+          ).join('')}
+        </div>
+
+        <div id="ih-stage-slot">${renderStage(activeTab)}</div>
+
+        <div class="ih-quick-all">
+          <span class="ih-qa-label">Tải nhanh:</span>
+          <a href="/downloads/Vuihoccungcon-iPhone-iPad.mobileconfig" download="Vuihoccungcon-iPhone-iPad.mobileconfig" class="ih-qa-chip">🍎 iOS</a>
+          <a href="/downloads/Vuihoccungcon-Mac.zip" download="Vuihoccungcon-Mac.zip" class="ih-qa-chip">💻 Mac</a>
+          <a href="/downloads/Vuihoccungcon-Windows.zip" download="Vuihoccungcon-Windows.zip" class="ih-qa-chip">🪟 Windows</a>
+          <button type="button" class="ih-qa-chip" id="ih-qa-android">🤖 Android</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const bindStageEvents = () => {
+    modalRoot.querySelector('#btn-android-install')?.addEventListener('click', () => {
+      sound.playTap();
+      triggerPwaInstall();
+    });
+  };
+  bindStageEvents();
+
+  modalRoot.querySelectorAll('[data-ih-tab]').forEach((tabBtn) => {
+    tabBtn.addEventListener('click', () => {
+      const next = tabBtn.dataset.ihTab;
+      if (!next || next === activeTab) return;
+      sound.playTap();
+      activeTab = next;
+      modalRoot.querySelectorAll('[data-ih-tab]').forEach((b) => {
+        const on = b.dataset.ihTab === activeTab;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      const slot = modalRoot.querySelector('#ih-stage-slot');
+      if (slot) {
+        slot.innerHTML = renderStage(activeTab);
+        bindStageEvents();
+      }
+    });
+  });
+
+  modalRoot.querySelector('#install-app-close')?.addEventListener('click', close);
+  modalRoot.querySelector('#install-app-bg')?.addEventListener('click', (e) => {
+    if (e.target.id === 'install-app-bg') close();
+  });
+  modalRoot.querySelector('#btn-pwa-install-now')?.addEventListener('click', () => {
+    sound.playTap();
+    triggerPwaInstall();
+  });
+  modalRoot.querySelector('#ih-qa-android')?.addEventListener('click', () => {
+    sound.playTap();
+    triggerPwaInstall();
+  });
 }
 
 boot();
