@@ -1,5 +1,5 @@
-// Vuihoccungcon v11.2.2 Service Worker — Instant Stale-While-Revalidate Shell + PWA
-const STATIC_CACHE = 'vuihoccungcon-static-v11.2.2';
+// Vuihoccungcon v11.3 Service Worker — Instant Stale-While-Revalidate Shell + 1-Click Update + Study Reminders
+const STATIC_CACHE = 'vuihoccungcon-static-v11.3';
 const KEEP_CACHES = new Set([STATIC_CACHE, 'vuihoccungcon-tts-v10']);
 const CORE_SHELL = [
   '/',
@@ -103,5 +103,46 @@ self.addEventListener('fetch', (event) => {
         return undefined;
       }
     })()
+  );
+});
+
+// 1-Click Update: activate waiting worker & purge stale static caches (preserving TTS MP3 cache!)
+self.addEventListener('message', (event) => {
+  const type = event.data && event.data.type;
+  if (type === 'SKIP_WAITING') {
+    self.skipWaiting();
+    return;
+  }
+  if (type === 'PURGE_STATIC_CACHES') {
+    event.waitUntil(
+      (async () => {
+        const keys = await caches.keys();
+        await Promise.all(
+          keys
+            .filter((k) => k.startsWith('vuihoccungcon-static') || k.startsWith('cotrang-static'))
+            .map((k) => caches.delete(k))
+        );
+        if (event.source && typeof event.source.postMessage === 'function') {
+          event.source.postMessage({ type: 'PURGED' });
+        }
+      })()
+    );
+  }
+});
+
+// Tap OS Study Reminder Notification -> focus existing tab or open Vuihoccungcon
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+      return undefined;
+    })
   );
 });

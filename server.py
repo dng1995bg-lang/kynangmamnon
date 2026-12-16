@@ -143,7 +143,7 @@ class AppHTTPServer(http.server.ThreadingHTTPServer):
 
 
 class RequestHandler(http.server.BaseHTTPRequestHandler):
-    server_version = "Vuihoccungcon/11.2"
+    server_version = "Vuihoccungcon/11.3"
 
     def setup(self) -> None:
         self.request.settimeout(SOCKET_TIMEOUT_SEC)
@@ -461,7 +461,40 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
         path = parsed.path
 
         if path in ("/api/health", "/healthz"):
-            self._send_json({"ok": True, "app": "Vuihoccungcon", "domain": "vuihoccungcon.ap.vn", "version": "11.2"})
+            self._send_json({"ok": True, "app": "Vuihoccungcon", "domain": "vuihoccungcon.ap.vn", "version": "11.3"})
+            return
+
+        if path == "/api/app/releases":
+            viewer = self._current_user()
+            self._send_json(self.server.db.list_app_releases(user_id=viewer["id"] if viewer else None))
+            return
+
+        if path == "/api/admin/releases/next":
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if user.get("role") != "admin":
+                self._send_json({"error": "Chỉ Quản trị viên mới có quyền phát hành phiên bản."}, status=403)
+                return
+            self._send_json(self.server.db.suggest_next_release_version())
+            return
+
+        if path == "/api/reminders":
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            qs = urllib.parse.parse_qs(parsed.query)
+            local_date = (qs.get("date") or [None])[0]
+            tz_raw = (qs.get("tz_offset") or ["-420"])[0]
+            cid_raw = (qs.get("child_id") or [None])[0]
+            cid = _valid_id(cid_raw) if cid_raw else None
+            try:
+                tz_off = int(tz_raw)
+            except Exception:
+                tz_off = -420
+            self._send_json(self.server.db.get_study_reminders(user["id"], local_date=local_date, tz_offset_min=tz_off, child_id=cid))
             return
 
         if path == "/api/site-config":
@@ -529,6 +562,45 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json({"error": "Chỉ Quản trị viên mới có quyền xuất bản sao lưu."}, status=403)
                 return
             self._send_json(self.server.db.export_site_config())
+            return
+
+        if path == "/api/app/releases/read":
+            if not self._check_same_origin():
+                self._send_json({"error": "Origin không hợp lệ."}, status=403)
+                return
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            ver = str((body or {}).get("version") or "").strip() or None
+            self.server.db.mark_release_read(user["id"], ver)
+            self._send_json(self.server.db.list_events_for_user(user["id"]))
+            return
+
+        if path == "/api/admin/releases":
+            if not self._check_same_origin():
+                self._send_json({"error": "Origin không hợp lệ."}, status=403)
+                return
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if user.get("role") != "admin":
+                self._send_json({"error": "Chỉ Quản trị viên mới có quyền phát hành phiên bản mới."}, status=403)
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            created, rerr, st_code = self.server.db.admin_publish_release(user["id"], body)
+            if rerr or not created:
+                self._send_json({"error": rerr or "Không phát hành được phiên bản mới."}, status=st_code)
+                return
+            self._send_json({"release": created, **self.server.db.list_app_releases(user_id=user["id"])}, status=201)
             return
 
         if path == "/api/admin/events":
@@ -1595,6 +1667,45 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json({"promos": support_store.admin_list_promos(self.server.db)})
             return
 
+        if path == "/api/app/releases/read":
+            if not self._check_same_origin():
+                self._send_json({"error": "Origin không hợp lệ."}, status=403)
+                return
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            ver = str((body or {}).get("version") or "").strip() or None
+            self.server.db.mark_release_read(user["id"], ver)
+            self._send_json(self.server.db.list_events_for_user(user["id"]))
+            return
+
+        if path == "/api/admin/releases":
+            if not self._check_same_origin():
+                self._send_json({"error": "Origin không hợp lệ."}, status=403)
+                return
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+                return
+            if user.get("role") != "admin":
+                self._send_json({"error": "Chỉ Quản trị viên mới có quyền phát hành phiên bản mới."}, status=403)
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            created, rerr, st_code = self.server.db.admin_publish_release(user["id"], body)
+            if rerr or not created:
+                self._send_json({"error": rerr or "Không phát hành được phiên bản mới."}, status=st_code)
+                return
+            self._send_json({"release": created, **self.server.db.list_app_releases(user_id=user["id"])}, status=201)
+            return
+
         if path == "/api/admin/events":
             user = self._current_user()
             if not user:
@@ -1627,6 +1738,21 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
         user = self._current_user()
         if not user:
             self._send_json({"error": "Vui lòng đăng nhập."}, status=401)
+            return
+
+        if path == "/api/reminders":
+            if not self._check_same_origin():
+                self._send_json({"error": "Origin không hợp lệ."}, status=403)
+                return
+            body, err = self._read_json()
+            if err:
+                self._send_json({"error": err[1]}, status=err[0])
+                return
+            saved, serr = self.server.db.save_study_reminders(user["id"], body)
+            if serr or not saved:
+                self._send_json({"error": serr or "Không lưu được lịch nhắc học."}, status=400)
+                return
+            self._send_json({"ok": True, "prefs": saved})
             return
 
         m_admin_user_upd = re.fullmatch(r"/api/admin/users/(\d+)", path)

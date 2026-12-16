@@ -60,6 +60,8 @@ import {
   renderChildAvatarHtml,
   renderEventsPage,
 } from './events.js';
+import { appUpdater, openUpdateCenterModal } from './updater.js';
+import { openReminderSettingsModal, studyReminder } from './reminders.js';
 import { siteConfig, siteMedia } from './media.js';
 import { openPaymentCheckoutModal, renderPricingSectionHtml } from './payments.js';
 import { screenTime } from './screentime.js';
@@ -204,6 +206,7 @@ async function performLogout() {
   sound.stopSpeech();
   if (sound.bgmEnabled) sound.setBgm(false);
   else sound.stopBgm();
+  studyReminder.stopScheduler();
   stopRunner();
   screenTime.setKidLock(false);
   if (state.eventsPollTimer) {
@@ -608,7 +611,10 @@ function renderTopbar() {
   const isAdmin = state.user?.role === 'admin';
   const brandTitle = siteConfig.brand?.site_title || 'Vuihoccungcon';
   const unread = state.eventsData?.unread_count || 0;
-  const recentEvs = (state.eventsData?.events || []).slice(0, 5);
+  const recentEvs = (state.eventsData?.events || []).slice(0, 4);
+  const recentRels = (state.eventsData?.releases || appUpdater.releases || []).slice(0, 2);
+  const updSnap = appUpdater.getSnapshot();
+  const remSnap = studyReminder.getSnapshot();
   const canCustomMedia = isAdmin || siteConfig.points?.allow_parent_custom_bg !== false || siteConfig.points?.allow_parent_avatar_upload !== false;
 
   return `
@@ -646,6 +652,17 @@ function renderTopbar() {
         }
 
         <div class="topbar-controls">
+          <button type="button" class="btn btn-ghost btn-sm hide-in-kid-lock topbar-update-btn ${updSnap.hasUpdate ? 'has-update' : ''}" id="topbar-update-btn" title="Kiểm tra & cập nhật ứng dụng, trò chơi mới (${escapeHtml(updSnap.latestVersion)})">
+            🔄 <span>${updSnap.hasUpdate ? `Cập nhật ${escapeHtml(updSnap.latestVersion)}` : 'Cập nhật'}</span>
+            ${updSnap.hasUpdate ? '<span class="upd-dot" aria-hidden="true"></span>' : ''}
+          </button>
+          ${
+            child
+              ? `<button type="button" class="btn btn-ghost btn-sm hide-in-kid-lock topbar-reminder-btn" id="topbar-reminder-btn" title="Lịch nhắc học buổi tối 19h–20h–21h cùng Cô Trang">
+                  ⏰ <span>Nhắc học</span>
+                </button>`
+              : ''
+          }
           <button type="button" class="btn btn-ghost btn-sm hide-in-kid-lock" id="topbar-install-app-btn" title="Cài App cho iPhone, iPad, MacBook, Windows, Android" style="font-weight:800;">
             📲 Cài App
           </button>
@@ -662,12 +679,46 @@ function renderTopbar() {
             </button>
             <div class="bell-popover" id="bell-popover" style="display:${state.bellOpen ? 'block' : 'none'};">
               <div class="bell-popover-head">
-                <strong style="font-size:0.9rem;">🔔 Thông Báo &amp; Sự Kiện</strong>
+                <strong style="font-size:0.9rem;">🔔 Thông Báo &amp; Phiên Bản Mới</strong>
                 ${unread > 0 ? `<button type="button" class="btn btn-ghost btn-sm" id="bell-read-all" style="font-size:0.74rem;padding:4px 8px;">✓ Đọc hết</button>` : ''}
               </div>
+              <div class="bell-update-bar ${updSnap.hasUpdate ? 'has-new' : ''}">
+                <div style="min-width:0;">
+                  <strong style="font-size:0.8rem;color:${updSnap.hasUpdate ? '#BE123C' : '#065F46'};">
+                    ${updSnap.hasUpdate ? `🚀 Có bản mới ${escapeHtml(updSnap.latestVersion)}!` : `✅ Bản ${escapeHtml(updSnap.latestVersion)} (${updSnap.totalGames} trò)`}
+                  </strong>
+                </div>
+                <button type="button" class="btn ${updSnap.hasUpdate ? 'btn-coral' : 'btn-primary'} btn-sm" id="bell-update-now-btn" style="padding:4px 10px;font-size:0.74rem;">
+                  🔄 Cập nhật
+                </button>
+              </div>
+              ${
+                child
+                  ? `<button type="button" class="bell-reminder-strip ${remSnap.studiedToday ? 'is-ok' : 'is-wait'}" id="bell-open-reminder-btn">
+                      <span>${remSnap.studiedToday ? '✅' : '🥺'}</span>
+                      <span>${remSnap.studiedToday ? `Hôm nay ${escapeHtml(child.name)} đã vào học!` : `${escapeHtml(child.name)} chưa học hôm nay • Nhắc ${escapeHtml(remSnap.nextSlot)}`}</span>
+                    </button>`
+                  : ''
+              }
               <div>
+                ${recentRels
+                  .map(
+                    (rel) => `
+                    <button type="button" class="bell-popover-item ${rel.is_read === false ? 'unread' : ''}" data-bell-open-update="1">
+                      <span style="font-size:1.25rem;flex-shrink:0;">🚀</span>
+                      <div style="flex:1;min-width:0;">
+                        <div style="font-weight:800;font-size:0.84rem;color:var(--ink-900);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                          <span class="bell-ver-pill">${escapeHtml(rel.version)}</span> ${escapeHtml(rel.title)}
+                        </div>
+                        <div style="font-size:0.74rem;color:var(--ink-500);font-weight:700;">
+                          📅 ${formatDateVN(rel.released_at)} • 🎮 ${Number(rel.total_games || 260)} trò ${rel.is_read === false ? '• 🔵 Mới' : ''}
+                        </div>
+                      </div>
+                    </button>`
+                  )
+                  .join('')}
                 ${
-                  recentEvs.length === 0
+                  recentEvs.length === 0 && recentRels.length === 0
                     ? `<div style="padding:18px;text-align:center;font-size:0.84rem;color:var(--ink-500);font-weight:700;">Chưa có thông báo mới nào.</div>`
                     : recentEvs
                         .map((ev) => {
@@ -685,7 +736,7 @@ function renderTopbar() {
                 }
               </div>
               <div style="padding:8px 12px;text-align:center;border-top:1.5px solid var(--border-soft);display:flex;flex-direction:column;gap:6px;">
-                <button type="button" class="btn btn-primary btn-sm" id="bell-view-all-btn" style="width:100%;">📅 Xem Tất Cả Sự Kiện</button>
+                <button type="button" class="btn btn-primary btn-sm" id="bell-view-all-btn" style="width:100%;">📅 Xem Tất Cả Thông Báo &amp; Phiên Bản</button>
                 <button type="button" class="btn btn-ghost btn-sm" id="bell-send-msg-btn" style="width:100%;">💬 Nhắn Tin Cho Cô Trang</button>
               </div>
             </div>
@@ -702,6 +753,8 @@ function renderTopbar() {
           <div class="settings-wrap">
             <button type="button" class="icon-btn-big" id="open-settings-menu" aria-haspopup="true" aria-expanded="false" title="Cài đặt">⚙️</button>
             <div class="settings-menu" id="settings-menu" hidden>
+              <button type="button" class="settings-item ${updSnap.hasUpdate ? 'is-on' : ''}" id="open-update-center-btn"><span>🔄</span>${updSnap.hasUpdate ? `Cập nhật mới (${escapeHtml(updSnap.latestVersion)})` : `Cập nhật (${escapeHtml(updSnap.installedVersion)})`}</button>
+              ${child ? `<button type="button" class="settings-item ${remSnap.prefs.enabled ? 'is-on' : ''}" id="open-reminder-settings-btn"><span>⏰</span>Lịch nhắc học (19h–21h)</button>` : ''}
               <button type="button" class="settings-item" id="open-voice-settings-btn"><span>🎙️</span>6 Giọng đọc AI</button>
               <button type="button" class="settings-item ${sound.bgmEnabled ? 'is-on' : ''}" id="toggle-bgm-btn" data-bgm-toggle="menu"><span>${sound.bgmEnabled ? '🎶' : '🔕'}</span>${sound.bgmEnabled ? 'Nhạc nền: Bật' : 'Nhạc nền: Tắt'}</button>
               ${child ? `<button type="button" class="settings-item ${isAutoNextOn() ? 'is-on' : ''}" id="toggle-auto-next-btn"><span>🔁</span>${isAutoNextOn() ? 'Tự chuyển trò: Bật' : 'Tự chuyển trò: Tắt'}</button>` : ''}
@@ -720,6 +773,14 @@ function renderTopbar() {
         </div>
       </div>
     </header>
+    ${
+      updSnap.hasUpdate
+        ? `<div class="update-avail-strip hide-in-kid-lock" id="global-update-strip">
+            <span>🚀 <strong>Có bản mới ${escapeHtml(updSnap.latestVersion)}</strong> — ${escapeHtml(updSnap.latestRelease?.title || 'Có trò chơi & tính năng mới cho bé!')}</span>
+            <button type="button" class="btn btn-coral btn-sm" id="strip-apply-update-btn">🔄 Cập nhật ngay</button>
+           </div>`
+        : ''
+    }
     ${renderTrialBannerHtml()}
   `;
 }
@@ -860,6 +921,49 @@ function bindTopbarEvents(root) {
     state.bellOpen = false;
     openInstallAppModal();
   });
+
+  const openUpdModal = () => {
+    sound.playTap();
+    state.bellOpen = false;
+    const pop = root.querySelector('#bell-popover');
+    if (pop) pop.style.display = 'none';
+    openUpdateCenterModal({
+      showToast,
+      isLoggedIn: Boolean(state.user),
+      onAfterRead: (evData) => {
+        if (evData) state.eventsData = evData;
+        const badge = document.getElementById('bell-unread-badge');
+        const unread = state.eventsData?.unread_count || 0;
+        if (badge) {
+          badge.textContent = unread > 9 ? '9+' : unread > 0 ? String(unread) : '';
+          badge.style.display = unread > 0 ? 'grid' : 'none';
+        }
+      },
+    });
+  };
+  root.querySelector('#topbar-update-btn')?.addEventListener('click', openUpdModal);
+  root.querySelector('#open-update-center-btn')?.addEventListener('click', openUpdModal);
+  root.querySelector('#bell-update-now-btn')?.addEventListener('click', openUpdModal);
+  root.querySelectorAll('[data-bell-open-update]').forEach((b) => b.addEventListener('click', openUpdModal));
+  root.querySelector('#strip-apply-update-btn')?.addEventListener('click', () => {
+    sound.playTap();
+    appUpdater.applyUpdate({ showToast, force: true, markLoggedInRead: Boolean(state.user) });
+  });
+
+  const openRemModal = () => {
+    sound.playTap();
+    state.bellOpen = false;
+    const pop = root.querySelector('#bell-popover');
+    if (pop) pop.style.display = 'none';
+    openReminderSettingsModal({
+      child: getActiveChild(),
+      showToast,
+      onStartStudy: () => navigate(getActiveChild() ? 'hub' : 'profiles'),
+    });
+  };
+  root.querySelector('#topbar-reminder-btn')?.addEventListener('click', openRemModal);
+  root.querySelector('#open-reminder-settings-btn')?.addEventListener('click', openRemModal);
+  root.querySelector('#bell-open-reminder-btn')?.addEventListener('click', openRemModal);
 
   const voiceBtn = root.querySelector('#toggle-voice-btn');
   if (voiceBtn) {
@@ -1095,6 +1199,7 @@ function bindLandingAuthEvents(scope, { onAfterAuthTabSwitch = null, closeModal 
     showToast(welcomeMsg, 'success');
     await Promise.all([refreshAdminPendingCount(), refreshEventsData()]);
     startEventsPolling();
+    startReminderWatcher();
     if (state.children.length === 1) {
       await selectChild(state.children[0].id, 'hub');
     } else if (state.children.length > 1) {
@@ -1432,6 +1537,7 @@ function renderLanding(root) {
               <button type="button" class="onepage-qbtn" id="hero-open-pricing-btn">💳 Gói học (${escapeHtml(lowestPrice)})</button>
               <button type="button" class="onepage-qbtn" id="hero-open-voice-preview-btn">🎙️ Nghe giọng</button>
               <button type="button" class="onepage-qbtn" id="hero-open-contact-btn">💬 Nhắn Cô</button>
+              <button type="button" class="onepage-qbtn" id="hero-open-update-btn">🔄 Cập nhật ${escapeHtml(appUpdater.latestVersion)}</button>
             </div>
           </div>
 
@@ -1486,6 +1592,10 @@ function renderLanding(root) {
   root.querySelector('#hero-open-contact-btn')?.addEventListener('click', () => {
     sound.playTap();
     openLandingContactModal();
+  });
+  root.querySelector('#hero-open-update-btn')?.addEventListener('click', () => {
+    sound.playTap();
+    openUpdateCenterModal({ showToast, isLoggedIn: false });
   });
   root.querySelector('#hero-open-voice-preview-btn')?.addEventListener('click', () => {
     sound.unlockFromGesture();
@@ -2355,6 +2465,7 @@ function renderPlayView(root) {
         issuer_name: signerLabel,
         cert_theme: topic.certTheme,
       });
+      studyReminder.markStudiedToday(child.id);
       if (state.view !== 'play' || state.runner !== runner || state.activeChildId !== child.id) {
         return;
       }
@@ -2661,6 +2772,12 @@ function renderEventsView(root) {
         badge.style.display = n > 0 ? 'grid' : 'none';
       }
     },
+    onOpenReminders: () =>
+      openReminderSettingsModal({
+        child: getActiveChild(),
+        showToast,
+        onStartStudy: () => navigate(getActiveChild() ? 'hub' : 'profiles'),
+      }),
   });
 }
 
@@ -3363,6 +3480,18 @@ function renderApp() {
 
 let _globalSubscriptionsBound = false;
 
+function startReminderWatcher() {
+  const child = getActiveChild();
+  studyReminder.syncFromServer(child?.id);
+  studyReminder.startScheduler(() => ({
+    user: state.user,
+    view: state.view,
+    child: getActiveChild(),
+    showToast,
+    onStartStudy: () => navigate(getActiveChild() ? 'hub' : 'profiles'),
+  }));
+}
+
 async function boot() {
   if (!_globalSubscriptionsBound) {
     _globalSubscriptionsBound = true;
@@ -3424,6 +3553,18 @@ async function boot() {
         btn.textContent = snap.kidLockActive ? '🔒 Đang khóa' : `⏱️ ${snap.sessionMin}/${snap.sessionLimitMin}p`;
       }
     });
+    appUpdater.startAutoCheck();
+    appUpdater.subscribe((snap) => {
+      const btn = document.getElementById('topbar-update-btn');
+      if (btn) {
+        btn.classList.toggle('has-update', snap.hasUpdate);
+        btn.innerHTML = `🔄 <span>${snap.hasUpdate ? `Cập nhật ${escapeHtml(snap.latestVersion)}` : 'Cập nhật'}</span>${snap.hasUpdate ? '<span class="upd-dot" aria-hidden="true"></span>' : ''}`;
+      }
+      const heroUpd = document.getElementById('hero-open-update-btn');
+      if (heroUpd) {
+        heroUpd.textContent = snap.hasUpdate ? `🚀 Cập nhật ${snap.latestVersion}` : `🔄 Cập nhật ${snap.latestVersion}`;
+      }
+    });
   }
   await Promise.all([siteConfig.load(), siteMedia.load()]);
   try {
@@ -3452,6 +3593,7 @@ async function boot() {
       } else {
         state.view = 'profiles';
       }
+      startReminderWatcher();
     } else {
       siteMedia.applyBackground(null);
       state.view = 'landing';

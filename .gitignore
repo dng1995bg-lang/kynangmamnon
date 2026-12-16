@@ -9,3 +9,4 @@ __pycache__/
 .env.*
 vuihoccungcon-pages/node_modules/
 vuihoccungcon-pages/dist/
+*-dist.zip

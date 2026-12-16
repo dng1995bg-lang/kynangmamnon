@@ -11,6 +11,8 @@ import { confetti } from './confetti.js';
 import { escapeHtml, formatDateVN } from './curriculum.js';
 import { compressImageFile, siteConfig, siteMedia } from './media.js';
 import { renderIconSvg } from './svg-art.js';
+import { appUpdater, renderReleaseCardHtml } from './updater.js';
+import { studyReminder } from './reminders.js';
 
 export const EVENT_CATEGORIES = {
   festival: { label: '🎉 Lễ hội', color: '#DB2777', bg: '#FCE7F3' },
@@ -129,6 +131,8 @@ export function renderEventsPage(container, state, callbacks) {
 
   const paint = () => {
     const all = evData.events || [];
+    const releases = evData.releases || appUpdater.releases || [];
+    const remSnap = studyReminder.getSnapshot();
     const filtered = all.filter((ev) => {
       if (timeTab === 'upcoming' && !ev.is_upcoming) return false;
       if (timeTab === 'past' && ev.is_upcoming) return false;
@@ -140,21 +144,52 @@ export function renderEventsPage(container, state, callbacks) {
       <div class="container anim-pop">
         <div class="section-head">
           <div>
-            <span class="pill pill-pink" style="margin-bottom:8px;">📅 Lịch Sự Kiện &amp; Thông Báo Lớp Cô Trang</span>
-            <h1>Sự Kiện &amp; Tin Tức Cho Phụ Huynh</h1>
+            <span class="pill pill-pink" style="margin-bottom:8px;">🔔 Thông Báo, Phiên Bản Mới &amp; Sự Kiện</span>
+            <h1>Thông Báo, Cập Nhật Trò Chơi &amp; Sự Kiện</h1>
             <p style="color:var(--ink-500);margin-top:4px;">
-              Cập nhật lịch lễ hội, cuộc thi vẽ tranh, hoạt động ngoại khóa và thông báo quan trọng từ Vuihoccungcon.
+              Theo dõi các phiên bản cập nhật có đánh số, trò chơi mới, lịch nhắc học buổi tối và hoạt động từ Cô Trang.
             </p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-coral btn-sm" id="ev-apply-update-top-btn">🔄 Cập nhật ngay (${escapeHtml(appUpdater.latestVersion)})</button>
+            <button type="button" class="btn btn-sun btn-sm" id="ev-open-reminders-btn">⏰ Lịch nhắc học (${remSnap.prefs.enabled ? '19h–21h' : 'Đang tắt'})</button>
             ${
               (evData.unread_count || 0) > 0
-                ? `<button type="button" class="btn btn-success btn-sm" id="ev-read-all-btn">✓ Đánh dấu đã đọc tất cả (${evData.unread_count})</button>`
+                ? `<button type="button" class="btn btn-success btn-sm" id="ev-read-all-btn">✓ Đọc hết (${evData.unread_count})</button>`
                 : ''
             }
             <button type="button" class="btn btn-ghost btn-sm" id="ev-back-hub-btn">🎮 Về góc học</button>
           </div>
         </div>
+
+        <!-- Versioned App & New Games Releases Section -->
+        ${
+          releases.length > 0
+            ? `<section class="panel-card" style="margin-bottom:18px;border:2.5px solid #BAE6FD;background:linear-gradient(135deg,#F0F9FF 0%,#FFFFFF 60%,#ECFDF5 100%);">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+                  <div>
+                    <h2 style="font-size:1.22rem;margin:0;color:var(--ink-900);">🚀 Cập Nhật Ứng Dụng &amp; Trò Chơi Mới (Đánh Số Phiên Bản)</h2>
+                    <p style="font-size:0.84rem;color:var(--ink-500);margin:2px 0 0;">
+                      Phiên bản trên máy: <strong>${escapeHtml(appUpdater.installedVersion)}</strong> • Mới nhất: <strong style="color:#059669;">${escapeHtml(appUpdater.latestVersion)}</strong>. Bấm <strong>Cập nhật</strong> để nhận ngay trò chơi mới!
+                    </p>
+                  </div>
+                </div>
+                ${renderReleaseCardHtml(releases[0], { isCurrent: true, showUpdateBtn: true })}
+                ${
+                  releases.length > 1
+                    ? `<details style="margin-top:10px;">
+                        <summary style="cursor:pointer;font-weight:900;font-size:0.88rem;color:var(--ink-700);padding:6px 2px;">
+                          📜 Xem các phiên bản trước (${releases.length - 1} phiên bản)
+                        </summary>
+                        <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px;">
+                          ${releases.slice(1).map((r) => renderReleaseCardHtml(r, { isCurrent: false, showUpdateBtn: false })).join('')}
+                        </div>
+                       </details>`
+                    : ''
+                }
+              </section>`
+            : ''
+        }
 
         <div class="panel-card" style="margin-bottom:18px;padding:14px 18px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
@@ -224,6 +259,17 @@ export function renderEventsPage(container, state, callbacks) {
     container.querySelector('#ev-back-hub-btn')?.addEventListener('click', () => {
       sound.playTap();
       callbacks.navigate('hub');
+    });
+    const triggerUpd = async () => {
+      sound.playTap();
+      await appUpdater.applyUpdate({ showToast: callbacks.showToast, force: true, markLoggedInRead: true });
+      await reload();
+    };
+    container.querySelector('#ev-apply-update-top-btn')?.addEventListener('click', triggerUpd);
+    container.querySelectorAll('[data-apply-update-btn]').forEach((b) => b.addEventListener('click', triggerUpd));
+    container.querySelector('#ev-open-reminders-btn')?.addEventListener('click', () => {
+      sound.playTap();
+      if (callbacks.onOpenReminders) callbacks.onOpenReminders();
     });
     container.querySelector('#ev-read-all-btn')?.addEventListener('click', async () => {
       sound.playTap();

@@ -4016,3 +4016,333 @@ body.is-landing {
     padding: 6px 10px !important;
   }
 }
+
+/* ==================== v11.3 • 1-Click Update, Versioned Releases & 19h–21h Pleading Reminders ==================== */
+.topbar-update-btn,
+.topbar-reminder-btn {
+  position: relative;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.topbar-update-btn.has-update {
+  background: #FFF1F2 !important;
+  border-color: #FB7185 !important;
+  color: #BE123C !important;
+}
+.upd-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #E11D48;
+  border: 2px solid #FFFFFF;
+}
+@media (max-width: 960px) {
+  /* Keep mobile/tablet topbar 100% single-row; update & reminder remain 1-tap inside Bell Popover + Settings + Events */
+  .topbar-update-btn,
+  .topbar-reminder-btn {
+    display: none !important;
+  }
+}
+
+.update-avail-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  background: linear-gradient(90deg, #FFF1F2 0%, #FFFBEB 50%, #ECFDF5 100%);
+  border-bottom: 2px solid #FDBA74;
+  font-size: 0.88rem;
+  color: var(--ink-900);
+}
+
+.bell-update-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #ECFDF5;
+  border-bottom: 1.5px solid #A7F3D0;
+}
+.bell-update-bar.has-new {
+  background: #FFF1F2;
+  border-bottom-color: #FDA4AF;
+}
+.bell-reminder-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: none;
+  border-bottom: 1.5px solid #F1F5F9;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+.bell-reminder-strip.is-wait {
+  background: #FFF7ED;
+  color: #9A3412;
+}
+.bell-reminder-strip.is-ok {
+  background: #F0FDF4;
+  color: #166534;
+}
+.bell-ver-pill {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #DBEAFE;
+  color: #1D4ED8;
+  font-size: 0.72rem;
+  font-weight: 900;
+  margin-right: 4px;
+}
+
+.upd-action-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: #F0FDF4;
+  border: 2px solid #86EFAC;
+}
+.upd-action-hero.has-new {
+  background: linear-gradient(135deg, #FFF1F2, #FFFBEB);
+  border-color: #FB7185;
+}
+
+.release-card {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: #FFFFFF;
+  border: 2px solid #E2E8F0;
+}
+.release-card.is-latest {
+  border-color: #38BDF8;
+  box-shadow: 0 8px 20px rgba(56, 189, 248, 0.12);
+}
+.release-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.release-ver-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2563EB, #0284C7);
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+.release-card-title {
+  font-size: 1.06rem;
+  margin: 0 0 8px;
+  color: var(--ink-900);
+}
+.release-notes-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.86rem;
+  color: var(--ink-700);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.release-games-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1.5px dashed #E2E8F0;
+}
+.release-games-kicker {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: var(--ink-600);
+}
+.release-game-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #FFF7FB;
+  border: 1.5px solid #FBCFE8;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink-900);
+}
+
+/* Evening Pleading Reminder Modal */
+.rem-plead-modal {
+  max-width: 440px !important;
+  text-align: center;
+  padding: 20px 18px 18px !important;
+  background: linear-gradient(180deg, #FFF5FA 0%, #FFFFFF 45%, #F0F9FF 100%) !important;
+  border: 3px solid #FBCFE8;
+}
+.rem-plead-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #FFF1F2;
+  border: 1.5px solid #FDA4AF;
+  color: #BE123C;
+  font-weight: 900;
+  font-size: 0.82rem;
+  margin-bottom: 10px;
+}
+.rem-plead-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+.rem-plead-mascot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 3px solid #FCD34D;
+  box-shadow: 0 10px 24px rgba(245, 158, 11, 0.22);
+}
+.rem-plead-mascot.is-pleading {
+  animation: remPleadWiggle 1.4s ease-in-out infinite;
+}
+.rem-plead-hands {
+  position: absolute;
+  bottom: -6px;
+  right: -8px;
+  font-size: 1.4rem;
+  background: #FFFFFF;
+  border-radius: 999px;
+  padding: 2px 6px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+}
+.rem-teacher-mini {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 2.5px solid #F472B6;
+  background: #FFFFFF;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.rem-plead-title {
+  font-size: 1.38rem;
+  color: #BE123C;
+  margin: 4px 0 8px;
+}
+.rem-plead-body {
+  font-size: 0.96rem;
+  line-height: 1.5;
+  color: var(--ink-700);
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+.rem-plead-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rem-plead-sub-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+@keyframes remPleadWiggle {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-6deg) translateY(-4px); }
+  75% { transform: rotate(6deg) translateY(-4px); }
+}
+
+/* Reminder Settings Modal */
+.rem-status-banner {
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.rem-status-banner.is-done {
+  background: #ECFDF5;
+  border: 1.5px solid #6EE7B7;
+  color: #065F46;
+}
+.rem-status-banner.is-waiting {
+  background: #FFF7ED;
+  border: 1.5px solid #FDBA74;
+  color: #9A3412;
+}
+.rem-master-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #F8FAFC;
+  border: 1.5px solid #E2E8F0;
+  font-size: 0.88rem;
+  cursor: pointer;
+  margin-bottom: 12px;
+}
+.rem-slots-box {
+  padding: 12px;
+  border-radius: 16px;
+  background: #FFF7FB;
+  border: 1.5px solid #FBCFE8;
+}
+.rem-slot-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #FFFFFF;
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 1.5px solid #F1F5F9;
+}
+.rem-time-input {
+  width: 112px !important;
+  padding: 5px 8px !important;
+  font-weight: 900;
+}
+.rem-slot-tone {
+  flex: 1;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--ink-600);
+}
+.rem-device-box {
+  padding: 12px;
+  border-radius: 16px;
+  background: #EFF6FF;
+  border: 1.5px solid #BFDBFE;
+}

@@ -396,7 +396,7 @@ class SupportFeaturesTests(unittest.TestCase):
         st_hz, hz = anon.req("GET", "/healthz")
         self.assertEqual(st_hz, 200)
         self.assertTrue(hz["ok"])
-        self.assertEqual(hz["version"], "11.2")
+        self.assertEqual(hz["version"], "11.3")
 
         # 3. Admin creates a customer directly with custom plan & formula-injection test name
         admin = self._admin()
@@ -515,6 +515,116 @@ class SupportFeaturesTests(unittest.TestCase):
         pok_js = (root / "static/js/games/pokpok_playroom.js").read_text(encoding="utf-8")
         for g in pok_games:
             self.assertIn(f"{g['params']['pack']}:", pok_js)
+
+    def test_13_v113_versioned_releases_and_evening_reminders(self):
+        # 1. Idempotent seeding: calling _seed_app_releases twice produces zero duplicates
+        self.server.db._seed_app_releases()
+        self.server.db._seed_app_releases()
+        anon = HttpClient(self.port)
+        st_r, rels = anon.req("GET", "/api/app/releases")
+        self.assertEqual(st_r, 200)
+        self.assertEqual(rels["current"], "v11.3")
+        vers = [r["version"] for r in rels["releases"]]
+        self.assertEqual(vers[:3], ["v11.3", "v11.2", "v11.0"])
+
+        # 2. Create parent customer + child
+        admin = self._admin()
+        st_u, created_u = admin.req("POST", "/api/admin/users", {
+            "full_name": "Mẹ Bé An",
+            "email": "rem_parent@example.com",
+            "plan": "1y",
+            "child_name": "Bé An",
+            "child_age": 4,
+        })
+        self.assertEqual(st_u, 201, created_u)
+        parent = HttpClient(self.port)
+        st_l, _ = parent.req("POST", "/api/auth/login", {"email": "rem_parent@example.com", "password": created_u["temp_password"]})
+        self.assertEqual(st_l, 200)
+        st_ch, ch_data = parent.req("GET", "/api/children")
+        self.assertEqual(st_ch, 200)
+        cid = ch_data["children"][0]["id"]
+
+        # 3. Non-admin cannot publish release (403); admin next-version suggests v11.4
+        st_forb, _ = parent.req("POST", "/api/admin/releases", {"version": "v11.4", "title": "Hack"})
+        self.assertEqual(st_forb, 403)
+        st_nxt, nxt = admin.req("GET", "/api/admin/releases/next")
+        self.assertEqual(st_nxt, 200)
+        self.assertEqual(nxt["next_version"], "v11.4")
+
+        # Duplicate version -> 409, bad format -> 400
+        st_dup, _ = admin.req("POST", "/api/admin/releases", {"version": "v11.3", "title": "Trùng bản cũ"})
+        self.assertEqual(st_dup, 409)
+        st_bad, _ = admin.req("POST", "/api/admin/releases", {"version": "badver", "title": "Sai số"})
+        self.assertEqual(st_bad, 400)
+
+        # Admin publishes v11.4 -> parent sees unread release inside /api/events!
+        st_pub, pub = admin.req("POST", "/api/admin/releases", {
+            "version": "v11.4",
+            "title": "Thêm 5 trò chơi mới cho bé 2–5 tuổi",
+            "notes": ["Thêm Đếm Sao Vũ Trụ", "Nhanh hơn trên iPhone"],
+            "new_games": [{"id": "new-1", "name": "Đếm Sao Vũ Trụ", "emoji": "🚀"}],
+            "total_games": 265,
+        })
+        self.assertEqual(st_pub, 201, pub)
+        self.assertEqual(pub["current"], "v11.4")
+
+        st_ev, ev_data = parent.req("GET", "/api/events")
+        self.assertEqual(st_ev, 200)
+        self.assertEqual(ev_data["current_version"], "v11.4")
+        self.assertGreaterEqual(ev_data["unread_releases"], 1)
+        self.assertGreaterEqual(ev_data["unread_count"], 1)
+
+        # Parent marks all releases read -> unread_releases drops to 0
+        st_rd, ev_after = parent.req("POST", "/api/app/releases/read", {})
+        self.assertEqual(st_rd, 200)
+        self.assertEqual(ev_after["unread_releases"], 0)
+
+        # 4. Study Reminders API: default 19:00, 20:00, 21:00 & studied_today = False
+        from datetime import datetime, timezone, timedelta
+        vn_today = (datetime.now(timezone.utc) + timedelta(hours=7)).strftime("%Y-%m-%d")
+        st_rem, rem0 = parent.req("GET", f"/api/reminders?date={vn_today}&tz_offset=-420&child_id={cid}")
+        self.assertEqual(st_rem, 200)
+        self.assertTrue(rem0["prefs"]["enabled"])
+        self.assertEqual([s["t"] for s in rem0["prefs"]["slots"]], ["19:00", "20:00", "21:00"])
+        self.assertFalse(rem0["studied_today"])
+
+        # Validation rejects invalid HH:MM and invalid snooze_min
+        st_b1, _ = parent.req("PUT", "/api/reminders", {"enabled": True, "slots": [{"t": "25:99", "on": True}], "snooze_min": 15})
+        self.assertEqual(st_b1, 400)
+        st_b2, _ = parent.req("PUT", "/api/reminders", {"enabled": True, "slots": [{"t": "19:00", "on": True}], "snooze_min": 99})
+        self.assertEqual(st_b2, 400)
+
+        # Save custom reminder slots
+        st_sv, sv = parent.req("PUT", "/api/reminders", {
+            "enabled": True,
+            "slots": [{"t": "19:00", "on": True}, {"t": "20:15", "on": True}, {"t": "21:00", "on": False}],
+            "snooze_min": 10,
+        })
+        self.assertEqual(st_sv, 200, sv)
+        self.assertEqual(sv["prefs"]["snooze_min"], 10)
+        self.assertEqual(sv["prefs"]["slots"][1]["t"], "20:15")
+
+        # After recording a child play session today -> studied_today becomes True!
+        st_s, _ = parent.req("POST", f"/api/children/{cid}/sessions", {
+            "play_id": "rem-study-check-1",
+            "topic_id": "pok_playroom",
+            "game_id": "pok-cook-soup",
+            "game_title": "Bếp Nấu Súp",
+            "score": 5,
+            "total": 5,
+            "first_try_correct": 5,
+            "duration_sec": 30,
+        })
+        self.assertEqual(st_s, 201)
+        st_rem2, rem2 = parent.req("GET", f"/api/reminders?date={vn_today}&tz_offset=-420&child_id={cid}")
+        self.assertEqual(st_rem2, 200)
+        self.assertTrue(rem2["studied_today"])
+        self.assertGreaterEqual(rem2["today_plays"], 1)
+
+        # IDOR check: Admin's own child query with parent's child_id must NOT leak parent's plays!
+        st_idor, rem_idor = admin.req("GET", f"/api/reminders?date={vn_today}&tz_offset=-420&child_id={cid}")
+        self.assertEqual(st_idor, 200)
+        self.assertFalse(rem_idor["studied_today"])
 
 
 class SixVoicesTests(unittest.TestCase):

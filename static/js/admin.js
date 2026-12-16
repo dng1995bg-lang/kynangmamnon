@@ -1833,6 +1833,47 @@ export async function renderAdminPortal(container, callbacks) {
     const todayIso = new Date().toISOString().slice(0, 10);
 
     body.innerHTML = `
+      <!-- v11.3: Publish Numbered Release & New Games Notification to All Parents -->
+      <form id="admin-release-form" class="panel-card" style="margin-bottom:18px;border:2.5px solid #93C5FD;background:linear-gradient(135deg,#EFF6FF 0%,#FFFFFF 65%,#ECFDF5 100%);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <h2 style="font-size:1.22rem;margin:0;">🚀 Phát Hành Phiên Bản Mới &amp; Báo Trò Chơi Mới Cho Khách Hàng</h2>
+            <p style="font-size:0.84rem;color:var(--ink-500);margin:2px 0 0;">
+              Mỗi phiên bản được đánh số rõ ràng (VD: <code>v11.4</code>) → Chuông thông báo của toàn bộ phụ huynh sẽ bật đỏ kèm nút <strong>🔄 Cập nhật ngay</strong>!
+            </p>
+          </div>
+          <span class="pill pill-sky" id="admin-rel-current-pill">Đang kiểm tra phiên bản...</span>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="rel-version">Số phiên bản *</label>
+            <input id="rel-version" class="form-control" type="text" required placeholder="v11.4" maxlength="20" />
+          </div>
+          <div class="form-group">
+            <label for="rel-total-games">Tổng số trò chơi sau cập nhật</label>
+            <input id="rel-total-games" class="form-control" type="number" min="1" max="9999" value="${ALL_GAMES.length}" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="rel-title">Tiêu đề phiên bản cập nhật *</label>
+          <input id="rel-title" class="form-control" type="text" required maxlength="140" placeholder="VD: Thêm 10 trò chơi mới & nâng cấp giọng Cô Trang!" />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="rel-notes">Nội dung mới (mỗi dòng 1 mục)</label>
+            <textarea id="rel-notes" class="form-control" rows="3" placeholder="Thêm trò chơi Đếm Sao Vũ Trụ&#10;Tối ưu âm thanh mượt hơn cho iPad"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="rel-games">Danh sách trò chơi mới (mỗi dòng 1 tên trò, tuỳ chọn)</label>
+            <textarea id="rel-games" class="form-control" rows="3" placeholder="🚀 Đếm Sao Vũ Trụ&#10;🎨 Tô Màu Khủng Long"></textarea>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div id="admin-rel-list-mini" style="font-size:0.8rem;color:var(--ink-600);font-weight:700;"></div>
+          <button type="submit" class="btn btn-coral btn-sm" id="rel-publish-btn">🚀 Đăng Phiên Bản Mới &amp; Gửi Thông Báo</button>
+        </div>
+      </form>
+
       <!-- Create / Edit School Event Form -->
       <form id="admin-event-form" class="panel-card" style="margin-bottom:18px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
@@ -1972,6 +2013,55 @@ export async function renderAdminPortal(container, callbacks) {
         </div>
       </div>
     `;
+
+    // Populate next version suggestion & recent numbered releases
+    api.adminNextRelease().then((info) => {
+      const verInp = body.querySelector('#rel-version');
+      const pill = body.querySelector('#admin-rel-current-pill');
+      if (verInp && !verInp.value) verInp.value = info.next_version || 'v11.4';
+      if (pill) pill.textContent = `Hiện tại: ${info.current || 'v11.3'} • Đề xuất: ${info.next_version || 'v11.4'}`;
+    }).catch(() => {});
+
+    api.getAppReleases().then((rinfo) => {
+      const mini = body.querySelector('#admin-rel-list-mini');
+      if (mini && Array.isArray(rinfo.releases)) {
+        mini.textContent = `Đã phát hành (${rinfo.releases.length}): ${rinfo.releases.slice(0, 5).map((r) => r.version).join(' • ')}`;
+      }
+    }).catch(() => {});
+
+    body.querySelector('#admin-release-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = body.querySelector('#rel-publish-btn');
+      const version = (body.querySelector('#rel-version')?.value || '').trim();
+      const title = (body.querySelector('#rel-title')?.value || '').trim();
+      const notes = (body.querySelector('#rel-notes')?.value || '')
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const new_games = (body.querySelector('#rel-games')?.value || '')
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((line) => ({ id: '', name: line, emoji: '🎮' }));
+      const total_games = Number(body.querySelector('#rel-total-games')?.value || ALL_GAMES.length);
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Đang phát hành...';
+      }
+      try {
+        const res = await api.adminPublishRelease({ version, title, notes, new_games, total_games });
+        sound.playCorrect();
+        showToast(`🚀 Đã phát hành ${res.release?.version || version}! Tất cả phụ huynh sẽ nhận thông báo cập nhật ngay!`, 'success');
+        paintEventsAndWorldsTab(body);
+      } catch (err) {
+        sound.playRetry();
+        showToast(err.message || 'Không phát hành được phiên bản.', 'error');
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '🚀 Đăng Phiên Bản Mới & Gửi Thông Báo';
+        }
+      }
+    });
 
     body.querySelector('#cancel-edit-ev')?.addEventListener('click', () => {
       editingEventId = null;

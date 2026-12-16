@@ -418,6 +418,7 @@ class Database:
         self._ensure_admin_account()
         self._migrate_brand_v10()
         self._migrate_trademarks_v112()
+        self._seed_app_releases()
         if self.seed_demo:
             self._seed_demo_data()
 
@@ -603,6 +604,32 @@ class Database:
                         normalized_email TEXT PRIMARY KEY,
                         first_user_id INTEGER,
                         granted_at TEXT NOT NULL
+                    );
+
+                    CREATE TABLE IF NOT EXISTS app_releases (
+                        version TEXT PRIMARY KEY,
+                        released_at TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        notes_json TEXT NOT NULL DEFAULT '[]',
+                        new_games_json TEXT NOT NULL DEFAULT '[]',
+                        total_games INTEGER NOT NULL DEFAULT 260,
+                        created_by INTEGER,
+                        created_at TEXT NOT NULL
+                    );
+
+                    CREATE TABLE IF NOT EXISTS release_reads (
+                        version TEXT NOT NULL REFERENCES app_releases(version) ON DELETE CASCADE,
+                        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        read_at TEXT NOT NULL,
+                        PRIMARY KEY(version, user_id)
+                    );
+
+                    CREATE TABLE IF NOT EXISTS reminder_prefs (
+                        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                        enabled INTEGER NOT NULL DEFAULT 1,
+                        slots_json TEXT NOT NULL DEFAULT '[{"t":"19:00","on":true},{"t":"20:00","on":true},{"t":"21:00","on":true}]',
+                        snooze_min INTEGER NOT NULL DEFAULT 15,
+                        updated_at TEXT NOT NULL
                     );
 
                     CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
@@ -4276,10 +4303,17 @@ class Database:
                    LIMIT 100"""
             ).fetchall()
             events = self._enrich_events(conn, rows, user_id=user_id)
-            unread_count = sum(1 for e in events if e["notify_parents"] and not e["is_read"])
+            rel_data = self._list_app_releases_conn(conn, user_id=user_id)
+            unread_events = sum(1 for e in events if e["notify_parents"] and not e["is_read"])
+            unread_releases = sum(1 for r in rel_data["releases"] if not r.get("is_read"))
+            unread_count = unread_events + unread_releases
             pinned = next((e for e in events if e["pinned"]), None)
             return {
                 "events": events,
+                "releases": rel_data["releases"],
+                "current_version": rel_data["current"],
+                "latest_release": rel_data["latest_release"],
+                "unread_releases": unread_releases,
                 "unread_count": unread_count,
                 "pinned_event": pinned,
             }
@@ -4319,8 +4353,13 @@ class Database:
                    SELECT id, ?, ?, NULL FROM school_events""",
                 (user_id, now),
             )
+            cur_rel = conn.execute(
+                """INSERT OR IGNORE INTO release_reads (version, user_id, read_at)
+                   SELECT version, ?, ? FROM app_releases""",
+                (user_id, now),
+            )
             conn.execute("COMMIT")
-            return cur.rowcount
+            return (cur.rowcount or 0) + (cur_rel.rowcount or 0)
         except Exception:
             conn.execute("ROLLBACK")
             raise
@@ -4428,6 +4467,392 @@ class Database:
             conn.execute("DELETE FROM site_media WHERE slot = ?", (f"event_img:{event_id}",))
             conn.execute("COMMIT")
             return cur.rowcount > 0
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+    # ==================== v11.3: Versioned App Releases & 1-Click Update ====================
+
+    @staticmethod
+    def _version_tuple(version: str) -> Tuple[int, int, int]:
+        m = re.fullmatch(r"v(\d+)\.(\d+)(?:\.(\d+))?", str(version or "").strip())
+        if not m:
+            return (0, 0, 0)
+        return (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0))
+
+    def _seed_app_releases(self) -> None:
+        now = utc_now_iso()
+        seeds = [
+            (
+                "v11.0",
+                "2026-12-15",
+                "Ra mắt Phòng Chơi Diệu Kỳ (+30 trò chơi tương tác mới) & Giọng AI Cô Trang",
+                [
+                    "Thêm 30 trò Phòng Chơi Diệu Kỳ: Nấu ăn, Bảng bận rộn, Thị trấn, Hộp nhạc, Xứ tuyết & Khủng long",
+                    "Nâng cấp giọng đọc chính Cô Trang ấm áp dịu dàng với 13 mức tốc độ chậm cho bé 2–5 tuổi",
+                    "Nâng cấp bảng quản trị chăm sóc phụ huynh toàn diện & hỗ trợ cài App 1 chạm",
+                ],
+                [
+                    {"id": "pok-cook-soup", "name": "Bếp Nấu Súp Cầu Vồng", "emoji": "🍲"},
+                    {"id": "pok-busy-switch", "name": "Bảng Công Tắc Thông Minh", "emoji": "⚙️"},
+                    {"id": "pok-town-train", "name": "Ga Tàu Hỏa Xuyên Rừng", "emoji": "🚂"},
+                    {"id": "pok-music-rainbow", "name": "Đàn Gỗ Cầu Vồng", "emoji": "🎹"},
+                    {"id": "pok-snow-man", "name": "Đắp Người Tuyết Mùa Đông", "emoji": "⛄"},
+                    {"id": "pok-dino-egg", "name": "Ấp Trứng Khủng Long Nhí", "emoji": "🦕"},
+                ],
+                260,
+            ),
+            (
+                "v11.2",
+                "2026-12-16",
+                "Bìa 1 trang không cuộn, Phiếu Bé Ngoan gọn đẹp & Chống vuốt nhầm iPhone",
+                [
+                    "Thiết kế bìa ngoài gọn đúng 1 trang trên iPhone, Android, macOS & Windows",
+                    "Phiếu Bé Ngoan mới nhiều hình ảnh to rực rỡ, hiện trọn nút Trò tiếp không cần kéo xuống",
+                    "Thêm nút tắt/bật toàn bộ nhạc nền 1 chạm ngay bên ngoài",
+                    "Chống chạm nhầm đáp án khi vuốt cuộn màn hình trên iPhone & Android",
+                ],
+                [],
+                260,
+            ),
+            (
+                "v11.3",
+                "2026-12-16",
+                "Nút Cập Nhật 1 Chạm, Thông Báo Phiên Bản Mới & Lịch Nhắc Học 19h–20h–21h",
+                [
+                    "Thêm nút Cập nhật 1 chạm giúp phụ huynh nhận ngay trò chơi & ứng dụng mới nhất",
+                    "Thông báo tự động theo số phiên bản mỗi khi Cô Trang thêm trò chơi hoặc tính năng mới",
+                    "Tạo lịch nhắc học buổi tối 7h tối, 8h tối, 9h tối kèm lời năn nỉ siêu dễ thương khi bé chưa vào học",
+                    "Hỗ trợ tải file lịch nhắc (.ics) tự reo trên iPhone, Android, Mac & Windows kể cả khi tắt app",
+                ],
+                [],
+                260,
+            ),
+        ]
+        conn = self.connect(immediate=True)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            for ver, rel_date, title, notes, new_games, total_games in seeds:
+                conn.execute(
+                    """INSERT OR IGNORE INTO app_releases
+                       (version, released_at, title, notes_json, new_games_json, total_games, created_by, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, NULL, ?)""",
+                    (
+                        ver,
+                        rel_date,
+                        title,
+                        json.dumps(notes, ensure_ascii=False),
+                        json.dumps(new_games, ensure_ascii=False),
+                        int(total_games),
+                        now,
+                    ),
+                )
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+    def _list_app_releases_conn(self, conn: sqlite3.Connection, user_id: Optional[int] = None) -> Dict[str, Any]:
+        rows = conn.execute("SELECT * FROM app_releases").fetchall()
+        read_set = set()
+        if user_id is not None:
+            rrows = conn.execute("SELECT version FROM release_reads WHERE user_id = ?", (user_id,)).fetchall()
+            read_set = {r["version"] for r in rrows}
+        items = []
+        for r in rows:
+            try:
+                notes = json.loads(r["notes_json"] or "[]")
+            except Exception:
+                notes = []
+            try:
+                new_games = json.loads(r["new_games_json"] or "[]")
+            except Exception:
+                new_games = []
+            item = {
+                "version": r["version"],
+                "released_at": r["released_at"],
+                "title": r["title"],
+                "notes": notes if isinstance(notes, list) else [],
+                "new_games": new_games if isinstance(new_games, list) else [],
+                "total_games": int(r["total_games"] or 260),
+                "created_at": r["created_at"],
+            }
+            if user_id is not None:
+                item["is_read"] = r["version"] in read_set
+            items.append(item)
+        items.sort(key=lambda x: self._version_tuple(x["version"]), reverse=True)
+        latest = items[0] if items else None
+        return {
+            "current": latest["version"] if latest else "v11.3",
+            "total_games": latest["total_games"] if latest else 260,
+            "latest_release": latest,
+            "releases": items,
+        }
+
+    def list_app_releases(self, user_id: Optional[int] = None) -> Dict[str, Any]:
+        conn = self.connect()
+        try:
+            return self._list_app_releases_conn(conn, user_id=user_id)
+        finally:
+            conn.close()
+
+    def suggest_next_release_version(self) -> Dict[str, Any]:
+        data = self.list_app_releases()
+        cur = data["current"]
+        maj, mn, _patch = self._version_tuple(cur)
+        nxt = f"v{maj}.{mn + 1}" if maj > 0 else "v11.4"
+        return {"current": cur, "next_version": nxt, "total_games": data["total_games"]}
+
+    def mark_release_read(self, user_id: int, version: Optional[str] = None) -> int:
+        now = utc_now_iso()
+        conn = self.connect(immediate=True)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            if version:
+                exists = conn.execute("SELECT 1 FROM app_releases WHERE version = ?", (version,)).fetchone()
+                if not exists:
+                    conn.execute("ROLLBACK")
+                    return 0
+                cur = conn.execute(
+                    "INSERT OR IGNORE INTO release_reads (version, user_id, read_at) VALUES (?, ?, ?)",
+                    (version, user_id, now),
+                )
+            else:
+                cur = conn.execute(
+                    "INSERT OR IGNORE INTO release_reads (version, user_id, read_at) SELECT version, ?, ? FROM app_releases",
+                    (user_id, now),
+                )
+            conn.execute("COMMIT")
+            return cur.rowcount or 0
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+    def admin_publish_release(self, admin_id: int, payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str], int]:
+        if not isinstance(payload, dict):
+            return None, "Dữ liệu phiên bản không hợp lệ.", 400
+        raw_ver = str(payload.get("version") or "").strip()
+        if not raw_ver:
+            raw_ver = self.suggest_next_release_version()["next_version"]
+        if not raw_ver.startswith("v"):
+            raw_ver = f"v{raw_ver}"
+        if not re.fullmatch(r"v\d+\.\d+(?:\.\d+)?", raw_ver):
+            return None, "Số phiên bản phải có dạng v11.4 hoặc v11.4.1.", 400
+
+        title = str(payload.get("title") or "").strip()[:140]
+        if len(title) < 3:
+            return None, "Vui lòng nhập tiêu đề bản cập nhật (ít nhất 3 ký tự).", 400
+
+        raw_notes = payload.get("notes")
+        notes: List[str] = []
+        if isinstance(raw_notes, str):
+            notes = [ln.strip()[:220] for ln in raw_notes.splitlines() if ln.strip()][:12]
+        elif isinstance(raw_notes, list):
+            notes = [str(ln).strip()[:220] for ln in raw_notes if str(ln).strip()][:12]
+
+        raw_games = payload.get("new_games")
+        new_games: List[Dict[str, str]] = []
+        if isinstance(raw_games, list):
+            for g in raw_games[:20]:
+                if isinstance(g, dict) and str(g.get("name") or "").strip():
+                    new_games.append({
+                        "id": str(g.get("id") or "").strip()[:64],
+                        "name": str(g.get("name") or "").strip()[:80],
+                        "emoji": str(g.get("emoji") or "🎮").strip()[:8],
+                    })
+                elif isinstance(g, str) and g.strip():
+                    new_games.append({"id": "", "name": g.strip()[:80], "emoji": "🎮"})
+
+        released_at = str(payload.get("released_at") or "").strip()
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", released_at):
+            released_at = utc_now_iso()[:10]
+
+        try:
+            total_games = int(payload.get("total_games") or 260)
+        except Exception:
+            total_games = 260
+        total_games = max(1, min(9999, total_games))
+        now = utc_now_iso()
+
+        conn = self.connect(immediate=True)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            dup = conn.execute("SELECT 1 FROM app_releases WHERE version = ?", (raw_ver,)).fetchone()
+            if dup:
+                conn.execute("ROLLBACK")
+                return None, f"Phiên bản {raw_ver} đã tồn tại. Hãy dùng số mới hơn nhé!", 409
+            conn.execute(
+                """INSERT INTO app_releases
+                   (version, released_at, title, notes_json, new_games_json, total_games, created_by, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    raw_ver,
+                    released_at,
+                    title,
+                    json.dumps(notes, ensure_ascii=False),
+                    json.dumps(new_games, ensure_ascii=False),
+                    total_games,
+                    admin_id,
+                    now,
+                ),
+            )
+            conn.execute(
+                "INSERT OR IGNORE INTO release_reads (version, user_id, read_at) VALUES (?, ?, ?)",
+                (raw_ver, admin_id, now),
+            )
+            conn.execute("COMMIT")
+            res = self.list_app_releases(user_id=admin_id)
+            created = next((r for r in res["releases"] if r["version"] == raw_ver), None)
+            return created, None, 201
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+    # ==================== v11.3: Smart Evening Study Reminders (19h, 20h, 21h) ====================
+
+    DEFAULT_REMINDER_SLOTS = [
+        {"t": "19:00", "on": True},
+        {"t": "20:00", "on": True},
+        {"t": "21:00", "on": True},
+    ]
+
+    @staticmethod
+    def _sanitize_reminder_slots(raw_slots: Any) -> Tuple[Optional[List[Dict[str, Any]]], Optional[str]]:
+        if not isinstance(raw_slots, list) or not (1 <= len(raw_slots) <= 5):
+            return None, "Vui lòng chọn từ 1 đến 5 khung giờ nhắc học."
+        seen = set()
+        out = []
+        for s in raw_slots:
+            if not isinstance(s, dict):
+                return None, "Khung giờ nhắc học không hợp lệ."
+            t = str(s.get("t") or "").strip()
+            m = re.fullmatch(r"(\d{2}):(\d{2})", t)
+            if not m:
+                return None, f"Giờ '{t}' không đúng định dạng HH:MM."
+            hh, mm = int(m.group(1)), int(m.group(2))
+            if not (0 <= hh <= 23 and 0 <= mm <= 59):
+                return None, f"Giờ '{t}' ngoài phạm vi 00:00–23:59."
+            if t in seen:
+                continue
+            seen.add(t)
+            out.append({"t": t, "on": bool(s.get("on", True))})
+        out.sort(key=lambda x: x["t"])
+        if not out:
+            return None, "Cần ít nhất 1 khung giờ hợp lệ."
+        return out, None
+
+    def get_study_reminders(
+        self,
+        user_id: int,
+        local_date: Optional[str] = None,
+        tz_offset_min: int = -420,
+        child_id: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        # Validate client local_date & timezone offset (JS getTimezoneOffset: -420 for UTC+7)
+        try:
+            tz_off = max(-840, min(840, int(tz_offset_min)))
+        except Exception:
+            tz_off = -420
+        if not local_date or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(local_date)):
+            local_dt = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=tz_off)
+            local_date = local_dt.strftime("%Y-%m-%d")
+
+        # Exact UTC bounds for the user's local calendar day [00:00:00, +24h)
+        try:
+            day_start_local = datetime.datetime.strptime(local_date, "%Y-%m-%d").replace(tzinfo=datetime.timezone.utc)
+        except ValueError:
+            local_dt = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=tz_off)
+            local_date = local_dt.strftime("%Y-%m-%d")
+            day_start_local = datetime.datetime.strptime(local_date, "%Y-%m-%d").replace(tzinfo=datetime.timezone.utc)
+        start_utc = (day_start_local + datetime.timedelta(minutes=tz_off)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+        end_utc = (day_start_local + datetime.timedelta(days=1, minutes=tz_off)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+
+        conn = self.connect()
+        try:
+            row = conn.execute("SELECT * FROM reminder_prefs WHERE user_id = ?", (user_id,)).fetchone()
+            if row:
+                try:
+                    slots = json.loads(row["slots_json"] or "[]")
+                    if not isinstance(slots, list) or not slots:
+                        slots = list(self.DEFAULT_REMINDER_SLOTS)
+                except Exception:
+                    slots = list(self.DEFAULT_REMINDER_SLOTS)
+                prefs = {
+                    "enabled": bool(row["enabled"]),
+                    "slots": slots,
+                    "snooze_min": int(row["snooze_min"] or 15),
+                    "updated_at": row["updated_at"],
+                }
+            else:
+                prefs = {
+                    "enabled": True,
+                    "slots": [dict(x) for x in self.DEFAULT_REMINDER_SLOTS],
+                    "snooze_min": 15,
+                    "updated_at": None,
+                }
+
+            # IDOR-safe query: only check play_history for children owned by user_id
+            if child_id is not None:
+                c_row = conn.execute(
+                    """SELECT COUNT(*) AS cnt FROM play_history ph
+                       JOIN children c ON c.id = ph.child_id
+                       WHERE c.user_id = ? AND c.id = ? AND ph.played_at >= ? AND ph.played_at < ?""",
+                    (user_id, child_id, start_utc, end_utc),
+                ).fetchone()
+            else:
+                c_row = conn.execute(
+                    """SELECT COUNT(*) AS cnt FROM play_history ph
+                       JOIN children c ON c.id = ph.child_id
+                       WHERE c.user_id = ? AND ph.played_at >= ? AND ph.played_at < ?""",
+                    (user_id, start_utc, end_utc),
+                ).fetchone()
+            today_plays = int(c_row["cnt"]) if c_row else 0
+            return {
+                "prefs": prefs,
+                "studied_today": today_plays > 0,
+                "today_plays": today_plays,
+                "local_date": local_date,
+            }
+        finally:
+            conn.close()
+
+    def save_study_reminders(self, user_id: int, payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+        if not isinstance(payload, dict):
+            return None, "Dữ liệu lịch nhắc học không hợp lệ."
+        enabled = 1 if payload.get("enabled", True) else 0
+        slots, serr = self._sanitize_reminder_slots(payload.get("slots", self.DEFAULT_REMINDER_SLOTS))
+        if serr or not slots:
+            return None, serr or "Khung giờ không hợp lệ."
+        try:
+            snooze = int(payload.get("snooze_min", 15))
+        except Exception:
+            snooze = 15
+        if snooze not in (5, 10, 15, 30):
+            return None, "Thời gian nhắc lại phải là 5, 10, 15 hoặc 30 phút."
+        now = utc_now_iso()
+        conn = self.connect(immediate=True)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(
+                """INSERT INTO reminder_prefs (user_id, enabled, slots_json, snooze_min, updated_at)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(user_id) DO UPDATE SET
+                     enabled = excluded.enabled,
+                     slots_json = excluded.slots_json,
+                     snooze_min = excluded.snooze_min,
+                     updated_at = excluded.updated_at""",
+                (user_id, enabled, json.dumps(slots, ensure_ascii=False), snooze, now),
+            )
+            conn.execute("COMMIT")
+            return {"enabled": bool(enabled), "slots": slots, "snooze_min": snooze, "updated_at": now}, None
         except Exception:
             conn.execute("ROLLBACK")
             raise

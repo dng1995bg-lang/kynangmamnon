@@ -40,6 +40,72 @@ class GameErrorBoundary extends Component {
   }
 }
 
+const PAGES_VERSION = 'v1.2';
+const PAGES_RELEASES = [
+  {
+    version: 'v1.2',
+    date: '16/12/2026',
+    title: 'Thêm nút Cập nhật 1 chạm & Lịch nhắc học 7h–8h–9h tối cùng Cô Trang',
+    notes: [
+      'Nút Cập nhật giúp làm mới & tải trò chơi mới chỉ bằng 1 chạm',
+      'Lịch nhắc học buổi tối 19h, 20h, 21h kèm giọng Cô Trang năn nỉ khi bé chưa vào học',
+      'Hỗ trợ tải file lịch nhắc (.ics) tự reo trên iPhone, Android, Mac & Windows',
+    ],
+  },
+  {
+    version: 'v1.1',
+    date: '16/12/2026',
+    title: 'Ra mắt Phòng Chơi Diệu Kỳ (Bếp Nấu Súp & Đàn Gỗ Cầu Vồng)',
+    notes: [
+      'Đổi tên sạch bản quyền sang Phòng Chơi Diệu Kỳ',
+      'Tối ưu tốc độ tải < 300ms trên Cloudflare Pages',
+    ],
+  },
+];
+
+function localDateKey(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function downloadPagesIcs(childName) {
+  const today = new Date();
+  const ymd = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
+  const slots = [
+    { t: '1900', label: '7h tối', msg: `Bé ${childName} ơi, Cô Trang đây! Mình chơi một chút cho vui nhé!` },
+    { t: '2000', label: '8h tối', msg: `Bé ${childName} ơi, Cô Trang nhớ bé quá à! Vào chơi 5 phút với Cô nha!` },
+    { t: '2100', label: '9h tối', msg: `Bé ${childName} yêu ơi, sắp ngủ rồi! Chơi 1 trò ngắn nhận Phiếu Bé Ngoan nhé!` },
+  ];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Vuihoccungcon//Pages Reminder//VI'];
+  slots.forEach((s, i) => {
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:vuihoccungcon-pages-${i + 1}-${s.t}@vuihoccungcon.ap.vn`,
+      `DTSTART:${ymd}T${s.t}00`,
+      'DURATION:PT15M',
+      'RRULE:FREQ=DAILY',
+      `SUMMARY:Nhắc bé học Vuihoccungcon (${s.label})`,
+      `DESCRIPTION:${s.msg} https://vuihoccungcon-pages.pages.dev/`,
+      'URL:https://vuihoccungcon-pages.pages.dev/',
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${s.msg}`,
+      'TRIGGER:PT0M',
+      'END:VALARM',
+      'END:VEVENT'
+    );
+  });
+  lines.push('END:VCALENDAR');
+  const blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'lich-nhac-hoc-vuihoccungcon.ics';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
 export default function App() {
   const [progress, setProgress] = useState(() => loadProgress());
   const [skillFilter, setSkillFilter] = useState('all');
@@ -47,6 +113,15 @@ export default function App() {
   const [rewardBanner, setRewardBanner] = useState(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showCertsModal, setShowCertsModal] = useState(false);
+  const [showUpdateModal, setShowUpdateModal] = useState(false);
+  const [showReminderModal, setShowReminderModal] = useState(false);
+  const [pleadLevel, setPleadLevel] = useState(null);
+  const [remEnabled, setRemEnabled] = useState(() => {
+    try { return localStorage.getItem('vp_rem_enabled') !== '0'; } catch { return true; }
+  });
+  const [studiedToday, setStudiedToday] = useState(() => {
+    try { return localStorage.getItem(`vp_studied_${localDateKey()}`) === '1'; } catch { return false; }
+  });
 
   const activeGame = useMemo(() => GAMES_CONFIG.find((g) => g.id === activeGameId) || null, [activeGameId]);
   const visibleGames = useMemo(
@@ -68,6 +143,8 @@ export default function App() {
 
   const handleComplete = (stars) => {
     if (!activeGame) return;
+    try { localStorage.setItem(`vp_studied_${localDateKey()}`, '1'); } catch {}
+    setStudiedToday(true);
     const { state, starsEarned, newCert } = recordGameResult(activeGame, stars);
     setProgress(state);
     setActiveGameId(null);
@@ -78,6 +155,28 @@ export default function App() {
       newCert,
     });
   };
+
+  // Evening study reminder watcher (19:00, 20:00, 21:00) if child has not studied today
+  useEffect(() => {
+    if (!remEnabled || studiedToday || activeGameId) return;
+    const check = () => {
+      const now = new Date();
+      const hh = now.getHours();
+      if (hh < 19 || hh > 22) return;
+      const day = localDateKey(now);
+      try {
+        if (localStorage.getItem(`vp_skip_${day}`) === '1') return;
+        const lvl = hh >= 21 ? 3 : hh >= 20 ? 2 : 1;
+        const firedKey = `vp_fired_${day}_${lvl}`;
+        if (localStorage.getItem(firedKey) === '1') return;
+        localStorage.setItem(firedKey, '1');
+        setPleadLevel(lvl);
+      } catch {}
+    };
+    const t = setTimeout(check, 2000);
+    const iv = setInterval(check, 60000);
+    return () => { clearTimeout(t); clearInterval(iv); };
+  }, [remEnabled, studiedToday, activeGameId]);
 
   // Trigger congratulatory speech AFTER the outgoing game has unmounted & run its stopSpeak() cleanup
   useEffect(() => {
@@ -122,6 +221,22 @@ export default function App() {
           </button>
 
           <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => { playTap(); setShowUpdateModal(true); }}
+              className="px-3 py-2 rounded-2xl bg-emerald-50 border-2 border-emerald-200 font-extrabold text-sm text-emerald-800"
+              title="Kiểm tra & cập nhật trò chơi mới"
+            >
+              🔄 Cập nhật ({PAGES_VERSION})
+            </button>
+            <button
+              type="button"
+              onClick={() => { playTap(); setShowReminderModal(true); }}
+              className="px-3 py-2 rounded-2xl bg-rose-50 border-2 border-rose-200 font-extrabold text-sm text-rose-700"
+              title="Lịch nhắc học 7h–8h–9h tối cùng Cô Trang"
+            >
+              ⏰ Nhắc học
+            </button>
             <button
               type="button"
               onClick={() => { playTap(); setShowProfileModal(true); }}
@@ -351,6 +466,133 @@ export default function App() {
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {/* Update & Version History Modal */}
+      {showUpdateModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 grid place-items-center p-4" onClick={() => setShowUpdateModal(false)}>
+          <div onClick={(e) => e.stopPropagation()} className="anim-pop bg-white rounded-3xl max-w-lg w-full max-h-[84vh] overflow-auto p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-black text-sky-700">🔄 Cập Nhật Trò Chơi Mới ({PAGES_VERSION})</h2>
+              <button type="button" onClick={() => setShowUpdateModal(false)} className="w-9 h-9 rounded-full bg-slate-100 font-black">×</button>
+            </div>
+            <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-200 p-4 flex items-center justify-between gap-3 flex-wrap">
+              <div className="text-sm font-bold text-emerald-900">
+                Hiện có <strong>{GAMES_CONFIG.length} trò chơi</strong> ({PAGES_VERSION}). Bấm nút bên phải để tải bản mới nhất!
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  playTap();
+                  const u = new URL(window.location.href);
+                  u.searchParams.set('_upd', String(Date.now()));
+                  window.location.replace(u.toString());
+                }}
+                className="px-4 py-2 rounded-2xl bg-emerald-500 text-white font-black text-sm"
+              >
+                🔄 Cập nhật ngay
+              </button>
+            </div>
+            <div className="space-y-3">
+              {PAGES_RELEASES.map((rel) => (
+                <div key={rel.version} className="rounded-2xl border-2 border-slate-100 p-4 bg-slate-50/70">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="px-2.5 py-0.5 rounded-full bg-sky-600 text-white text-xs font-black">🚀 {rel.version}</span>
+                    <span className="text-xs font-bold text-slate-500">📅 {rel.date}</span>
+                  </div>
+                  <div className="font-black text-slate-900 text-sm mb-1.5">{rel.title}</div>
+                  <ul className="list-disc pl-5 text-xs font-bold text-slate-600 space-y-1">
+                    {rel.notes.map((n, i) => <li key={i}>{n}</li>)}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Study Reminder Settings Modal */}
+      {showReminderModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 grid place-items-center p-4" onClick={() => setShowReminderModal(false)}>
+          <div onClick={(e) => e.stopPropagation()} className="anim-pop bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-black text-rose-600">⏰ Lịch Nhắc Học 7h–8h–9h Tối</h2>
+              <button type="button" onClick={() => setShowReminderModal(false)} className="w-9 h-9 rounded-full bg-slate-100 font-black">×</button>
+            </div>
+            <div className={`rounded-2xl p-3 text-sm font-bold ${studiedToday ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-900 border border-amber-200'}`}>
+              {studiedToday ? `✅ Hôm nay ${progress.profile.name} đã vào học rồi!` : `🥺 Hôm nay ${progress.profile.name} chưa học — Cô Trang sẽ nhắc lúc 19:00, 20:00, 21:00!`}
+            </div>
+            <label className="flex items-center gap-2.5 text-sm font-extrabold text-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={remEnabled}
+                onChange={(e) => {
+                  const v = e.target.checked;
+                  setRemEnabled(v);
+                  try { localStorage.setItem('vp_rem_enabled', v ? '1' : '0'); } catch {}
+                }}
+              />
+              Bật nhắc học tự động (19:00 • 20:00 • 21:00)
+            </label>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  unlockAudio();
+                  playTap();
+                  setShowReminderModal(false);
+                  setPleadLevel(2);
+                  speakVi(`${progress.profile.name} ơi, hôm nay mình chưa chơi cùng nhau đó. Cô Trang nhớ bé lắm luôn! Bé vào chơi với Cô một xíu thôi nha!`);
+                }}
+                className="w-full py-2.5 rounded-2xl bg-amber-400 text-amber-950 font-black text-sm"
+              >
+                🥺 Nghe thử Cô Trang năn nỉ
+              </button>
+              <button
+                type="button"
+                onClick={() => { playTap(); downloadPagesIcs(progress.profile.name); }}
+                className="w-full py-2.5 rounded-2xl bg-sky-500 text-white font-black text-sm"
+              >
+                📅 Tải lịch nhắc 19h–20h–21h vào máy (.ics)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cute Evening Pleading Popup */}
+      {pleadLevel && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 grid place-items-center p-4" onClick={() => setPleadLevel(null)}>
+          <div onClick={(e) => e.stopPropagation()} className="anim-pop bg-gradient-to-b from-rose-50 to-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border-2 border-rose-200 space-y-3">
+            <div className="text-5xl">{pleadLevel === 1 ? '🌟' : pleadLevel === 2 ? '🥺' : '🌙'}</div>
+            <h2 className="text-xl font-black text-rose-600">
+              {pleadLevel === 1 ? 'Đến giờ học vui rồi nè!' : pleadLevel === 2 ? 'Cô Trang nhớ bé quá à 🥺' : 'Một chút xíu thôi nha bé 🌙'}
+            </h2>
+            <p className="text-sm font-bold text-slate-700 leading-relaxed">
+              {pleadLevel === 1
+                ? `${progress.profile.name} ơi, Cô Trang đây! Mình cùng chơi một chút cho vui nhé. Chỉ 10 phút thôi nha!`
+                : pleadLevel === 2
+                  ? `${progress.profile.name} ơi, hôm nay mình chưa chơi cùng nhau đó. Cô Trang nhớ bé lắm luôn! Bé vào chơi với Cô một xíu thôi nha, được không nào? 💕`
+                  : `${progress.profile.name} ơi, sắp tới giờ đi ngủ rồi. Cô Trang đợi bé cả tối nay đó! Mình chơi 1 trò ngắn 5 phút nhận Phiếu Bé Ngoan rồi ngủ thật ngon nhé! 🏅`}
+            </p>
+            <button
+              type="button"
+              onClick={() => { playTap(); setPleadLevel(null); }}
+              className="w-full py-3 rounded-2xl bg-emerald-500 text-white font-black"
+            >
+              🎮 Vào học ngay!
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                try { localStorage.setItem(`vp_skip_${localDateKey()}`, '1'); } catch {}
+                setPleadLevel(null);
+              }}
+              className="w-full py-2 rounded-2xl bg-slate-100 text-slate-600 font-extrabold text-sm"
+            >
+              🌙 Hôm nay bé nghỉ
+            </button>
           </div>
         </div>
       )}

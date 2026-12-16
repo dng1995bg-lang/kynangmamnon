@@ -80,6 +80,23 @@ export const api = {
   setEventRsvp: (eventId, status) =>
     request(`/api/events/${eventId}/rsvp`, { method: 'POST', body: { status } }),
 
+  // v11.3: Versioned App Releases & 1-Click Update
+  getAppReleases: () => request('/api/app/releases', { method: 'GET', cache: 'no-store' }),
+  markReleaseRead: (version = '') =>
+    request('/api/app/releases/read', { method: 'POST', body: { version: version || undefined } }),
+  adminNextRelease: () => request('/api/admin/releases/next', { method: 'GET', cache: 'no-store' }),
+  adminPublishRelease: (payload) => request('/api/admin/releases', { method: 'POST', body: payload }),
+
+  // v11.3: Smart Evening Study Reminders (19h, 20h, 21h)
+  getReminders: ({ date = '', tzOffset = -420, childId = null } = {}) => {
+    const q = new URLSearchParams();
+    if (date) q.set('date', date);
+    q.set('tz_offset', String(tzOffset));
+    if (childId) q.set('child_id', String(childId));
+    return request(`/api/reminders?${q.toString()}`, { method: 'GET', cache: 'no-store' });
+  },
+  saveReminders: (prefs) => request('/api/reminders', { method: 'PUT', body: prefs }),
+
   // Payments (VietQR BIDV + Zalo + SePay/Casso Webhook)
   getPaymentConfig: () => request('/api/payments/config', { method: 'GET' }),
   createPaymentOrder: (plan, checkoutToken = '', promoCode = '') =>
