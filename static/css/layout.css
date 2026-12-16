@@ -4389,8 +4389,8 @@ body.is-landing {
 }
 .brand-emblem {
   position: relative;
-  width: 60px;
-  height: 60px;
+  width: 64px;
+  height: 64px;
   border-radius: 20px;
   padding: 3px;
   flex-shrink: 0;
@@ -4426,7 +4426,7 @@ body.is-landing {
 .onepage-header .brand-title-rainbow {
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: clamp(1.32rem, 1.15rem + 1.35vw, 2.08rem);
+  font-size: clamp(1.38rem, 1.25rem + 1.45vw, 2.25rem);
   line-height: 1.08;
   letter-spacing: -0.01em;
   max-width: 100%;
@@ -4672,6 +4672,9 @@ body.is-landing {
   align-items: flex-end;
   gap: 10px;
 }
+body.is-landing .toast-stack {
+  right: 78px;
+}
 body:has(#modal-root > *) .contact-dock {
   display: none !important;
 }
@@ -4780,12 +4783,12 @@ body:has(#modal-root > *) .contact-dock {
 
 /* ==================== Responsive Matrix for v11.4 Zero-Scroll Guarantee ==================== */
 @media (min-width: 900px) and (max-height: 780px) {
-  :root { --onepage-header-h: 64px; }
+  :root { --onepage-header-h: 68px; }
   .onepage-header { padding: 6px 16px 4px; }
-  .brand-emblem { width: 50px; height: 50px; border-radius: 16px; }
-  .brand-emblem img { border-radius: 13px; }
-  .onepage-header .brand-title-rainbow { font-size: clamp(1.32rem, 1.15rem + 1vw, 1.72rem); }
-  .brand-pill { font-size: 0.68rem; padding: 1px 8px; }
+  .brand-emblem { width: 58px; height: 58px; border-radius: 18px; }
+  .brand-emblem img { border-radius: 14px; }
+  .onepage-header .brand-title-rainbow { font-size: clamp(1.48rem, 1.35rem + 1vw, 1.98rem); }
+  .brand-pill { font-size: 0.72rem; padding: 2px 9px; }
   .stage-mascot.m-top { display: none; }
   .stage-mascot.m-left, .stage-mascot.m-right { --m-size: 64px; }
   .stage-mascot.m-peek { --m-size: 58px; }
@@ -4822,14 +4825,16 @@ body:has(#modal-root > *) .contact-dock {
 @media (max-width: 520px) {
   :root { --onepage-header-h: 54px; }
   .onepage-header { padding: 6px 8px 3px; gap: 6px; }
-  .onepage-header .brand-lockup { gap: 7px; }
-  .brand-emblem { width: 42px; height: 42px; border-radius: 14px; padding: 2px; }
-  .brand-emblem img { border-radius: 11px; border-width: 2px; }
-  .brand-emblem-spark { font-size: 0.78rem; top: -5px; right: -5px; }
+  .onepage-header .brand-lockup { gap: 6px; overflow: hidden; }
+  .onepage-header .brand-text-col { overflow: hidden; }
+  .brand-emblem { width: 40px; height: 40px; border-radius: 13px; padding: 2px; }
+  .brand-emblem img { border-radius: 10px; border-width: 2px; }
+  .brand-emblem-spark { font-size: 0.74rem; top: -4px; right: -4px; }
   .onepage-header .brand-title-rainbow {
-    font-size: clamp(1.08rem, 4.4vw, 1.32rem);
-    max-width: 44vw;
+    font-size: clamp(0.96rem, 3.85vw, 1.24rem);
+    max-width: 100%;
   }
+  body.is-landing .toast-stack { right: 56px; }
   .brand-pill { display: none; }
   /* Give hero buttons subtle right clearance from the compact right-edge dock on 360-390px phones */
   .onepage-hero { padding: 12px 14px 10px; }
