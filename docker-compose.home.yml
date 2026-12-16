@@ -9,7 +9,7 @@ services:
   app:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.home
     container_name: vuihoccungcon-home
     restart: unless-stopped
     ports:

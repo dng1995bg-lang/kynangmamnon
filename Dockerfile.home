@@ -1,0 +1,31 @@
+# Fast Home-Server Dockerfile for macOS / Linux + Cloudflare Tunnel
+# Keeps full Python 3.11 + SQLite + 6 AI Voices (sherpa-onnx + lameenc),
+# while storing models, MP3 cache, and DB in the persistent `vuihoccungcon_home_data` Docker volume
+# so future `docker compose -f docker-compose.home.yml up -d --build` updates finish in seconds!
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HOST=0.0.0.0 \
+    PORT=10000 \
+    TRUST_PROXY=1 \
+    ALLOW_TTS_CONFIG=0 \
+    LOW_MEM_TTS=0 \
+    TTS_THREADS=4
+
+RUN useradd -m -u 1000 user
+
+WORKDIR /app
+
+RUN pip install --no-cache-dir "sherpa-onnx==1.12.40" "lameenc==1.8.1"
+
+COPY huggingface/prepare_models.py /app/prepare_models.py
+COPY db.py support_store.py vbee_tts.py server.py prewarm_tts.py /app/
+COPY static /app/static
+
+RUN mkdir -p /app/data/tts_cache /app/data/tts_models && chown -R user:user /app
+
+USER user
+EXPOSE 10000
+
+CMD ["sh", "-c", "if [ ! -f /app/data/tts_models/vi_vn_5speakers_sherpa.onnx ]; then python3 /app/prepare_models.py; fi && exec python3 /app/server.py"]
